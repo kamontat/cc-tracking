@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-02: Owed says in Thai how many days you have to pay on
+## 2026-12-02: Owed says in Thai how many days you have to pay on, and the app runs on updated tools
 
 ### Improvements
 
@@ -15,6 +15,15 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
 - `owed.plan.days.one` and `owed.plan.days.many` in `src/lib/i18n/th.ts` changed; English is
   unchanged.
+- Tools and dependencies upgraded: bun 1.4.5, astro 7.4.13, svelte 5.59.2, @biomejs/biome 2.6.9,
+  vitest 5.1.2, wrangler 4.169.1, @types/bun 1.4.5, and the mise tools claude, opencode and
+  playwright-cli.
+- Biome 2.6.9 added `noDescendingSpecificity` warnings. State rules (hover, focus, disabled)
+  moved after the plain rules beside them without changing the cascade; six layout-only rules
+  after `.page button:hover` and `.card-detail a.btn:hover` keep a `biome-ignore` with the reason.
+- `tests/config/biome.test.ts` now fails on any lint warning in `src`, since `bun run check`
+  passes with warnings; its fixture declares `const`, as Biome 2.6.9 reports `useConst` on a
+  frontmatter `let` only read in the template.
 
 ## 2026-11-22: Owed names each card's holder and hides open statements by default, and Cards dates follow the bill still to pay, and What's new is written for you, in English and Thai
 
