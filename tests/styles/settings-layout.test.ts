@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 /**
@@ -5,7 +6,7 @@ import { expect, test } from "vitest"
  * an open panel (DD-203) still has it; otherwise its sections stack in one column. Layout is CSS,
  * which happy-dom doesn't lay out, so these hold the rules; the widths are checked in a browser.
  */
-const app = await Bun.file("src/styles/app.css").text()
+const app = await readFile("src/styles/app.css", "utf8")
 
 /** The text inside every `<at-rule> { ... }` block whose prelude is `prelude`, in order. */
 const blocks = (css: string, prelude: string): string[] => {

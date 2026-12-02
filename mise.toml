@@ -1,8 +1,12 @@
 [tools]
-bun            = "1.4.5"
 claude         = "2.1.332"
 opencode       = "2.4.3"
 playwright-cli = "0.1.25"
 
 [tool_alias]
 playwright-cli = "npm:@playwright/cli"
+
+[settings]
+# Node.js and pnpm versions come from package.json (devEngines), not from this file.
+idiomatic_version_file_enable_tools = ["node", "pnpm"]
+not_found_auto_install              = true

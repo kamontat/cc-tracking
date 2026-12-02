@@ -1,4 +1,4 @@
-process.env.TZ = "Asia/Bangkok"
+process.env["TZ"] = "Asia/Bangkok"
 
 import { expect, test } from "vitest"
 

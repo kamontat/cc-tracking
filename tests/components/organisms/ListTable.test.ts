@@ -1,5 +1,6 @@
 import type { Card, PurchaseList } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, test } from "vitest"
 
@@ -107,7 +108,7 @@ test("follows a switch of language", () => {
 })
 
 test("a hairline sits between the body rows, and between the header and the first body row", async () => {
-	const source = await Bun.file("src/components/organisms/ListTable.svelte").text()
+	const source = await readFile("src/components/organisms/ListTable.svelte", "utf8")
 	const style = source.slice(source.indexOf("<style>"))
 	expect(style).toMatch(/tbody tr \+ tr[^{]*\{[^}]*border-top: var\(--cc-border-width\) solid var\(--cc-border\)/)
 	expect(style).toMatch(/tbody tr:first-child[^{]*\{[^}]*border-top/)

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, describe, expect, test, vi } from "vitest"
 
@@ -50,7 +51,7 @@ describe("ErrorBanner", () => {
 
 describe("app.css", () => {
 	test("draws the banner as the danger panel the Lit one was", async () => {
-		const css = (await Bun.file("src/styles/app.css").text()).replace(/\/\*[\s\S]*?\*\//g, "")
+		const css = (await readFile("src/styles/app.css", "utf8")).replace(/\/\*[\s\S]*?\*\//g, "")
 		const rule = css.match(/\n\.error-banner \{([^}]*)\}/)?.[1] ?? ""
 		expect(rule).toContain("background: var(--cc-danger-surface)")
 		expect(rule).toContain("border-color: var(--cc-danger)")

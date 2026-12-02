@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 import { detectLocale } from "#lib/i18n/index"
@@ -10,7 +11,7 @@ import { detectLocale } from "#lib/i18n/index"
 const BOOT = /<script is:inline data-astro-rerun data-theme-boot>([\s\S]*?)<\/script>/
 
 const bootText = async () => {
-	const source = await Bun.file("src/layouts/BaseLayout.astro").text()
+	const source = await readFile("src/layouts/BaseLayout.astro", "utf8")
 	return source.match(BOOT)?.[1] ?? ""
 }
 

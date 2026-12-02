@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 /**
@@ -12,7 +13,7 @@ const ruleBody = (css: string, selector: string) => {
 }
 
 test("the empty status stays in the page for screen readers", async () => {
-	const css = await Bun.file("src/styles/app.css").text()
+	const css = await readFile("src/styles/app.css", "utf8")
 	const empty = ruleBody(css, ".list-layout .status:empty")
 	expect(empty).toBeDefined()
 	expect(empty).not.toContain("display: none")
@@ -20,17 +21,17 @@ test("the empty status stays in the page for screen readers", async () => {
 })
 
 test("the list page is narrow until a desktop gives it the page width", async () => {
-	const tokens = await Bun.file("src/styles/tokens.css").text()
+	const tokens = await readFile("src/styles/tokens.css", "utf8")
 	expect(tokens).toMatch(/--cc-page-narrow:\s*[\d.]+rem;/)
 	expect(tokens).toMatch(/--cc-page-width:\s*[\d.]+rem;/)
-	const css = await Bun.file("src/styles/app.css").text()
+	const css = await readFile("src/styles/app.css", "utf8")
 	expect(ruleBody(css, ".page")).toContain("max-width: var(--cc-page-width)")
 	expect(ruleBody(css, ".page--narrow")).toContain("max-width: var(--cc-page-narrow)")
 	expect(css).toMatch(/@media \(min-width: 900px\)\s*\{\s*\.page--narrow\s*\{\s*max-width: var\(--cc-page-width\);/)
 })
 
 test("the side panel parks beside the lines from 900px", async () => {
-	const css = await Bun.file("src/styles/app.css").text()
+	const css = await readFile("src/styles/app.css", "utf8")
 	expect(css).toMatch(
 		/@media \(min-width: 900px\)\s*\{\s*\.list-layout\s*\{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) var\(--cc-side-panel\);/,
 	)
@@ -41,7 +42,7 @@ test("the side panel parks beside the lines from 900px", async () => {
 // `--cc-space-4`); app.css's wider phone gap is the review's and the saved list's.
 test("the amounts and reply steps keep their tighter phone gap", async () => {
 	for (const island of ["ListAmounts", "ListReply"]) {
-		const source = await Bun.file(`src/components/organisms/${island}.svelte`).text()
+		const source = await readFile(`src/components/organisms/${island}.svelte`, "utf8")
 		expect(source, island).toMatch(
 			/@media \(max-width: 899px\)\s*\{\s*\.list-layout\s*\{\s*gap: var\(--cc-space-4\);\s*\}/,
 		)
@@ -56,7 +57,7 @@ test("the track a warning sits in shrinks to its box", async () => {
 		["ListAmounts", "card-step"],
 		["ListReply", "card-step"],
 	]) {
-		const source = await Bun.file(`src/components/organisms/${island}.svelte`).text()
+		const source = await readFile(`src/components/organisms/${island}.svelte`, "utf8")
 		expect(source, island).toMatch(
 			new RegExp(`\\t\\.${selector}\\s*\\{[^}]*grid-template-columns: minmax\\(0, 1fr\\);`),
 		)
@@ -65,15 +66,15 @@ test("the track a warning sits in shrinks to its box", async () => {
 
 test("the list bottom bars reserve no room for the Payment button", async () => {
 	for (const island of ["ListAmounts", "ListReply"]) {
-		const source = await Bun.file(`src/components/organisms/${island}.svelte`).text()
+		const source = await readFile(`src/components/organisms/${island}.svelte`, "utf8")
 		// The bar shares the Payment button's height token, but never sits above the button.
 		expect(source, island).not.toMatch(/bottom:[^;]*--cc-bar-height/)
 	}
 })
 
 test("the selection bars keep one height token", async () => {
-	const tokens = await Bun.file("src/styles/tokens.css").text()
+	const tokens = await readFile("src/styles/tokens.css", "utf8")
 	expect(tokens).toMatch(/--cc-bar-height:/)
-	const css = await Bun.file("src/styles/app.css").text()
+	const css = await readFile("src/styles/app.css", "utf8")
 	expect(ruleBody(css, ".action-bar")).toContain("min-block-size: var(--cc-bar-height)")
 })

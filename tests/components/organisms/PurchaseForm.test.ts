@@ -1,5 +1,6 @@
 import type { Card, Purchase } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, test } from "vitest"
 
@@ -79,7 +80,7 @@ test("Cancel shows only with oncancel, and calls it", () => {
 })
 
 test("the look is drawn with the cc tokens only", async () => {
-	const source = await Bun.file("src/components/organisms/PurchaseForm.svelte").text()
+	const source = await readFile("src/components/organisms/PurchaseForm.svelte", "utf8")
 	const style = source.slice(source.indexOf("<style>"))
 	expect(style).toContain(".warning")
 	expect(style).not.toMatch(/#[0-9a-f]{3,8}\b|\d(px|rem)\b/i)

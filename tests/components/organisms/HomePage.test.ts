@@ -1,5 +1,6 @@
 import type { Card } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, test } from "vitest"
 
@@ -364,6 +365,6 @@ test("saving the payment returns to the card in place, and the bill leaves Needs
 })
 
 test("Home's two-column grid is gone from app.css: each tab has the screen to itself", async () => {
-	const css = await Bun.file("src/styles/app.css").text()
+	const css = await readFile("src/styles/app.css", "utf8")
 	expect(css).not.toMatch(/\.home-(grid|needs|ready)\b/)
 })

@@ -3,6 +3,7 @@ import type { GroupRoom } from "#lib/domain/room"
 import type { Card, CardLedger, CardPayment, LimitGroup } from "#lib/domain/types"
 import type { ListSheet } from "#lib/ui/list-address"
 
+import { readFile } from "node:fs/promises"
 import { createRawSnippet, flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
 import { afterEach, expect, test } from "vitest"
@@ -486,7 +487,7 @@ test("+ Add a card under the rows is drawn as a row: a plus where the chip sits,
 	expect(add.querySelector(".add-mark svg")).not.toBeNull()
 	expect(flat(add.querySelector(".what"))).toBe("Add a card")
 	// The row's height is the card row's, so the two line up (checked by eye on the preview).
-	const source = await Bun.file(`${import.meta.dirname}/../../../src/components/organisms/ListAmounts.svelte`).text()
+	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListAmounts.svelte`, "utf8")
 	expect(source).toMatch(/\.add-card\s*\{[^}]*min-block-size/)
 })
 
@@ -724,8 +725,8 @@ test("each order's boxes and Remove are named for the card and the order", async
 })
 
 test("the layout, the side panel and the row panel are app.css's, not a local copy", async () => {
-	const source = await Bun.file(`${import.meta.dirname}/../../../src/components/organisms/ListAmounts.svelte`).text()
-	const app = await Bun.file(`${import.meta.dirname}/../../../src/styles/app.css`).text()
+	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListAmounts.svelte`, "utf8")
+	const app = await readFile(`${import.meta.dirname}/../../../src/styles/app.css`, "utf8")
 	expect(app).toContain("grid-template-columns: minmax(0, 1fr) var(--cc-side-panel)")
 	expect(source).not.toContain("grid-template-columns: minmax(0, 1fr) var(--cc-side-panel)")
 	// The rows sit in app.css's row panel; no panel surface of their own.

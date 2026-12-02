@@ -1,5 +1,6 @@
 import type { Snippet } from "svelte"
 
+import { readFile } from "node:fs/promises"
 import { createRawSnippet, flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
 import { afterEach, expect, test } from "vitest"
@@ -237,7 +238,7 @@ test("a form opening slides the body in, ‹ back slides it out; the panel's fir
 // A form stays in the sheet over the list: the sheet keeps its height, its rounded top and the
 // page behind it, rather than jumping to the full screen with no motion.
 test("a form keeps the phone's sheet at one height", async () => {
-	const style = (await Bun.file("src/components/molecules/DetailPanel.svelte").text()).split("<style>")[1] ?? ""
+	const style = (await readFile("src/components/molecules/DetailPanel.svelte", "utf8")).split("<style>")[1] ?? ""
 	expect(style).not.toContain("data-full")
 	expect(style).not.toContain("100dvh")
 	expect(style).toMatch(/\.detail-panel__body\[data-slide="in"\]\s*\{[^}]*animation:/)

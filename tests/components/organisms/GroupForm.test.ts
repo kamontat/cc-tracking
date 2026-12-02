@@ -1,5 +1,6 @@
 import type { LimitGroup, OwnerRecord } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
 import { afterEach, expect, test } from "vitest"
@@ -376,7 +377,7 @@ test("a chosen colour survives a fresh copy of the same group", async () => {
 })
 
 test("the swatches lay out as a wrapping row with a visible edge", async () => {
-	const source = await Bun.file("src/components/organisms/GroupForm.svelte").text()
+	const source = await readFile("src/components/organisms/GroupForm.svelte", "utf8")
 	const css = source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? ""
 	const rule = css.match(/\.swatches\s*\{[^}]*\}/)?.[0] ?? ""
 	expect(rule).toMatch(/flex-direction:\s*row/)

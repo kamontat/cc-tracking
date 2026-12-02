@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFile } from "node:fs/promises"
 import { describe, expect, test } from "vitest"
 
 import PageTabs from "#components/molecules/PageTabs.astro"
@@ -58,7 +59,7 @@ describe("PageTabs", () => {
 	})
 
 	test("draws one rule under the whole bar, and only the tabs scroll sideways", async () => {
-		const css = (await Bun.file("src/components/molecules/PageTabs.astro").text()).split("<style>")[1] ?? ""
+		const css = (await readFile("src/components/molecules/PageTabs.astro", "utf8")).split("<style>")[1] ?? ""
 		const rule = (selector: string) => css.match(new RegExp(`\\n\\t${selector} \\{([^}]*)\\}`))?.[1] ?? ""
 		expect(rule("\\.page-tabs")).toMatch(/border-block-end: var\(--cc-border-width\) solid var\(--cc-border\)/)
 		expect(rule("\\.page-tabs")).toMatch(/flex-direction: row/)

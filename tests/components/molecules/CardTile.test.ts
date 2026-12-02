@@ -1,6 +1,7 @@
 import type { GroupRoom } from "#lib/domain/room"
 import type { Card, LimitGroup } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { createRawSnippet, flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, test } from "vitest"
 
@@ -137,7 +138,7 @@ test("a language switch re-renders the words in place", () => {
 // DD-151, DD-166: a card tile hovers by deepening its edge in its own colour, never an
 // underline, and keeps its focus ring.
 test("a tile hovers without an underline and keeps a focus ring", async () => {
-	const style = (await Bun.file("src/components/molecules/CardTile.svelte").text()).split("<style>")[1] ?? ""
+	const style = (await readFile("src/components/molecules/CardTile.svelte", "utf8")).split("<style>")[1] ?? ""
 	const hover = style.match(/\.tile:hover\s*\{([^}]*)\}/)?.[1] ?? ""
 	expect(hover).toContain("text-decoration: none")
 	expect(hover).toContain("border-color")

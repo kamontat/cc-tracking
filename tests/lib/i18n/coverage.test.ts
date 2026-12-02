@@ -1,3 +1,4 @@
+import { glob, readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 import { en } from "#lib/i18n/en"
@@ -26,9 +27,9 @@ test("no component or route renders a hard-coded English sentence", async () => 
 	let scanned = 0
 
 	// Every UI folder: the Lit legacy and the Astro tiers, layouts and pages that replace it.
-	for await (const path of new Bun.Glob("src/{legacy,components,layouts,pages}/**/*.{ts,astro,svelte}").scan(".")) {
+	for await (const path of glob("src/{legacy,components,layouts,pages}/**/*.{ts,astro,svelte}")) {
 		scanned++
-		const source = await Bun.file(path).text()
+		const source = await readFile(path, "utf8")
 		for (const [, text] of source.matchAll(/>\s*([A-Z][A-Za-z]+(?: [a-z]+){2,}[.?!]?)\s*</g)) {
 			if (text && !values.has(text)) offenders.push(`${path}: ${text}`)
 		}

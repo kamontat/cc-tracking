@@ -2,6 +2,7 @@ import type { GroupPanel } from "#lib/domain/cards-view"
 import type { Owner } from "#lib/domain/owner"
 import type { LimitGroup, OwnerRecord } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, test } from "vitest"
 
@@ -59,7 +60,7 @@ const show = (list: GroupPanel[] = panels, current: string | null = null, owners
 	return { root: document.body.querySelector(".group-panels") as HTMLElement, opened }
 }
 
-const source = () => Bun.file("src/components/organisms/GroupPanels.svelte").text()
+const source = () => readFile("src/components/organisms/GroupPanels.svelte", "utf8")
 
 const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, " ").trim() ?? ""
 

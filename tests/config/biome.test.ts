@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest"
 
 const root = join(import.meta.dirname, "..", "..")
 const dir = mkdtempSync(join(import.meta.dirname, "fixture-"))
+const BIOME = join(root, "node_modules", ".bin", "biome")
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -13,7 +14,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }))
 const biome = (command: "lint" | "format", source: string, ...flags: string[]) => {
 	const file = join(dir, "Fixture.astro")
 	writeFileSync(file, source)
-	const result = spawnSync("bunx", ["biome", command, ...flags, file], { cwd: root, encoding: "utf8" })
+	const result = spawnSync(BIOME, [command, ...flags, file], { cwd: root, encoding: "utf8" })
 	return { ...result, output: result.stdout + result.stderr }
 }
 
@@ -30,7 +31,7 @@ describe("biome.json", () => {
 		expect(config.files.includes).toEqual(expect.arrayContaining(["!.claude", "!.opencode"]))
 	})
 
-	// Every page imports BaseLayout only to use it in the template; `bun run format` must keep it.
+	// Every page imports BaseLayout only to use it in the template; `pnpm run format` must keep it.
 	it("does not flag frontmatter imports and variables used only in the template", () => {
 		const result = biome(
 			"lint",
@@ -49,10 +50,10 @@ describe("biome.json", () => {
 		expect(result.status).toBe(0)
 	})
 
-	// `bun run check` passes with warnings, so nothing else stops one from piling up: a rule in
+	// `pnpm run check` passes with warnings, so nothing else stops one from piling up: a rule in
 	// the wrong order (noDescendingSpecificity) is fixed by moving it, or ignored with a reason.
 	it("leaves no lint warnings in src", () => {
-		const result = spawnSync("bunx", ["biome", "lint", "--error-on-warnings", "src"], { cwd: root, encoding: "utf8" })
+		const result = spawnSync(BIOME, ["lint", "--error-on-warnings", "src"], { cwd: root, encoding: "utf8" })
 		expect(result.stdout + result.stderr).not.toMatch(/lint\//)
 		expect(result.status).toBe(0)
 	})

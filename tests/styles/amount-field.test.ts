@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 /**
@@ -6,7 +7,7 @@ import { expect, test } from "vitest"
  * copy, so changing it changes every place at once.
  */
 const root = `${import.meta.dirname}/../..`
-const read = (path: string) => Bun.file(`${root}/${path}`).text()
+const read = (path: string) => readFile(`${root}/${path}`, "utf8")
 
 /** The components with an amount field, and the attribute that picks it out. */
 const FIELDS: Record<string, string> = {

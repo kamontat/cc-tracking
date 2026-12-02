@@ -1,6 +1,8 @@
 // @vitest-environment node
+
 import type { BuildInfo } from "#lib/ui/build-info"
 
+import { existsSync } from "node:fs"
 import { expect, test } from "vitest"
 
 import About from "#components/molecules/About.astro"
@@ -76,7 +78,7 @@ test("the changelog link follows the reader's language", async () => {
 
 	expect(link(doc, "changelog")?.getAttribute("href")).toBe(en["about.changelogUrl"])
 	expect(th["about.changelogUrl"]).toBe(`${REPO_URL}/blob/main/CHANGELOG_TH.md`)
-	expect(await Bun.file("CHANGELOG_TH.md").exists()).toBe(true)
+	expect(existsSync("CHANGELOG_TH.md")).toBe(true)
 })
 
 test("links open in a new tab", async () => {

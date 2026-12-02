@@ -1,6 +1,7 @@
 import type { GroupRoom } from "#lib/domain/room"
 import type { Card, LedgerStatement, LimitGroup } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, test } from "vitest"
 
@@ -187,7 +188,7 @@ test("a language switch re-renders in place", () => {
 })
 
 test("its look is its own scoped style, through tokens only", async () => {
-	const style = (await Bun.file("src/components/organisms/CardHero.svelte").text()).split("<style>")[1] ?? ""
+	const style = (await readFile("src/components/organisms/CardHero.svelte", "utf8")).split("<style>")[1] ?? ""
 	expect(style).toMatch(/\.hero\s*\{/)
 	expect(style).toMatch(/\.stats\s*\{/)
 	expect(style).not.toMatch(/#[0-9a-f]{3,8}\b/i)

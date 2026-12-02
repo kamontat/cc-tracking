@@ -1,4 +1,4 @@
-# dependencies (bun install)
+# dependencies (pnpm install)
 node_modules
 
 # output
@@ -10,7 +10,7 @@ dist
 coverage
 *.lcov
 
-# mock backups (bun run mock)
+# mock backups (pnpm run mock)
 cc-tracking-mock-*.json
 
 # logs
