@@ -429,10 +429,6 @@
 		border-radius: var(--cc-radius-sm);
 	}
 
-	.pay-form button[type="submit"]:hover:not(:disabled) {
-		background: var(--cc-accent-hover);
-	}
-
 	/* In the card panel: *Cancel* beside the submit, which keeps the room it needs to say what. */
 	.pay-actions {
 		display: flex;
@@ -449,6 +445,10 @@
 
 	.pay-actions button[type="submit"] {
 		flex: 1;
+	}
+
+	.pay-form button[type="submit"]:hover:not(:disabled) {
+		background: var(--cc-accent-hover);
 	}
 
 	.hint {

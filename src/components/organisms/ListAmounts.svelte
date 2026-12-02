@@ -727,11 +727,6 @@
 		border-radius: 0;
 	}
 
-	/* After the reset above, so the line between rows holds. */
-	.lines > button.line + button.line {
-		border-top: var(--cc-border-width) solid var(--cc-border);
-	}
-
 	/* Hover is a quiet ground carried across the panel's side padding (DD-105, DD-109). */
 	.lines > button.line:hover {
 		background: var(--cc-surface-sunken);
@@ -748,6 +743,11 @@
 	.lines > button.line[data-warn] {
 		box-shadow: inset var(--cc-rule-width) 0 0 var(--cc-warning);
 		padding-inline-start: var(--cc-space-2);
+	}
+
+	/* After the reset above, so the line between rows holds. */
+	.lines > button.line + button.line {
+		border-top: var(--cc-border-width) solid var(--cc-border);
 	}
 
 	.what {
@@ -911,11 +911,6 @@
 		line-height: 0;
 	}
 
-	.steps button:disabled {
-		cursor: default;
-		opacity: 0.4;
-	}
-
 	.to-pick :global(.icon),
 	.steps :global(.icon) {
 		inline-size: var(--cc-icon-size-sm);
@@ -1028,6 +1023,12 @@
 	button[data-action="save-draft"]:disabled {
 		cursor: default;
 		opacity: 0.55;
+	}
+
+	/* After every plain `button` rule above, as a disabled state. */
+	.steps button:disabled {
+		cursor: default;
+		opacity: 0.4;
 	}
 
 	.summary {

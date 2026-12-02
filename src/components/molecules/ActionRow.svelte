@@ -163,16 +163,12 @@
 	}
 
 	/* The quiet ground reaches the panel's inner edges (DD-105, DD-109); a neutral icon tile,
-	   whose fill is that ground, turns to the surface so it still shows. */
+	   whose fill is that ground, turns to the surface so it still shows (after `.a-ic` below). */
 	.a-row:has(> button.a-hit:hover) {
 		background: var(--cc-surface-sunken);
 		box-shadow:
 			calc(var(--cc-space-4) * -1) 0 0 var(--cc-surface-sunken),
 			var(--cc-space-4) 0 0 var(--cc-surface-sunken);
-	}
-
-	.a-row:has(> button.a-hit:hover) .a-ic:not([data-kind="waiting"], [data-kind="overdue"]) {
-		background: var(--cc-surface);
 	}
 
 	/* So does a neutral tag in the subtitle (a ledger row's *Archived*). */
@@ -379,6 +375,11 @@
 	.a-ic[data-kind="overdue"] {
 		color: var(--cc-danger);
 		background: var(--cc-danger-surface);
+	}
+
+	/* A neutral icon tile on a hovered row (see the row's hover above). */
+	.a-row:has(> button.a-hit:hover) .a-ic:not([data-kind="waiting"], [data-kind="overdue"]) {
+		background: var(--cc-surface);
 	}
 
 	.a-text {

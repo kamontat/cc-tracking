@@ -365,11 +365,6 @@
 		box-shadow: var(--cc-focus-ring-inset);
 	}
 
-	/* A neutral tag, whose fill is the hover ground, turns to the surface so it still shows. */
-	.panel button.crow:hover .tag:not([data-tone], [data-urgency]) {
-		background: var(--cc-surface);
-	}
-
 	.what {
 		display: flex;
 		flex-direction: column;
@@ -463,6 +458,11 @@
 	.tag[data-tone="ok"] {
 		color: var(--cc-success);
 		background: var(--cc-accent-surface);
+	}
+
+	/* A neutral tag, whose fill is the hover ground, turns to the surface so it still shows. */
+	.panel button.crow:hover .tag:not([data-tone], [data-urgency]) {
+		background: var(--cc-surface);
 	}
 
 	/* One grid for the whole list -- date, note, amount, then actions -- that each line takes up as a

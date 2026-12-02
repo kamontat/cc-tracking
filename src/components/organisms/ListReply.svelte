@@ -462,11 +462,6 @@
 		border-radius: 0;
 	}
 
-	/* After the reset above, so the line between rows holds. */
-	.lines > button.line + button.line {
-		border-top: var(--cc-border-width) solid var(--cc-border);
-	}
-
 	/* Hover is a quiet ground carried across the panel's side padding (DD-105, DD-109). */
 	.lines > button.line:hover {
 		background: var(--cc-surface-sunken);
@@ -483,6 +478,11 @@
 	.lines > button.line[data-warn] {
 		box-shadow: inset var(--cc-rule-width) 0 0 var(--cc-warning);
 		padding-inline-start: var(--cc-space-2);
+	}
+
+	/* After the reset above, so the line between rows holds. */
+	.lines > button.line + button.line {
+		border-top: var(--cc-border-width) solid var(--cc-border);
 	}
 
 	.what {
@@ -564,11 +564,6 @@
 		line-height: 0;
 	}
 
-	.steps button:disabled {
-		cursor: default;
-		opacity: 0.4;
-	}
-
 	.steps :global(.icon),
 	.toggle :global(.icon) {
 		inline-size: var(--cc-icon-size-sm);
@@ -621,11 +616,6 @@
 		color: var(--cc-text-muted);
 		background: transparent;
 		border-color: transparent;
-	}
-
-	.toggle button:hover {
-		color: var(--cc-text);
-		background: var(--cc-surface);
 	}
 
 	.toggle button[data-answer="made"][aria-pressed="true"] {
@@ -754,6 +744,17 @@
 	.action-bar button:disabled {
 		cursor: default;
 		opacity: 0.55;
+	}
+
+	/* Button states come after every plain `button` rule above. */
+	.toggle button:hover {
+		color: var(--cc-text);
+		background: var(--cc-surface);
+	}
+
+	.steps button:disabled {
+		cursor: default;
+		opacity: 0.4;
 	}
 
 	.summary {

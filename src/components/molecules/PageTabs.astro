@@ -91,6 +91,10 @@ const { title, label, tabs, current } = Astro.props
 		border-block-end: var(--cc-rule-width) solid transparent;
 	}
 
+	a:focus-visible {
+		outline-offset: calc(-1 * var(--cc-ring-width));
+	}
+
 	a:any-link:hover {
 		color: var(--cc-text);
 		text-decoration: none;
@@ -99,10 +103,6 @@ const { title, label, tabs, current } = Astro.props
 	a[aria-current="page"]:any-link {
 		color: var(--cc-text);
 		border-block-end-color: var(--cc-accent);
-	}
-
-	a:focus-visible {
-		outline-offset: calc(-1 * var(--cc-ring-width));
 	}
 
 	@media (forced-colors: active) {

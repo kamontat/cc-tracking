@@ -106,6 +106,15 @@
 		border-block-start: var(--cc-border-width) solid var(--cc-border);
 	}
 
+	.glance__figures > div {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cc-space-1);
+		min-inline-size: 0;
+		padding: var(--cc-space-2) var(--cc-space-3) var(--cc-space-3);
+		background: var(--cc-surface);
+	}
+
 	/* An odd last figure takes the whole row on a phone, so no figure is squeezed into a third. */
 	.glance__figures > div:last-child:nth-child(odd) {
 		grid-column: 1 / -1;
@@ -119,15 +128,6 @@
 		.glance__figures > div:last-child:nth-child(odd) {
 			grid-column: auto;
 		}
-	}
-
-	.glance__figures > div {
-		display: flex;
-		flex-direction: column;
-		gap: var(--cc-space-1);
-		min-inline-size: 0;
-		padding: var(--cc-space-2) var(--cc-space-3) var(--cc-space-3);
-		background: var(--cc-surface);
 	}
 
 	dt {

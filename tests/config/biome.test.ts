@@ -37,7 +37,7 @@ describe("biome.json", () => {
 			[
 				"---",
 				'import BaseLayout from "#layouts/BaseLayout.astro"',
-				'let title = "Home"',
+				'const title = "Home"',
 				"---",
 				"",
 				"<BaseLayout title={title} />",
@@ -46,6 +46,14 @@ describe("biome.json", () => {
 		)
 		expect(result.output).toMatch(/Checked 1 file/)
 		expect(result.output).not.toMatch(/noUnused|useConst|useImportType/)
+		expect(result.status).toBe(0)
+	})
+
+	// `bun run check` passes with warnings, so nothing else stops one from piling up: a rule in
+	// the wrong order (noDescendingSpecificity) is fixed by moving it, or ignored with a reason.
+	it("leaves no lint warnings in src", () => {
+		const result = spawnSync("bunx", ["biome", "lint", "--error-on-warnings", "src"], { cwd: root, encoding: "utf8" })
+		expect(result.stdout + result.stderr).not.toMatch(/lint\//)
 		expect(result.status).toBe(0)
 	})
 
