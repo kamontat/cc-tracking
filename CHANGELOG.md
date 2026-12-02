@@ -4,6 +4,18 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-02: Owed says in Thai how many days you have to pay on
+
+### Improvements
+
+- In Thai, the note under _To pay_ on _Owed_ now reads _มีวันที่ต้องจ่าย 4 วัน_ (4 days with money
+  to pay) instead of _ต้องจ่าย 4 วัน_, which read like "pay within 4 days".
+
+### Technical
+
+- `owed.plan.days.one` and `owed.plan.days.many` in `src/lib/i18n/th.ts` changed; English is
+  unchanged.
+
 ## 2026-11-22: Owed names each card's holder and hides open statements by default, and Cards dates follow the bill still to pay, and What's new is written for you, in English and Thai
 
 ### BREAKING CHANGES
