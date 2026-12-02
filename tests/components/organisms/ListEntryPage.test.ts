@@ -392,7 +392,7 @@ test("re-renders in Thai", async () => {
 	await setup()
 	setLocale("th")
 	await settle()
-	expect($("h1")?.textContent).toContain("ใบรายการซื้อใหม่")
+	expect($("h1")?.textContent).toContain("รายการรูดบัตรใหม่")
 	expect($('[data-action="back"]')?.getAttribute("aria-label")).toBe("กลับ")
 })
 

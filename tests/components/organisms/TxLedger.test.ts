@@ -698,7 +698,7 @@ test("Upcoming reads in Thai", async () => {
 		entries: [],
 		upcoming: { lists: [sent], planned: [], cards: [card("A")] },
 	})
-	expect(text(root, ".a-title")).toBe("รอคำตอบใบรายการซื้อวันที่ 30 ต.ค. 2026")
+	expect(text(root, ".a-title")).toBe("รอคำตอบรายการรูดบัตรวันที่ 30 ต.ค. 2026")
 	expect(root.querySelector(".tag")).toBeNull()
 	expect(text(root, "[data-action=confirm-list]")).toBe("ยืนยัน")
 })
@@ -718,7 +718,7 @@ test("Thai words after a language switch", async () => {
 	})
 	setLocale("th")
 	await settle()
-	expect(root.querySelector("[data-item]")?.textContent).toContain("จากใบรายการซื้อ")
+	expect(root.querySelector("[data-item]")?.textContent).toContain("จากรายการรูดบัตร")
 })
 
 test("rows name the card in the panel form and say which list a purchase came from", async () => {

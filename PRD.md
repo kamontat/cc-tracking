@@ -1120,7 +1120,7 @@ Not part of this redesign.
 | Batch start        | เวลาเริ่มรอบ            | _(Retired in phase 3.)_ When the current sitting began.                                                                            |
 | Entry time         | เวลาที่เพิ่ม              | When a purchase was first entered (`addedAt`), as opposed to its purchase date.                                                    |
 | Satang             | สตางค์                 | 1/100 baht; how money is stored (DR-01).                                                                                           |
-| Purchase list      | ใบรายการซื้อ            | A dated list of cards and amounts sent to the spender before buying (RD-09).                                                       |
+| Purchase list      | รายการรูดบัตร           | A dated list of cards and amounts sent to the spender before buying (RD-09).                                                       |
 | Spender's reply    | คำตอบของผู้ใช้บัตร        | Which lines on a list were made, with the real amounts.                                                                            |
 | Ready to use       | พร้อมใช้                | Cards in places that take purchases, shown on Home to pick for a list (RD-15).                                                     |
 | Planned payment    | การชำระที่วางแผนไว้      | A payment dated later than today; it counts once marked paid (RD-12).                                                              |

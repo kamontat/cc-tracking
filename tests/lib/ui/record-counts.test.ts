@@ -24,7 +24,7 @@ test("two of each kind, or none, reads plural in English", () => {
 
 test("Thai names each kind with its classifier, one or many alike", () => {
 	setLocale("th")
-	expect(countsText(each(1))).toBe("บัตร 1 ใบ, รายการซื้อ 1 รายการ, การชำระ 1 รายการ, กลุ่มวงเงิน 1 กลุ่ม, ใบรายการซื้อ 1 ใบ")
-	expect(countsText(each(2))).toBe("บัตร 2 ใบ, รายการซื้อ 2 รายการ, การชำระ 2 รายการ, กลุ่มวงเงิน 2 กลุ่ม, ใบรายการซื้อ 2 ใบ")
+	expect(countsText(each(1))).toBe("บัตร 1 ใบ, รายการซื้อ 1 รายการ, การชำระ 1 รายการ, กลุ่มวงเงิน 1 กลุ่ม, รายการรูดบัตร 1 ใบ")
+	expect(countsText(each(2))).toBe("บัตร 2 ใบ, รายการซื้อ 2 รายการ, การชำระ 2 รายการ, กลุ่มวงเงิน 2 กลุ่ม, รายการรูดบัตร 2 ใบ")
 	setLocale("en")
 })
