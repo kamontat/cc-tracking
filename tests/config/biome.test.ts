@@ -37,7 +37,7 @@ describe("biome.json", () => {
 			[
 				"---",
 				'import BaseLayout from "#layouts/BaseLayout.astro"',
-				'let title = "Home"',
+				'const title = "Home"',
 				"---",
 				"",
 				"<BaseLayout title={title} />",
