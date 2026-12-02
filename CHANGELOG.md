@@ -4,17 +4,22 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-02: Owed says in Thai how many days you have to pay on, and the app runs on updated tools
+## 2026-12-02: Owed says in Thai how many days you have to pay on, a purchase list is รายการรูดบัตร in Thai, and the app runs on updated tools
 
 ### Improvements
 
 - In Thai, the note under _To pay_ on _Owed_ now reads _มีวันที่ต้องจ่าย 4 วัน_ (4 days with money
   to pay) instead of _ต้องจ่าย 4 วัน_, which read like "pay within 4 days".
+- In Thai, a purchase list is now called _รายการรูดบัตร_ instead of _ใบรายการซื้อ_, on every
+  page, tab, title and count.
 
 ### Technical
 
 - `owed.plan.days.one` and `owed.plan.days.many` in `src/lib/i18n/th.ts` changed; English is
   unchanged.
+- Every Thai string with ใบรายการซื้อ now says รายการรูดบัตร (33 strings), and the `PRD.md` and
+  `PRD_TH.md` glossaries follow; the short form ใบรายการ is unchanged.
+  `tests/lib/i18n/th.test.ts` fails if ใบรายการซื้อ returns.
 - Tools and dependencies upgraded: bun 1.4.5, astro 7.4.13, svelte 5.59.2, @biomejs/biome 2.6.9,
   vitest 5.1.2, wrangler 4.169.1, @types/bun 1.4.5, and the mise tools claude, opencode and
   playwright-cli.
