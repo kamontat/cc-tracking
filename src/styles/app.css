@@ -152,12 +152,7 @@ a:any-link:hover {
 	border-bottom-color: var(--cc-env);
 }
 
-/* Muted text is 4.2:1 on the tint in the light theme, short of AA; use full text colour. */
-:root[data-env]:not([data-env="production"]) .site-header__sep,
-:root[data-env]:not([data-env="production"]) .site-header__date,
-:root[data-env]:not([data-env="production"]) .site-header__tabs a:any-link:not([aria-current="page"]) {
-	color: var(--cc-text);
-}
+/* Its text in full colour is at the end of this file, after every plainer link rule. */
 
 /* The phone's bottom bar: the four places. */
 .tabbar {
@@ -1081,6 +1076,30 @@ a:any-link:hover {
 	color: var(--cc-text-muted);
 }
 
+/* The order switch: two halves of one pill, the picked one filled (the sheets' *Sort*, *Owed*).
+   Its buttons' states follow the chips' plain buttons below, as every plain rule comes first. */
+.filter-seg {
+	display: inline-flex;
+	flex-direction: row;
+	min-inline-size: 0;
+	margin: 0;
+	padding: calc(var(--cc-space-1) / 2);
+	background: var(--cc-surface);
+	border: var(--cc-border-width) solid var(--cc-border);
+	border-radius: var(--cc-radius-pill);
+}
+
+.page .filter-seg button[aria-pressed] {
+	padding: calc(var(--cc-space-1) * 0.75) var(--cc-space-3);
+	font-size: var(--cc-text-sm);
+	font-weight: 500;
+	color: var(--cc-text-muted);
+	white-space: nowrap;
+	background: transparent;
+	border-color: transparent;
+	border-radius: var(--cc-radius-pill);
+}
+
 .filter-chips {
 	display: flex;
 	flex-direction: row;
@@ -1096,6 +1115,23 @@ a:any-link:hover {
 	background: var(--cc-surface-sunken);
 	border-color: transparent;
 	border-radius: var(--cc-radius-pill);
+}
+
+.page .filter-seg button[aria-pressed]:hover {
+	background: var(--cc-surface-sunken);
+}
+
+.page .filter-seg button[aria-pressed="true"] {
+	font-weight: 650;
+	color: var(--cc-accent-text);
+	background: var(--cc-accent);
+}
+
+/* Forced colours drop the fill, so the picked half keeps an outline. */
+@media (forced-colors: active) {
+	.page .filter-seg button[aria-pressed="true"] {
+		outline: var(--cc-ring-width) solid CanvasText;
+	}
 }
 
 .page .filter-chips button[aria-pressed]:hover {
@@ -1128,46 +1164,6 @@ a:any-link:hover {
 .filter-sort > .filter-chips {
 	clear: both;
 	padding-top: var(--cc-space-2);
-}
-
-/* The order switch: two halves of one pill, the picked one filled (the sheets' *Sort*, *Owed*). */
-.filter-seg {
-	display: inline-flex;
-	flex-direction: row;
-	min-inline-size: 0;
-	margin: 0;
-	padding: calc(var(--cc-space-1) / 2);
-	background: var(--cc-surface);
-	border: var(--cc-border-width) solid var(--cc-border);
-	border-radius: var(--cc-radius-pill);
-}
-
-.page .filter-seg button[aria-pressed] {
-	padding: calc(var(--cc-space-1) * 0.75) var(--cc-space-3);
-	font-size: var(--cc-text-sm);
-	font-weight: 500;
-	color: var(--cc-text-muted);
-	white-space: nowrap;
-	background: transparent;
-	border-color: transparent;
-	border-radius: var(--cc-radius-pill);
-}
-
-.page .filter-seg button[aria-pressed]:hover {
-	background: var(--cc-surface-sunken);
-}
-
-.page .filter-seg button[aria-pressed="true"] {
-	font-weight: 650;
-	color: var(--cc-accent-text);
-	background: var(--cc-accent);
-}
-
-/* Forced colours drop the fill, so the picked half keeps an outline. */
-@media (forced-colors: active) {
-	.page .filter-seg button[aria-pressed="true"] {
-		outline: var(--cc-ring-width) solid CanvasText;
-	}
 }
 
 /* *Show all N cards* and *Show fewer* end the row of card chips as a quiet link. */
@@ -1262,6 +1258,7 @@ a:any-link:hover {
 	gap: var(--cc-space-2);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: layout only; `.page button:hover` stays before the button variants, which outrank it on hover. */
 .action-bar__actions button {
 	align-self: center;
 }
@@ -1295,6 +1292,7 @@ a:any-link:hover {
 	margin: 0;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: layout only; `.page button:hover` stays before the button variants, which outrank it on hover. */
 .error-banner > button {
 	align-self: flex-start;
 }
@@ -1329,6 +1327,7 @@ a:any-link:hover {
 	font-size: var(--cc-text-sm);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: layout only; `.page button:hover` stays before the button variants, which outrank it on hover. */
 .update-bar > button {
 	align-self: center;
 	white-space: nowrap;
@@ -1426,6 +1425,7 @@ a:any-link:hover {
 	gap: var(--cc-space-2);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: layout only; `.page button:hover` stays before the button variants, which outrank it on hover. */
 .list-share button,
 .page button[data-action="mark-sent"] {
 	display: inline-flex;
@@ -1692,7 +1692,9 @@ a:any-link:hover {
 	}
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: layout only; `.card-detail a.btn:hover` stays before its quiet variant. */
 .card-actions a.btn,
+/* biome-ignore lint/style/noDescendingSpecificity: layout only; `.page button:hover` stays before the button variants, which outrank it on hover. */
 .card-actions button {
 	padding: var(--cc-space-3) var(--cc-space-4);
 	font-size: var(--cc-text-md);
@@ -1818,10 +1820,6 @@ a:any-link:hover {
 	border-radius: 0;
 }
 
-.page .amount-box input:focus-visible {
-	box-shadow: none;
-}
-
 .page .amount-in {
 	display: flex;
 	flex-direction: row;
@@ -1847,6 +1845,11 @@ a:any-link:hover {
 	color: var(--cc-text);
 }
 
+/* The box draws the focus ring, so the field inside draws none (after `.amount-in input`). */
+.page .amount-box input:focus-visible {
+	box-shadow: none;
+}
+
 /* What it waits for reads as a hint, not as a figure already typed. */
 .page .amount-in input::placeholder {
 	font-weight: 400;
@@ -1858,4 +1861,13 @@ a:any-link:hover {
 .page .amount-box.amount-in {
 	inline-size: fit-content;
 	max-inline-size: 100%;
+}
+
+/* A non-production build's header (see `.site-header` above): muted text is 4.2:1 on the tint
+   in the light theme, short of AA, so it takes the full text colour. Last, as it outranks every
+   plainer link rule. */
+:root[data-env]:not([data-env="production"]) .site-header__sep,
+:root[data-env]:not([data-env="production"]) .site-header__date,
+:root[data-env]:not([data-env="production"]) .site-header__tabs a:any-link:not([aria-current="page"]) {
+	color: var(--cc-text);
 }

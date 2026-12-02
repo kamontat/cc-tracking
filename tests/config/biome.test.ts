@@ -49,6 +49,14 @@ describe("biome.json", () => {
 		expect(result.status).toBe(0)
 	})
 
+	// `bun run check` passes with warnings, so nothing else stops one from piling up: a rule in
+	// the wrong order (noDescendingSpecificity) is fixed by moving it, or ignored with a reason.
+	it("leaves no lint warnings in src", () => {
+		const result = spawnSync("bunx", ["biome", "lint", "--error-on-warnings", "src"], { cwd: root, encoding: "utf8" })
+		expect(result.stdout + result.stderr).not.toMatch(/lint\//)
+		expect(result.status).toBe(0)
+	})
+
 	// The frontmatter follows the same style as every .ts file: no semicolons. Biome skips
 	// `.astro` files when formatting unless its HTML formatter is on.
 	it("formats .astro frontmatter like the TypeScript", () => {
