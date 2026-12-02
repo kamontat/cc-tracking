@@ -19,8 +19,12 @@ export class TwoStep {
 	/** The waiting list whose *Confirm* asks its second step. */
 	list = $state<string | null>(null)
 
+	private readonly root: () => ParentNode | null | undefined
+
 	/** @param root the component's element, where the next button to focus is found. */
-	constructor(private readonly root: () => ParentNode | null | undefined) {}
+	constructor(root: () => ParentNode | null | undefined) {
+		this.root = root
+	}
 
 	/** Ends any half-done swap: its row closed or went (`OpenRows`'s `onChange`). */
 	reset(): void {

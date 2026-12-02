@@ -11,12 +11,14 @@ import { t } from "#lib/i18n/index"
  * readable by whoever is debugging.
  */
 export class MessageError extends Error {
-	constructor(
-		readonly key: MessageKey,
-		readonly params?: Params,
-	) {
+	readonly key: MessageKey
+	readonly params: Params | undefined
+
+	constructor(key: MessageKey, params?: Params) {
 		super(key)
 		this.name = "MessageError"
+		this.key = key
+		this.params = params
 	}
 }
 
