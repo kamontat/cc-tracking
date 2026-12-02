@@ -81,6 +81,14 @@ describe("owedGlance", () => {
 		expect(owedGlance(totals, "all", 0, TODAY, null).aside).toBeUndefined()
 	})
 
+	test("in Thai, the paying days read as a count of days, not as a deadline", () => {
+		setLocale("th")
+		const note = (payingDays: number) =>
+			owedGlance({ ...totals, estimate: 0, payingDays }, 30, 0, TODAY, null).figures[0]?.note
+		expect(note(1)).toBe("มีวันที่ต้องจ่าย 1 วัน")
+		expect(note(4)).toBe("มีวันที่ต้องจ่าย 4 วัน")
+	})
+
 	test("late money is one more figure, red, that opens its panel", () => {
 		let opened = 0
 		const late = owedGlance(totals, 30, 100_000, TODAY, () => opened++, true).figures.at(-1)
