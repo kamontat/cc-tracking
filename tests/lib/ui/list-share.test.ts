@@ -50,7 +50,7 @@ test("the text reads as plain chat lines, one card each", () => {
 test("the text reads in Thai", () => {
 	setLocale("th")
 	const lines = shareText(shareTable(list, cards)).split("\n")
-	expect(lines[0]?.startsWith("ใบรายการซื้อ · ")).toBe(true)
+	expect(lines[0]?.startsWith("รายการรูดบัตร · ")).toBe(true)
 	expect(lines[1]).toBe("")
 	expect(lines[2]).toBe("KB-F) KBank Fuel (4412) — ฿12,500.00")
 	expect(lines[5]).toBe("รวม · 2 ใบ — ฿17,300.00")

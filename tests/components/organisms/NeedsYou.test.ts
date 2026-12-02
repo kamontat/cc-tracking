@@ -270,7 +270,7 @@ test("reads in Thai", async () => {
 	setLocale("th")
 	const { root } = await show({ items: items() })
 	expect(text(root, "h2")).toBe("มี 3 เรื่องรอคุณ")
-	expect(text(root, '[data-item="waiting"] .a-title')).toBe("รอคำตอบใบรายการซื้อวันที่ 30 ต.ค. 2026")
+	expect(text(root, '[data-item="waiting"] .a-title')).toBe("รอคำตอบรายการรูดบัตรวันที่ 30 ต.ค. 2026")
 	expect(root.querySelector(".a-badge, .tag")).toBeNull()
 	expect(text(root, '[data-item="overdue"] .a-title')).toBe("เลยกำหนด: SCB K (RI)")
 	expect(text(root, '[data-item="overdue"] .a-sub')).toBe("เป็นเวลา 16 วัน")

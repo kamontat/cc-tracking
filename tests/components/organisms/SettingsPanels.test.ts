@@ -403,7 +403,7 @@ test("the reset question follows a language switch", async () => {
 
 	expect(resetText(root)).not.toContain("This deletes")
 	expect(resetText(root)).toContain(
-		"จะลบบัตร 2 ใบ, รายการซื้อ 3 รายการ, การชำระ 1 รายการ, กลุ่มวงเงิน 1 กลุ่ม, ใบรายการซื้อ 1 ใบ ภาษาและธีมยังคงเดิม ย้อนกลับไม่ได้",
+		"จะลบบัตร 2 ใบ, รายการซื้อ 3 รายการ, การชำระ 1 รายการ, กลุ่มวงเงิน 1 กลุ่ม, รายการรูดบัตร 1 ใบ ภาษาและธีมยังคงเดิม ย้อนกลับไม่ได้",
 	)
 	expect(root.querySelector('[data-section="reset"] [data-action="delete-everything"]')).not.toBeNull()
 })
