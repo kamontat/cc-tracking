@@ -6,17 +6,17 @@ closes and payment is due, and which statement a purchase lands on.
 ## Running it
 
 ```bash
-bun install
-bun run dev        # http://localhost:4321
-bun run build      # static pages into dist/
-bun run preview    # serve the build
-bun run test       # the whole suite (Vitest)
-bun run check      # astro check, then biome check
-bun run format     # biome fixes and formatting
+pnpm install
+pnpm run dev        # http://localhost:4321
+pnpm run build      # static pages into dist/
+pnpm run preview    # serve the build
+pnpm run test       # the whole suite (Vitest)
+pnpm run check      # astro check, then biome check
+pnpm run format     # biome fixes and formatting
 ```
 
 The site is built with [Astro](https://astro.build/) from
-[bun-astro-template](https://github.com/kamontat/bun-astro-template): each page is
+[ktemplates/astro](https://github.com/ktemplates/astro): each page is
 `src/pages/<path>.astro`: `src/layouts/AppLayout.astro` (over
 `src/layouts/BaseLayout.astro`) holding one Svelte island, which renders the
 reader's data in the browser. Components are Astro and Svelte in

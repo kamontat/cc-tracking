@@ -121,7 +121,7 @@ An island that reads the reader's data follows `LocationsEditor.svelte` (PRD DD-
   when it leads to a page (_+ Add list_).
 - An island's top-level code also runs at build time, where there is no `location`,
   `history` or `localStorage`: read them in `onMount`, or through a seam that has a
-  build-time answer (`browserBar().search()` is `""` there). `bun run build` fails on it.
+  build-time answer (`browserBar().search()` is `""` there). `pnpm run build` fails on it.
 
 Before reaching for an island, check whether the platform already does it with no script:
 an HTML `popover` (as the retired *+ New* menu was, PRD DD-173) is opened and closed by the

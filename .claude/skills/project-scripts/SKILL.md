@@ -1,6 +1,6 @@
 ---
 name: project-scripts
-description: Use when adding or changing a package script, adding a file under scripts/, running the dev server or the tests, changing vitest.config.ts, tsconfig.json, biome.json or the import aliases, or fixing a `bun run check` (astro check or Biome) or `bun run test` failure.
+description: Use when adding or changing a package script, adding a file under scripts/, running the dev server or the tests, changing vitest.config.ts, tsconfig.json, biome.json or the import aliases, or fixing a `pnpm run check` (astro check or Biome) or `pnpm run test` failure.
 ---
 
 # Scripts and checks
@@ -8,9 +8,9 @@ description: Use when adding or changing a package script, adding a file under s
 ## Package scripts
 
 A script that is one command is that command in `package.json` — `astro dev`, `astro check`,
-`biome check`, `vitest run`. `bun run` puts `node_modules/.bin` on `PATH`, so don't write
-`bunx` inside a script, and don't wrap a single command in a file under `scripts/`.
-Arguments pass through: `bun run test tests/lib/gtm.test.ts`, `bun run dev --port 4000`.
+`biome check`, `vitest run`. `pnpm run` puts `node_modules/.bin` on `PATH`, so don't write
+`pnpm exec` inside a script, and don't wrap a single command in a file under `scripts/`.
+Arguments pass through: `pnpm run test tests/lib/gtm.test.ts`, `pnpm run dev --port 4000`.
 
 | Script | Does |
 |---|---|
@@ -20,15 +20,17 @@ Arguments pass through: `bun run test tests/lib/gtm.test.ts`, `bun run dev --por
 | `test` | `vitest run` |
 | `check` | `check:type` (`astro check`) then `check:biome` (`biome check`) |
 | `format` | `biome check --unsafe --write`; read the diff after, unsafe fixes can change behaviour |
-| `astro` | passthrough: `bun run astro add <integration>`, `bun run astro sync` |
+| `astro` | passthrough: `pnpm run astro add <integration>`, `pnpm run astro sync` |
 | `mock` | writes `cc-tracking-mock-<today>-<seed>.json`, a version 4 backup with every scenario and over three years of history, built around today; names, ids, amounts, history lengths and extra cards, groups, owners, places, lists and plans are drawn from a random seed it prints (`--seed <text>` draws the same file again, `--today YYYY-MM-DD`, `--out <file>`); restore it from Settings |
 
-**Every script runs on Bun.** `astro` and `vitest` have a `node` shebang; `bunfig.toml`'s
-`[run] bun = true` runs them on Bun instead, which is also why tests can use `Bun.file` and
-`Bun.Glob`. Keep it.
+**Every script runs on Node.js** (PRD DD-219), at the version `package.json` `devEngines`
+pins (mise installs it, with pnpm). Tests read files with `node:fs` (`readFile`,
+`globSync`, `glob`), never a `Bun.*` API. A program under `scripts/` runs as
+`node scripts/<name>.ts`: Node.js only strips types, so `tsconfig.json` sets
+`erasableSyntaxOnly` (no parameter properties, enums or namespaces) for everything it imports.
 
 A *program* (generates or migrates something) is a file under `scripts/`, like
-`scripts/mock-data.ts` (`bun run mock`).
+`scripts/mock-data.ts` (`pnpm run mock`).
 `scripts/build-env.ts` is not one: `astro.config.ts` imports it to stamp the build (see
 `project-deploy`).
 
@@ -62,13 +64,14 @@ component for a framework one ("NoMatchingRenderer").
 
 `astro check` runs TypeScript over every `.astro` file and everything `tsconfig.json`
 includes — `src/`, `tests/` and `scripts/` alike. `tsconfig.json` extends
-`@kcconfigs/tsconfig/bun` then `astro/tsconfigs/strictest`. TypeScript stays on 6: `@astrojs/check` and
+`@kcconfigs/tsconfig` then `astro/tsconfigs/strictest`, with `rootDir` set to the project root
+(the preset's is `src/`) and `erasableSyntaxOnly` on. TypeScript stays on 6: `@astrojs/check` and
 `@kcconfigs/tsconfig` don't accept 7 yet.
 
 Worktrees sit inside the root checkout (`.claude/worktrees/*`), so Astro also resolves the
 root's `tsconfig.json`. A root `node_modules` older than the merged lockfile fails every
 worktree's build and tests with `Tsconfig not found astro/tsconfigs/strictest`; fix it with
-`bun install` in the root (`project-landing` does this after every merge).
+`pnpm install` in the root (`project-landing` does this after every merge).
 
 ## Strictness
 

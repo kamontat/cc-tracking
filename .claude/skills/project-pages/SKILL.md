@@ -144,6 +144,6 @@ A page is never imported by anything and gets no directory under `src/components
    `th.ts`.
 5. Add the page to every list in `tests/pages/pages.test.ts`, and its address and query keys
    to `ENDPOINTS.md`.
-6. `bun run build` and confirm it in the `generating static routes` list, then
-   `bun run preview` and open it. Screenshot it at 390 and 1280px, light and dark, English
+6. `pnpm run build` and confirm it in the `generating static routes` list, then
+   `pnpm run preview` and open it. Screenshot it at 390 and 1280px, light and dark, English
    and Thai, for the PR.

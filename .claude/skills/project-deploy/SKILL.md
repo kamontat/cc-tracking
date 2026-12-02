@@ -1,6 +1,6 @@
 ---
 name: project-deploy
-description: Use when changing `bun run build`, `bun run dev`, `bun run preview`, astro.config.ts, the build stamps, public/ (_headers, a _redirects), wrangler.jsonc, the dist/ output shape, or anything under .github/workflows/ — including bumping a pinned action SHA, changing Google Tag Manager, or debugging a Cloudflare deploy.
+description: Use when changing `pnpm run build`, `pnpm run dev`, `pnpm run preview`, astro.config.ts, the build stamps, public/ (_headers, a _redirects), wrangler.jsonc, the dist/ output shape, or anything under .github/workflows/ — including bumping a pinned action SHA, changing Google Tag Manager, or debugging a Cloudflare deploy.
 ---
 
 # Build and deployment
@@ -58,12 +58,12 @@ reports `development` with no stamps on `astro dev`. Every `PUBLIC_*` is declare
 ## Deployment
 
 The site is a Cloudflare Worker serving static assets. `wrangler.jsonc` sets
-`build.command` to `bun run build` and `assets.directory` to `dist/`, so wrangler runs the
+`build.command` to `pnpm run build` and `assets.directory` to `dist/`, so wrangler runs the
 build itself — environment variables for the build go on the wrangler step.
 
 Three workflows, every action pinned to a full commit SHA with its tag in a trailing comment:
 
-- `main.yml` — every push: install, `bun run check`, `bun run test`, `bun run build`.
+- `main.yml` — every push: install, `pnpm run check`, `pnpm run test`, `pnpm run build`.
 - `deploy-preview.yml` — pull requests: `wrangler versions upload --preview-alias
   pr-<number>`, setting `PUBLIC_PR_NUMBER`, `PUBLIC_ENVIRONMENT: preview` and
   `PUBLIC_BRANCH` (the checkout is detached, so git can't name it). Served at
@@ -76,7 +76,8 @@ Three workflows, every action pinned to a full commit SHA with its tag in a trai
 Both deploy jobs need the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets and grant
 `deployments: write` on the job; the files open with `permissions: {}`. Keep that shape.
 
-Bun's version is pinned in `mise.toml`. Bump a pinned action SHA by resolving the tag again,
+Node.js and pnpm versions are pinned in `package.json` `devEngines` (mise reads them
+locally; `pnpm/setup` reads them in CI, with `cache: true` and `require-lockfile: true`). Bump a pinned action SHA by resolving the tag again,
 never by hand, and update the trailing comment in the same edit:
 
 ```sh
@@ -95,7 +96,7 @@ nothing — and send no data. The loader is bundled into `BaseLayout`'s script f
 (`/_astro/BaseLayout.astro_astro_type_script_index_0_lang.*.js`), not inlined in the HTML, so
 to confirm production has it, read the page's script tags and grep that file for
 `GTM-5TMJN4ZX`. To try it locally:
-`PUBLIC_GTM_ID=GTM-5TMJN4ZX bun run build && bun run preview`.
+`PUBLIC_GTM_ID=GTM-5TMJN4ZX pnpm run build && pnpm run preview`.
 
 ## Debugging a failed deploy
 
@@ -104,7 +105,7 @@ to confirm production has it, read the page's script tags and grep that file for
 - `Authentication error` / `10000`: the token is scoped to the `cc-tracking` Worker; check it
   and the account id.
 - `Tsconfig not found astro/tsconfigs/strictest` locally: the root checkout's
-  `node_modules` is stale; `bun install` in the root (see `project-scripts`).
+  `node_modules` is stale; `pnpm install` in the root (see `project-scripts`).
 - Deploy passed but a page is broken: the browser console. A 404 on `/_astro/` means a stale
   or partial `dist/`; a 404 on the page means no file under `src/pages/` maps to that path,
   or the link has a trailing slash.
