@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 /**
@@ -13,10 +15,10 @@ import { expect, test } from "vitest"
  */
 
 test("every response carries the noindex header", async () => {
-	const headers = await Bun.file("public/_headers").text()
+	const headers = await readFile("public/_headers", "utf8")
 	expect(headers).toContain("/*\n  X-Robots-Tag: noindex, nofollow")
 })
 
 test("no robots.txt blocks crawlers from reading the noindex", async () => {
-	expect(await Bun.file("public/robots.txt").exists()).toBe(false)
+	expect(existsSync("public/robots.txt")).toBe(false)
 })

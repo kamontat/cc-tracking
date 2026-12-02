@@ -1,8 +1,9 @@
+import { glob, readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 import { GROUP_COLORS } from "#lib/domain/group-color"
 
-const read = (path: string) => Bun.file(`src/styles/${path}`).text()
+const read = (path: string) => readFile(`src/styles/${path}`, "utf8")
 
 test("app.css inks each of the twelve colours from its tokens", async () => {
 	const app = await read("./app.css")
@@ -15,11 +16,10 @@ test("app.css inks each of the twelve colours from its tokens", async () => {
 })
 
 test("no stylesheet still names the four old group colours or a numbered data-g", async () => {
-	const glob = new Bun.Glob("**/*.{ts,css,svelte,astro}")
 	const root = "src/"
-	for await (const file of glob.scan(root)) {
+	for await (const file of glob("**/*.{ts,css,svelte,astro}", { cwd: root })) {
 		if (file.endsWith(".test.ts")) continue
-		const body = await Bun.file(`${root}${file}`).text()
+		const body = await readFile(`${root}${file}`, "utf8")
 		expect(body, file).not.toMatch(/--cc-group-[1-4]\b/)
 		expect(body, file).not.toMatch(/data-g="[1-4]"/)
 	}

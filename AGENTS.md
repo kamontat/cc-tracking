@@ -1,15 +1,17 @@
-Default to using Bun instead of Node.js.
+Use Node.js with pnpm (PRD DD-219). `package.json` `devEngines` pins both versions; mise
+installs them (`mise install`).
 
-- Use `bun <file>` instead of `node <file>` or `ts-node <file>`
-- Use `bun install` instead of `npm install` or `yarn install` or `pnpm install`
-- Use `bun run <script>` instead of `npm run <script>` or `yarn run <script>` or `pnpm run <script>`
-- Use `bunx <package> <command>` instead of `npx <package> <command>`
-- Bun automatically loads .env, so don't use dotenv.
+- Use `pnpm install` instead of `npm install`, `yarn install` or `bun install`
+- Use `pnpm run <script>` instead of `npm run <script>`, `yarn run <script>` or `bun run <script>`
+- Use `pnpm exec <bin>` (or `pnpm dlx <package>` for one not installed) instead of `npx` or `bunx`
+- Use `node <file>` for a TypeScript file: Node.js strips the types, so write only erasable
+  syntax (`tsconfig.json` sets `erasableSyntaxOnly`: no parameter properties, enums or namespaces)
+- Use `node:fs` and the other `node:` modules, never a `Bun.*` API
 
 ## Stack
 
 - Static pages, no server code, built with [Astro](https://astro.build/) (from
-  `kamontat/bun-astro-template`). Each page is `src/pages/<path>.astro`: `AppLayout` over the
+  `ktemplates/astro`). Each page is `src/pages/<path>.astro`: `AppLayout` over the
   shared `BaseLayout` (`src/layouts/`) with a title, its `titleKey`, a `mainClass`, and in its
   `main` slot the page's Svelte island (an organism in `src/components/organisms/`), which
   renders the reader's data in the browser. Domain rules live in `src/lib/domain/`, storage
@@ -18,28 +20,28 @@ Default to using Bun instead of Node.js.
 - `BaseLayout` owns the `<head>` (noindex, the inline theme boot, the global CSS: reset,
   `tokens.css`, `app.css`) and Google Tag Manager, which loads only when `PUBLIC_GTM_ID` is
   set at build time (the production deploy sets it).
-- `bun run dev` (dev server on 4321, `--port` to change it), `bun run build` (`astro build`
-  into `dist/`) and `bun run preview` (serves the build). `astro.config.ts` stamps the
+- `pnpm run dev` (dev server on 4321, `--port` to change it), `pnpm run build` (`astro build`
+  into `dist/`) and `pnpm run preview` (serves the build). `astro.config.ts` stamps the
   `PUBLIC_*` build info (`scripts/build-env.ts`) before Vite inlines it.
 - Deployed as Cloudflare static assets: `wrangler.jsonc` serves `dist/`. No old address
   redirects (PRD RD-29), so there is no `public/_redirects`.
 - Navigation is client-side through Astro's `<ClientRouter />` (PRD DD-174): every address is
   still a static page, and its islands mount on each visit and clean up in `onMount`'s return
   (`project-pages` has the rules).
-- Components follow Atomic Design (bun-astro-template): new UI is `.astro` in
+- Components follow Atomic Design (ktemplates/astro): new UI is `.astro` in
   `src/components/{atoms,molecules,organisms}/`, static wherever possible, with a Svelte
   island (not a raw `<script>`) only for what the browser must render (PRD DD-172). Layouts
   are templates, pages are pages;
   `tests/components/atomic.test.ts` enforces the tiers. The Lit code these replaced is gone
   (PRD DD-185). `project-components`, `project-layouts` and `project-pages` hold the rules.
-- Tests are Vitest (`bun run test`, `vitest.config.ts`) in `tests/`, mirroring `src/`
+- Tests are Vitest (`pnpm run test`, `vitest.config.ts`) in `tests/`, mirroring `src/`
   (`src/lib/gtm.ts` → `tests/lib/gtm.test.ts`), in a happy-dom environment with
-  `tests/setup.ts`, so components render in tests. `bunfig.toml` runs every script on the
-  Bun runtime, so tests may use `Bun.file`. `project-scripts` covers the scripts and checks.
-- `bun run check` is `astro check` then Biome. `biome.json` extends
+  `tests/setup.ts`, so components render in tests. Tests run on Node.js and read files with
+  `node:fs` (`readFile`, `globSync`). `project-scripts` covers the scripts and checks.
+- `pnpm run check` is `astro check` then Biome. `biome.json` extends
   `@kcconfigs/biome/configs/astro`, which reads an `.astro` file's template as well as its
   frontmatter, so an import used only in the template counts as used. Keep that preset:
-  without it, `bun run format` deletes the `BaseLayout` import from every page
+  without it, `pnpm run format` deletes the `BaseLayout` import from every page
   (`tests/config/biome.test.ts` guards this). Its formatting has no semicolons and 120-column
   lines. The preset (4.2.2 on) turns on Biome's HTML formatter, which is off by default
   and without which `format` skips `.astro` files entirely, and indents `<script>` bodies

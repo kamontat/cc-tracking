@@ -1,6 +1,7 @@
 import type { Card, LimitGroup } from "#lib/domain/types"
 import type { PayDetail, PayFigures } from "#lib/ui/pay-form"
 
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
 import { afterEach, expect, test } from "vitest"
@@ -264,7 +265,7 @@ test("a figure may wrap only after the baht sign or a comma, never inside a grou
 	expect(flat(owed)).toBe("฿143,903.96")
 	// Each <wbr> follows the sign or a comma.
 	expect(owed?.innerHTML.replace(/<!--[^>]*-->/g, "")).toBe("฿<wbr>143,<wbr>903.96")
-	const style = (await Bun.file("src/components/organisms/PayForm.svelte").text()).split("<style>")[1] ?? ""
+	const style = (await readFile("src/components/organisms/PayForm.svelte", "utf8")).split("<style>")[1] ?? ""
 	expect(style).not.toContain("overflow-wrap: anywhere")
 	expect(style).toMatch(/\.stat b \{[^}]*overflow-wrap: normal/)
 })

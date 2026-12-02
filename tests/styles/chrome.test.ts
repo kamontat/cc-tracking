@@ -1,3 +1,4 @@
+import { glob, readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 import { GROUP_COLORS } from "#lib/domain/group-color"
@@ -6,8 +7,8 @@ import { GROUP_COLORS } from "#lib/domain/group-color"
 test("no route page carries a footer", async () => {
 	const offenders: string[] = []
 
-	for await (const path of new Bun.Glob("src/{pages,layouts}/**/*.astro").scan(".")) {
-		const source = await Bun.file(path).text()
+	for await (const path of glob("src/{pages,layouts}/**/*.astro")) {
+		const source = await readFile(path, "utf8")
 		if (source.includes("<cc-site-footer")) offenders.push(path)
 	}
 
@@ -18,8 +19,8 @@ test("no route page carries a footer", async () => {
 test("no route page carries the old header nav", async () => {
 	const offenders: string[] = []
 
-	for await (const path of new Bun.Glob("src/{pages,layouts}/**/*.astro").scan(".")) {
-		const source = await Bun.file(path).text()
+	for await (const path of glob("src/{pages,layouts}/**/*.astro")) {
+		const source = await readFile(path, "utf8")
 		if (source.includes("site-header__nav")) offenders.push(path)
 	}
 
@@ -30,8 +31,8 @@ test("no route page carries the old header nav", async () => {
 test("no route page carries a language picker in its header", async () => {
 	const offenders: string[] = []
 
-	for await (const path of new Bun.Glob("src/{pages,layouts}/**/*.astro").scan(".")) {
-		const source = await Bun.file(path).text()
+	for await (const path of glob("src/{pages,layouts}/**/*.astro")) {
+		const source = await readFile(path, "utf8")
 		if (source.includes("<cc-lang-switch>")) offenders.push(path)
 	}
 
@@ -43,7 +44,7 @@ test("no route page carries a language picker in its header", async () => {
  * explicit pick, once for an explicit dark pick -- because CSS cannot share one declaration
  * block between a media query and a plain selector. This keeps the two copies identical.
  */
-const tokens = await Bun.file("src/styles/tokens.css").text()
+const tokens = await readFile("src/styles/tokens.css", "utf8")
 
 const blockAfter = (marker: string): string => {
 	const at = tokens.indexOf(marker)
@@ -111,7 +112,7 @@ test("leading leaves room for Thai", () => {
 
 // The floating + New retired (RD-25): a phone's page clears the tab bar, a desktop's nothing more.
 test("the page ends with room for the tab bar on a phone, and no room for a floating button", async () => {
-	const css = await Bun.file("src/styles/app.css").text()
+	const css = await readFile("src/styles/app.css", "utf8")
 	const rule = (from: number) => {
 		const block = css.slice(css.indexOf("\n.page {", from))
 		return block.slice(0, block.indexOf("}"))
@@ -123,7 +124,7 @@ test("the page ends with room for the tab bar on a phone, and no room for a floa
 	const wideRule = wide.slice(0, wide.indexOf("}\n}"))
 	// From 900px it is `--cc-page-foot`, which the detail panel's column clears as well.
 	expect(wideRule).toContain("padding-bottom: var(--cc-page-foot)")
-	const tokens = await Bun.file("src/styles/tokens.css").text()
+	const tokens = await readFile("src/styles/tokens.css", "utf8")
 	const foot = tokens.match(/--cc-page-foot:([^;]+);/)?.[1] ?? ""
 	expect(foot).toContain("safe-area-inset-bottom")
 	expect(foot).not.toContain("--cc-bar-height")

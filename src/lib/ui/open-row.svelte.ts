@@ -30,16 +30,19 @@ type Landing = {
 
 export class OpenRows {
 	#open = $state<string | undefined>(undefined)
+	private readonly prefix: string
+	private readonly root: () => ParentNode | null | undefined
+	private readonly onChange: () => void
 
 	/**
 	 * @param prefix names the component in every details id, so two lists on a page never share one.
 	 * @param root the component's element, where heads and `data-refocus` headings are found.
 	 */
-	constructor(
-		private readonly prefix: string,
-		private readonly root: () => ParentNode | null | undefined,
-		private readonly onChange: () => void = () => {},
-	) {}
+	constructor(prefix: string, root: () => ParentNode | null | undefined, onChange: () => void = () => {}) {
+		this.prefix = prefix
+		this.root = root
+		this.onChange = onChange
+	}
 
 	isOpen(id: string): boolean {
 		return this.#open === id

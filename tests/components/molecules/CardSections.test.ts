@@ -1,6 +1,7 @@
 import type { Sectioned } from "#lib/domain/cards-view"
 import type { Card } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { createRawSnippet, flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, test } from "vitest"
 
@@ -114,7 +115,7 @@ test("flat: the line over the grid when given, else the grid alone", () => {
 })
 
 test("the tiles fill the width: one column on a phone, as many as fit from 900px", async () => {
-	const source = await Bun.file("src/components/molecules/CardSections.svelte").text()
+	const source = await readFile("src/components/molecules/CardSections.svelte", "utf8")
 	expect(source).toMatch(/\.tiles\s*\{[^}]*display: grid/)
 	expect(source).toMatch(
 		/@media \(min-width: 900px\)\s*\{\s*\.tiles\s*\{\s*grid-template-columns: repeat\(auto-fill, minmax\(var\(--cc-tile-min\), 1fr\)\)/,

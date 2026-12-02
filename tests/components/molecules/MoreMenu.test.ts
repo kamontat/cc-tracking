@@ -1,5 +1,6 @@
 import type { MoreItem } from "#lib/ui/more-menu"
 
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
 import { afterEach, expect, test, vi } from "vitest"
@@ -226,7 +227,7 @@ test("a language switch re-renders in place", () => {
 })
 
 test("its look is its own scoped style, through tokens only", async () => {
-	const style = (await Bun.file("src/components/molecules/MoreMenu.svelte").text()).split("<style>")[1] ?? ""
+	const style = (await readFile("src/components/molecules/MoreMenu.svelte", "utf8")).split("<style>")[1] ?? ""
 	expect(style).toMatch(/\.more-menu\s*\{/)
 	expect(style).not.toMatch(/#[0-9a-f]{3,8}\b/i)
 	expect(style).not.toMatch(/\d(px|rem)\b/)

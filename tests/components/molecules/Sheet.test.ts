@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { createRawSnippet, flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, test } from "vitest"
 
@@ -164,7 +165,7 @@ test("a held sheet that the browser closes anyway opens again", async () => {
 })
 
 test("the closing slide and fade are in its styles, and stand down under reduced motion", async () => {
-	const source = await Bun.file("src/components/molecules/Sheet.svelte").text()
+	const source = await readFile("src/components/molecules/Sheet.svelte", "utf8")
 	// `data-closing` is set from script, so the selector marks it global for Svelte to keep it.
 	expect(source).toMatch(/dialog\[open\]:global\(\[data-closing\]\)/)
 	expect(source).toMatch(/@keyframes sheet-fall/)
@@ -179,9 +180,9 @@ test("a wide sheet is marked, and grows to the wide sheet's token from 900px", a
 	}) as Instance
 	flushSync()
 	expect(dialog().hasAttribute("data-wide")).toBe(true)
-	const source = await Bun.file("src/components/molecules/Sheet.svelte").text()
+	const source = await readFile("src/components/molecules/Sheet.svelte", "utf8")
 	expect(source).toMatch(/dialog\[data-wide\] \{[^}]*var\(--cc-sheet-wide-max\)/)
-	const tokens = await Bun.file("src/styles/tokens.css").text()
+	const tokens = await readFile("src/styles/tokens.css", "utf8")
 	expect(tokens).toMatch(/--cc-sheet-wide-max: \d+(\.\d+)?rem;/)
 })
 

@@ -3,7 +3,8 @@
 
 import type { AstroComponentFactory } from "astro/runtime/server/index.js"
 
-import { existsSync } from "node:fs"
+import { existsSync, globSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 import { createContainer, parseHtml } from "../container"
@@ -14,9 +15,9 @@ import { createContainer, parseHtml } from "../container"
  * skips the layout, or a layout that drops a piece every page needs, fails here rather than on
  * the preview.
  */
-const pages = Array.from(new Bun.Glob("**/*.astro").scanSync({ cwd: "src/pages" })).sort()
+const pages = Array.from(globSync("**/*.astro", { cwd: "src/pages" })).sort()
 
-const source = (page: string) => Bun.file(`src/pages/${page}`).text()
+const source = (page: string) => readFile(`src/pages/${page}`, "utf8")
 
 /** Each page's module, through Vite's glob (a template-literal import only reaches one directory down). */
 const modules = import.meta.glob<{ default: AstroComponentFactory }>("../../src/pages/**/*.astro")
@@ -54,9 +55,7 @@ test("the retired addresses are not built", () => {
 	expect(pages.some((page) => /^(card|pay|list)[./]/.test(page))).toBe(false)
 })
 
-const layouts = Array.from(new Bun.Glob("*.astro").scanSync({ cwd: "src/layouts" })).map((file) =>
-	file.replace(/\.astro$/, ""),
-)
+const layouts = Array.from(globSync("*.astro", { cwd: "src/layouts" })).map((file) => file.replace(/\.astro$/, ""))
 
 // Layouts a source file imports through #layouts/* and renders as a tag.
 const usedLayouts = (text: string) =>
@@ -69,7 +68,7 @@ const reachesBase = async (layout: string, seen = new Set<string>()): Promise<bo
 	if (layout === "BaseLayout") return true
 	if (seen.has(layout)) return false
 	seen.add(layout)
-	const text = await Bun.file(`src/layouts/${layout}.astro`).text()
+	const text = await readFile(`src/layouts/${layout}.astro`, "utf8")
 	for (const inner of usedLayouts(text)) {
 		if (await reachesBase(inner, seen)) return true
 	}
@@ -100,7 +99,7 @@ test.each(pages)("%s renders its content in <main> and translates its title", as
 })
 
 test("AppLayout names no route on <main>", async () => {
-	const layout = await Bun.file("src/layouts/AppLayout.astro").text()
+	const layout = await readFile("src/layouts/AppLayout.astro", "utf8")
 	expect(layout).not.toContain("data-route")
 	expect(layout).not.toMatch(/\broute\?:/)
 })

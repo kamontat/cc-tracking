@@ -5,8 +5,10 @@ import { forceRefresh, watchForUpdates } from "#lib/offline/register"
 /** A service worker in a given state, which can move on and announce it as the browser's does. */
 class FakeWorker extends EventTarget {
 	readonly postMessage = vi.fn()
-	constructor(public state: ServiceWorkerState) {
+	state: ServiceWorkerState
+	constructor(state: ServiceWorkerState) {
 		super()
+		this.state = state
 	}
 	moveTo(state: ServiceWorkerState) {
 		this.state = state

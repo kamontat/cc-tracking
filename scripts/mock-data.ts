@@ -12,6 +12,8 @@ import type {
 } from "#lib/domain/types"
 import type { BackupV4 } from "#lib/storage/transfer-v4"
 
+import { writeFile } from "node:fs/promises"
+
 import { closeDateOf, dueDateOf } from "#lib/domain/cycle"
 import { addDays, addPeriods, today as bangkokToday, compareDates, daysBetween, parseDate } from "#lib/domain/date"
 import { GROUP_COLORS } from "#lib/domain/group-color"
@@ -532,7 +534,7 @@ if (import.meta.main) {
 	const seed = arg("seed") ?? crypto.randomUUID().slice(0, 8)
 	const out = arg("out") ?? `cc-tracking-mock-${day}-${seed}.json`
 	const backup = buildMockBackup(day, seed)
-	await Bun.write(out, `${JSON.stringify(backup, null, "\t")}\n`)
+	await writeFile(out, `${JSON.stringify(backup, null, "\t")}\n`)
 	console.log(
 		`${out}: ${backup.cards.length} cards, ${backup.purchases.length} purchases, ${backup.payments.length} payments, ${backup.lists.length} lists (today ${day}, seed ${seed}; --seed ${seed} draws it again)`,
 	)

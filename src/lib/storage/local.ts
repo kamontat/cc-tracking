@@ -46,7 +46,11 @@ export const ownerKey = (id: string): string => `${OWNER}${encodeURIComponent(id
 
 /** Phase 1 store. Key shapes match the Cloudflare KV layout so phase 2 is a drop-in. */
 export class LocalStorageRepository implements Repository {
-	constructor(private readonly storage: Storage) {}
+	private readonly storage: Storage
+
+	constructor(storage: Storage) {
+		this.storage = storage
+	}
 
 	private read<T>(key: string): T | null {
 		const raw = this.storage.getItem(key)

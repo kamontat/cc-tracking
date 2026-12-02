@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 /**
@@ -21,14 +22,14 @@ const run = (text: string, getItem: () => string | null) => {
 }
 
 const bootText = async () => {
-	const [first] = bootsOf(await Bun.file(LAYOUT).text())
+	const [first] = bootsOf(await readFile(LAYOUT, "utf8"))
 	return first as string
 }
 
 // Every page renders through BaseLayout; tests/pages/pages.test.ts checks the script is
 // there once, ahead of the first stylesheet.
 test("the layout carries one theme script", async () => {
-	expect(bootsOf(await Bun.file(LAYOUT).text())).toHaveLength(1)
+	expect(bootsOf(await readFile(LAYOUT, "utf8"))).toHaveLength(1)
 })
 
 test("a saved dark theme is set before paint", async () => {

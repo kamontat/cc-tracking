@@ -1,3 +1,4 @@
+import { glob, readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 import { en } from "#lib/i18n/en"
@@ -11,8 +12,8 @@ import { th } from "#lib/i18n/th"
  */
 test("every data-i18n key in the markup is in both catalogs", async () => {
 	const problems: string[] = []
-	for await (const path of new Bun.Glob("src/**/*.astro").scan(".")) {
-		const source = await Bun.file(path).text()
+	for await (const path of glob("src/**/*.astro")) {
+		const source = await readFile(path, "utf8")
 		for (const [, key = ""] of source.matchAll(/data-i18n(?:-aria-label|-title|-href)?="([^"]*)"/g)) {
 			if (!(key in en)) problems.push(`${path}: ${key} is not in en.ts`)
 			if (!(key in th)) problems.push(`${path}: ${key} is not in th.ts`)

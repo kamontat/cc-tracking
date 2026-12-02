@@ -1,5 +1,6 @@
 import type { LedgerStatement, Purchase } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
 import { afterEach, expect, test } from "vitest"
@@ -443,7 +444,7 @@ test("a payment reads in Thai", async () => {
 })
 
 const style = async () =>
-	(await Bun.file("src/components/organisms/CardStatements.svelte").text()).split("<style>")[1] ?? ""
+	(await readFile("src/components/organisms/CardStatements.svelte", "utf8")).split("<style>")[1] ?? ""
 
 test("the look takes every value from the tokens", async () => {
 	const css = await style()

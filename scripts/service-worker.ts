@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
+import { build } from "esbuild"
 
 /** Files in `dist/` the worker never caches: Cloudflare's rules, and the worker itself. */
 const SKIP = new Set(["_headers", "_redirects", "sw.js"])
@@ -43,14 +44,18 @@ export async function writeServiceWorker(dist: string): Promise<{ version: strin
 	const files = await Promise.all(paths.map(async (path) => ({ path, content: await readFile(join(dist, path)) })))
 	const version = cacheVersion(files)
 	const urls = precacheUrls(paths)
-	const result = await Bun.build({
-		entrypoints: [join(import.meta.dirname, "../src/lib/offline/sw.ts")],
-		target: "browser",
+	const result = await build({
+		entryPoints: [join(import.meta.dirname, "../src/lib/offline/sw.ts")],
+		bundle: true,
+		platform: "browser",
+		format: "iife",
 		minify: true,
+		write: false,
+		logLevel: "silent",
 		define: { __CC_VERSION__: JSON.stringify(version), __CC_URLS__: JSON.stringify(urls) },
 	})
-	const [output] = result.outputs
-	if (!result.success || !output) throw new AggregateError(result.logs, "Could not bundle the service worker")
-	await writeFile(join(dist, "sw.js"), await output.text())
+	const [output] = result.outputFiles
+	if (!output) throw new Error("Could not bundle the service worker")
+	await writeFile(join(dist, "sw.js"), output.text)
 	return { version, urls }
 }

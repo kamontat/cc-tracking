@@ -14,6 +14,8 @@
 - อัปเกรดเครื่องมือและ dependency: bun 1.4.5, astro 7.4.13, svelte 5.59.2, @biomejs/biome 2.6.9, vitest 5.1.2, wrangler 4.169.1, @types/bun 1.4.5 และเครื่องมือใน mise คือ claude, opencode และ playwright-cli
 - Biome 2.6.9 เพิ่มคำเตือน `noDescendingSpecificity` กฎของสถานะ (hover, focus, disabled) ย้ายไปไว้หลังกฎปกติที่อยู่ข้างกันโดยไม่เปลี่ยน cascade ส่วนกฎด้านเลย์เอาต์หกข้อที่อยู่หลัง `.page button:hover` และ `.card-detail a.btn:hover` ใส่ `biome-ignore` พร้อมเหตุผล
 - `tests/config/biome.test.ts` ตอนนี้ล้มเมื่อมีคำเตือน lint ใดใน `src` เพราะ `bun run check` ผ่านแม้มีคำเตือน และ fixture ของมันประกาศเป็น `const` เพราะ Biome 2.6.9 แจ้ง `useConst` กับ `let` ใน frontmatter ที่ใช้อ่านใน template อย่างเดียว
+- โปรเจกต์รันบน Node.js กับ pnpm แทน Bun ตาม `ktemplates/astro` (DD-219): `devEngines` ใน `package.json` กำหนด Node.js 24.22.3 และ pnpm 12.22.0 `pnpm-workspace.yaml` อนุญาตให้ build `esbuild` และ `workerd` และทุก workflow ติดตั้งด้วย `pnpm/setup` ส่วน `bun.lock`, `bunfig.toml` และ `@types/bun` ถูกลบ
+- เทสต์อ่านไฟล์ด้วย `node:fs` แทน `Bun.file` และ `Bun.Glob` ส่วน `sw.js` bundle ด้วย esbuild แทน `Bun.build` และ `pnpm run mock` รัน `scripts/mock-data.ts` บน Node.js `tsconfig.json` จึงตั้ง `erasableSyntaxOnly` และสี่ class ประกาศ field เองแทนการใช้ parameter property `tests/config/package-manager.test.ts` คุมเรื่องนี้
 
 ## 2026-11-22: ค้างชำระบอกชื่อเจ้าของของแต่ละบัตรและซ่อนรอบบิลที่ยังไม่ปิดไว้เป็นค่าเริ่มต้น และวันที่บนหน้าบัตรตามบิลที่ยังต้องจ่าย และ มีอะไรใหม่ เขียนให้ผู้ใช้อ่าน ทั้งภาษาไทยและอังกฤษ
 

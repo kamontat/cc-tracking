@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { beforeEach, describe, expect, test } from "vitest"
 
 import { applyCopy, startCopy } from "#lib/i18n/copy"
@@ -12,7 +13,7 @@ import { buildInfo, titleMark } from "#lib/ui/build-info"
  */
 /** The declarations app.css gives `selector`, comments dropped. */
 const appRule = async (selector: string) => {
-	const css = (await Bun.file("src/styles/app.css").text()).replace(/\/\*[\s\S]*?\*\//g, "")
+	const css = (await readFile("src/styles/app.css", "utf8")).replace(/\/\*[\s\S]*?\*\//g, "")
 	return css.match(new RegExp(`${selector.replace(/[[\]()*.^$|?+]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? ""
 }
 

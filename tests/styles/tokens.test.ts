@@ -1,8 +1,9 @@
+import { readFile } from "node:fs/promises"
 import { describe, expect, test } from "vitest"
 
 import { GROUP_COLORS } from "#lib/domain/group-color"
 
-const css = await Bun.file("src/styles/tokens.css").text()
+const css = await readFile("src/styles/tokens.css", "utf8")
 
 /** The body of the first rule whose selector line is exactly `selector`. */
 function block(selector: string): string {

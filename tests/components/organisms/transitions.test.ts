@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 import SiteHeader from "#components/organisms/SiteHeader.astro"
@@ -10,7 +11,7 @@ import { createContainer, parseHtml } from "../../container"
  * shell holds still: the header and the tab bar don't animate, and the date island persists, so
  * it isn't hydrated afresh on every page.
  */
-const source = (path: string) => Bun.file(path).text()
+const source = (path: string) => readFile(path, "utf8")
 
 test("the header doesn't animate between pages", async () => {
 	expect(await source("src/components/organisms/SiteHeader.astro")).toMatch(

@@ -24,6 +24,14 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - `tests/config/biome.test.ts` now fails on any lint warning in `src`, since `bun run check`
   passes with warnings; its fixture declares `const`, as Biome 2.6.9 reports `useConst` on a
   frontmatter `let` only read in the template.
+- The project runs on Node.js with pnpm instead of Bun, following `ktemplates/astro` (DD-219):
+  `package.json` `devEngines` pins Node.js 24.22.3 and pnpm 12.22.0, `pnpm-workspace.yaml`
+  allows the `esbuild` and `workerd` builds, and every workflow sets up with `pnpm/setup`.
+  `bun.lock`, `bunfig.toml` and `@types/bun` are gone.
+- Tests read files with `node:fs` instead of `Bun.file` and `Bun.Glob`; `sw.js` is bundled with
+  esbuild instead of `Bun.build`; `pnpm run mock` runs `scripts/mock-data.ts` on Node.js, so
+  `tsconfig.json` sets `erasableSyntaxOnly` and four classes declare their fields instead of
+  using parameter properties. `tests/config/package-manager.test.ts` guards the setup.
 
 ## 2026-11-22: Owed names each card's holder and hides open statements by default, and Cards dates follow the bill still to pay, and What's new is written for you, in English and Thai
 

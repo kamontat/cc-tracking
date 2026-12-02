@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { describe, expect, test } from "vitest"
 
 /**
@@ -17,7 +18,7 @@ const SECTIONS: Record<string, string> = {
 
 const FILES = { en: "CHANGELOG.md", th: "CHANGELOG_TH.md" } as const
 
-const read = (path: string) => Bun.file(path).text()
+const read = (path: string) => readFile(path, "utf8")
 
 /** Each entry's date, in file order. */
 const dates = (text: string) => [...text.matchAll(/^## (\d{4}-\d{2}-\d{2}): /gm)].map(([, date]) => date)

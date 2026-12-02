@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 import AppLayout from "#layouts/AppLayout.astro"
@@ -29,7 +30,7 @@ test("marks the page's tab in both navs", async () => {
 
 test("has no floating + New, and no prop to ask for one (RD-25)", async () => {
 	expect((await render({ tab: "home" })).querySelector(".fab-menu, .fab")).toBeNull()
-	expect(await Bun.file("src/layouts/AppLayout.astro").text()).not.toMatch(/\bfab\b/)
+	expect(await readFile("src/layouts/AppLayout.astro", "utf8")).not.toMatch(/\bfab\b/)
 })
 
 // A page renders into <main> itself, through the `main` slot.

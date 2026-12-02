@@ -1,5 +1,6 @@
 import type { Card, PurchaseList } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
 import { afterEach, expect, test } from "vitest"
@@ -173,7 +174,7 @@ test("lists that no filter matches say so instead of asking for a first list", (
 // DD-109: a hovered row's ground reaches the panel's inner edges, so the panel clips it at its
 // rounded corners.
 test("the panel clips the hover ground at its rounded corners", async () => {
-	const source = await Bun.file("src/components/organisms/ListIndex.svelte").text()
+	const source = await readFile("src/components/organisms/ListIndex.svelte", "utf8")
 	expect(source).toMatch(/\.row-panel\s*\{[^}]*overflow: clip/)
 })
 

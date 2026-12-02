@@ -22,12 +22,12 @@ size or "just" are not permission. When they do skip one, say which in the PR te
    (no `worktree-` prefix — the tool adds it). It creates `.claude/worktrees/<name>` on branch `worktree-<name>` from `origin/main`.
    Already inside a worktree for this change? Keep using it. When the user asks for a
    long-running branch instead (as the redesign used `redesign/*`), work there; the pull
-   request's base may then be that branch rather than `main`. Then run `bun install` — a new
+   request's base may then be that branch rather than `main`. Then run `pnpm install` — a new
    worktree has no `node_modules`.
 2. **Test first.** REQUIRED SUB-SKILL: superpowers:test-driven-development. Write the
    failing test under `tests/`, mirroring the `src/` path
    (`src/components/atoms/Foo.astro` → `tests/components/atoms/Foo.test.ts`), run
-   `bun run test <file>` and watch it fail for the right reason.
+   `pnpm run test <file>` and watch it fail for the right reason.
 3. **Code.** Write the smallest code that passes. New UI is Astro: a component in its atomic
    tier (`project-components`), a layout (`project-layouts`), a page (`project-pages`).
    Follow the design system rules in `AGENTS.md` (tokens only through `var(--cc-*)`, the
@@ -37,10 +37,10 @@ size or "just" are not permission. When they do skip one, say which in the PR te
    their IDs in step. When an address or query key changes, update `ENDPOINTS.md`.
 5. **Check, format, test.** All must pass before committing:
    ```sh
-   bun run format      # biome check --unsafe --write
-   bun run check       # astro check, then biome check
-   bun run test
-   bun run build
+   pnpm run format      # biome check --unsafe --write
+   pnpm run check       # astro check, then biome check
+   pnpm run test
+   pnpm run build
    ```
    A failure means fix and rerun the whole list, not commit and fix later. `format` rewrites
    files, so stage after it (`git add -A`), and check `git status` for stray files.

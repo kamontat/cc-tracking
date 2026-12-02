@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, test, vi } from "vitest"
 
@@ -67,7 +68,7 @@ test("speaks the reader's language, and follows a switch", () => {
 
 // From 900px the bar sits at the right end of the page's width, under the tabs; below it, centred.
 test("on a desktop the bar is aligned to the right of the page, not centred", async () => {
-	const css = await Bun.file("src/styles/app.css").text()
+	const css = await readFile("src/styles/app.css", "utf8")
 	expect(css).toMatch(/\.update-bar \{[^}]*margin-inline: auto;/)
 	expect(css).toMatch(
 		/@media \(min-width: 900px\) \{\s*\.update-bar \{[^}]*inset-inline: auto max\(var\(--cc-space-4\), calc\(\(100% - var\(--cc-page-width\)\) \/ 2 \+ var\(--cc-space-4\)\)\);[^}]*margin-inline: 0;/,

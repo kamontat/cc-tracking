@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, test } from "vitest"
@@ -59,7 +59,7 @@ test("writes dist/sw.js carrying the build's files and their version", async () 
 	})
 	const { version, urls } = await writeServiceWorker(dist)
 	expect(urls.toSorted()).toEqual(["/", "/_astro/page.abc.js", "/cards/limits"])
-	const script = await Bun.file(join(dist, "sw.js")).text()
+	const script = await readFile(join(dist, "sw.js"), "utf8")
 	expect(script).toContain(JSON.stringify(version))
 	for (const url of urls) expect(script).toContain(JSON.stringify(url))
 	expect(script).toContain("addEventListener")

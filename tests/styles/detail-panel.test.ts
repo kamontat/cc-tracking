@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 /**
@@ -5,10 +6,10 @@ import { expect, test } from "vitest"
  * so reading the panel never scrolls the page. Layout is CSS, which happy-dom doesn't lay out, so
  * these hold the rules; the sizes themselves are checked in a browser.
  */
-const tokens = await Bun.file("src/styles/tokens.css").text()
-const app = await Bun.file("src/styles/app.css").text()
-const more = (await Bun.file("src/components/molecules/MoreMenu.svelte").text()).split("<style>")[1] ?? ""
-const panel = (await Bun.file("src/components/molecules/DetailPanel.svelte").text()).split("<style>")[1] ?? ""
+const tokens = await readFile("src/styles/tokens.css", "utf8")
+const app = await readFile("src/styles/app.css", "utf8")
+const more = (await readFile("src/components/molecules/MoreMenu.svelte", "utf8")).split("<style>")[1] ?? ""
+const panel = (await readFile("src/components/molecules/DetailPanel.svelte", "utf8")).split("<style>")[1] ?? ""
 
 /** The text inside every `@media (<query>) { ... }` block, in order. */
 const media = (css: string, query: string): string[] => {
