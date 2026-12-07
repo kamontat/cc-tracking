@@ -11,6 +11,7 @@
 
 	import { onMount, untrack } from "svelte"
 
+	import StorageMeter from "#components/atoms/StorageMeter.svelte"
 	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import LocationsEditor from "#components/organisms/LocationsEditor.svelte"
@@ -24,7 +25,15 @@
 	import { OWNERS_SEED_KEY, seedOwners } from "#lib/storage/seed-owners"
 	import { countRecordsV4, exportBackupV4 } from "#lib/storage/transfer-v4"
 	import { browserBar } from "#lib/ui/address-bar"
-	import { type DataSummary, storedBytes, summariseData, summaryLine, summaryRows } from "#lib/ui/data-summary"
+	import {
+		type DataSummary,
+		meterLabel,
+		storageUse,
+		storedBytes,
+		summariseData,
+		summaryLine,
+		summaryRows,
+	} from "#lib/ui/data-summary"
 	import { createPageState } from "#lib/ui/page-state"
 	import { countsText } from "#lib/ui/record-counts"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
@@ -282,6 +291,14 @@
 		return data ? summaryLine(data) : ""
 	})
 
+	/** How full storage is, for the bar under the _Data summary_ row's line. */
+	const dataUse = $derived(data ? storageUse(data.bytes) : null)
+
+	const dataMeterLabel = $derived.by(() => {
+		void lang
+		return dataUse ? meterLabel(dataUse) : ""
+	})
+
 	const PANEL_TITLES: Record<PanelName, MessageKey> = {
 		locations: "settings.locations.title",
 		owners: "settings.owners.title",
@@ -404,7 +421,11 @@
 						href="/settings?panel=data"
 						aria-current={current === "data" ? "true" : undefined}
 						onclick={onRow("data")}>
-						<span class="set-row__text">{tr("settings.data.open")}<small class="set-row__sub">{dataLine}</small></span>
+						<span class="set-row__text set-row__text--grow"
+							>{tr("settings.data.open")}<small class="set-row__sub">{dataLine}</small>{#if dataUse}
+								<StorageMeter share={dataUse.share} level={dataUse.level} label={dataMeterLabel} />
+							{/if}</span
+						>
 						<span class="set-row__chev" aria-hidden="true">›</span>
 					</a>
 				</div>
@@ -494,10 +515,13 @@
 					<dl class="set">
 						{#each dataRows as fact (fact.row)}
 							<div class="set-row set-row--fact" data-row={fact.row}>
-								<dt class="set-row__text">
+								<dt class="set-row__text" class:set-row__text--grow={fact.meter}>
 									<span class="set-row__label">{fact.label}</span>
 									{#if fact.sub}
 										<small class="set-row__sub">{fact.sub}</small>
+									{/if}
+									{#if fact.meter}
+										<StorageMeter share={fact.meter.share} level={fact.meter.level} label={meterLabel(fact.meter)} />
 									{/if}
 								</dt>
 								<dd class="set-row__value">{fact.value}</dd>

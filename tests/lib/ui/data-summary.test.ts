@@ -5,7 +5,16 @@ import { afterEach, expect, test } from "vitest"
 
 import { resetLocale, setLocale } from "#lib/i18n/index"
 import { memoryStorage } from "#lib/storage/contract"
-import { formatBytes, storedBytes, summariseData, summaryLine, summaryRows } from "#lib/ui/data-summary"
+import {
+	formatBytes,
+	formatShare,
+	STORAGE_CAP,
+	storageUse,
+	storedBytes,
+	summariseData,
+	summaryLine,
+	summaryRows,
+} from "#lib/ui/data-summary"
 
 afterEach(() => resetLocale())
 
@@ -107,7 +116,7 @@ test("draws a row per kind, with its count and the detail under it", () => {
 		["lists", "Purchase lists", "4", "1 draft · 1 waiting · 2 saved"],
 		["locations", "Locations", "2", ""],
 		["owners", "Owners", "3", ""],
-		["storage", "Storage used", "1.5 KB", ""],
+		["storage", "Storage used", "1.5 KB", "About 10.0 MB free of 10.0 MB"],
 	])
 })
 
@@ -127,4 +136,37 @@ test("reads in Thai", () => {
 test("the button's line gives the gist: cards, purchases and the space they take", () => {
 	expect(summaryLine(summariseData(full, 1536))).toBe("3 cards · 3 purchases · 1.5 KB")
 	expect(summaryLine(summariseData({ ...empty, cards: [card("k1")] }, 0))).toBe("1 card · 0 purchases · 0 B")
+})
+
+test("the cap is an estimate: about 5 million characters, the localStorage limit browsers share", () => {
+	expect(STORAGE_CAP).toBe(10 * 1024 * 1024)
+})
+
+test("works out the share used, what is left and how worried to be", () => {
+	expect(storageUse(0)).toEqual({ bytes: 0, cap: STORAGE_CAP, free: STORAGE_CAP, share: 0, level: "within" })
+	expect(storageUse(STORAGE_CAP / 2)).toMatchObject({ free: STORAGE_CAP / 2, share: 50, level: "within" })
+	expect(storageUse(STORAGE_CAP * 0.8)).toMatchObject({ share: 80, level: "high" })
+	// A browser that allows more than the estimate: never a negative free space or a bar past full.
+	expect(storageUse(STORAGE_CAP * 1.2)).toMatchObject({ free: 0, share: 100, level: "over" })
+})
+
+test("formats the share: a tiny one is never shown as nothing", () => {
+	expect(formatShare(0)).toBe("0%")
+	expect(formatShare(0.0004)).toBe("<0.1%")
+	expect(formatShare(0.36)).toBe("0.4%")
+	expect(formatShare(12.34)).toBe("12%")
+	expect(formatShare(100)).toBe("100%")
+})
+
+test("the storage row carries its meter and says what is left", () => {
+	const storage = summaryRows(summariseData(full, 5 * 1024 * 1024)).find(({ row }) => row === "storage")
+	expect(storage?.sub).toBe("About 5.0 MB free of 10.0 MB")
+	expect(storage?.meter).toEqual(storageUse(5 * 1024 * 1024))
+	expect(summaryRows(summariseData(full, 0)).find(({ row }) => row === "cards")?.meter).toBeUndefined()
+})
+
+test("the storage row reads in Thai", () => {
+	setLocale("th")
+	const storage = summaryRows(summariseData(full, 0)).find(({ row }) => row === "storage")
+	expect(storage?.sub).toBe("ว่างประมาณ 10.0 MB จาก 10.0 MB")
 })

@@ -448,6 +448,8 @@ export const th: Catalog = {
 	"settings.data.owners": "เจ้าของบัตร",
 	"settings.data.storage": "พื้นที่ที่ใช้",
 	"settings.data.storageSub": "ในเบราว์เซอร์นี้เท่านั้น",
+	"settings.data.storageFree": "ว่างประมาณ {free} จาก {cap}",
+	"settings.data.meter": "ใช้พื้นที่ของเบราว์เซอร์นี้ไป {share}",
 	"locations.rename": "เปลี่ยนชื่อ",
 	"locations.renameLabel": "ชื่อใหม่ของ {name}",
 	"locations.save": "บันทึก",

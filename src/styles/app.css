@@ -519,6 +519,11 @@ a:any-link:hover {
 	min-inline-size: 0;
 }
 
+/* A row's text that carries a storage meter: it takes the row's width so the bar has room. */
+.set-row__text--grow {
+	flex: 1;
+}
+
 .page .set-row__sub {
 	font-size: var(--cc-text-xs);
 	color: var(--cc-text-muted);

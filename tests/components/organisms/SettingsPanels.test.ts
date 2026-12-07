@@ -657,8 +657,23 @@ test("the storage row counts this browser's own keys", async () => {
 	const root = await show(new InMemoryRepository(), storage)
 	await openData(root)
 
-	expect(dataRow(root, "storage")).toBe("Storage used |  | 2.0 KB")
+	expect(dataRow(root, "storage")).toBe("Storage used | About 10.0 MB free of 10.0 MB | 2.0 KB")
 	expect(flat(dataPanel(root)?.querySelector(".detail-panel__detail"))).toBe("In this browser only")
+	const meter = dataPanel(root)?.querySelector('[data-row="storage"] [role="img"]')
+	expect(meter?.getAttribute("aria-label")).toBe("<0.1% of this browser's storage used")
+	// Only the storage row has a meter.
+	expect(dataPanel(root)?.querySelectorAll('[role="img"]')).toHaveLength(1)
+})
+
+test("the Data summary row shows how full storage is, as a bar", async () => {
+	const storage = memoryStorage()
+	// 1 MiB characters, key and value: 2 MiB as the browser keeps them, a fifth of the estimate.
+	storage.setItem("cc:card:k1", "x".repeat(1024 * 1024 - "cc:card:k1".length))
+	const root = await show(new InMemoryRepository(), storage)
+
+	const meter = row(root, "data").querySelector('[role="img"]')
+	expect(meter?.getAttribute("data-share")).toBe("20")
+	expect(meter?.getAttribute("aria-label")).toBe("20% of this browser's storage used")
 })
 
 test("the data panel follows a language switch", async () => {

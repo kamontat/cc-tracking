@@ -445,6 +445,8 @@ export const en = {
 	"settings.data.owners": "Owners",
 	"settings.data.storage": "Storage used",
 	"settings.data.storageSub": "In this browser only",
+	"settings.data.storageFree": "About {free} free of {cap}",
+	"settings.data.meter": "{share} of this browser's storage used",
 	"locations.rename": "Rename",
 	"locations.renameLabel": "New name for {name}",
 	"locations.save": "Save",
