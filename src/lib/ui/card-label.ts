@@ -82,6 +82,3 @@ export function cardOwnerLine(card: Card, groups: LimitGroup[], owners: readonly
 	return `${card.id}) ${card.name}${owner ? ` · ${ownerName(owner, owners)}` : ""}`
 }
 
-/** The Cards page row's title: `10) Krungsri Bangkok · RI (4412)`. */
-export const cardRowTitle = (card: Card, groups: LimitGroup[], owners: readonly OwnerRecord[] = []): string =>
-	`${card.id}) ${cardTitle(card, groups, owners)}`
