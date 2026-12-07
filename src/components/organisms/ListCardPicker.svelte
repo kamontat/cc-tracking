@@ -24,7 +24,8 @@
 	 * picking one never changes the sheet's height, then every ready card
 	 * as a card tile (DD-151) with its last 12 statements under it: the bars on one scale for all
 	 * the cards, the 12-statement total and the day it was last used. A tap calls `onpick`. A card
-	 * already on the list says so at the right of its room, with what it holds there.
+	 * already on the list is not offered again (DD-222): it opens from its row; with every ready card
+	 * on the list the picker says so.
 	 */
 	interface Props {
 		rows: ReadyRow[]
@@ -50,7 +51,9 @@
 	let query = $state("")
 	let sort = $state<PickSort>("room")
 
-	const shown = $derived(sortPick(rows, sort, usage).filter((row) => matchesCard(row.card, query)))
+	/** The ready cards not on the list yet: a card on it is opened from its row, not added twice. */
+	const offered = $derived(rows.filter((row) => !onList.has(row.card.id)))
+	const shown = $derived(sortPick(offered, sort, usage).filter((row) => matchesCard(row.card, query)))
 
 	/** The largest statement among every ready card, so the bars compare across tiles. */
 	const max = $derived(
@@ -71,16 +74,6 @@
 
 	const name = (row: ReadyRow): string =>
 		tr("ready.pickName", { card: cardName(row.card.id, row.card), room: formatAmount(row.room.room) })
-
-	const aside = (cardId: string): string | undefined => {
-		const held = onList.get(cardId)
-		if (!held) return undefined
-		const words =
-			held.amount > 0
-				? tr("purchaseList.onListAmount", { amount: formatAmount(held.amount) })
-				: tr("purchaseList.onList")
-		return held.orders > 1 ? `${words} · ${tr("purchaseList.row.orders", { count: held.orders })}` : words
-	}
 
 	const used = (cardId: string): string => {
 		const of = usage.get(cardId)
@@ -125,7 +118,9 @@
 				{/each}
 			</div>
 		</fieldset>
-		{#if shown.length === 0}
+		{#if offered.length === 0}
+			<p class="placeholder" data-empty="all-on-list">{tr("purchaseList.pick.allOnList")}</p>
+		{:else if shown.length === 0}
 			<p class="placeholder" data-empty="no-match">{tr("ready.noMatch")}</p>
 		{:else}
 			<div class="tiles">
@@ -140,7 +135,6 @@
 						label={name(row)}
 						onclick={() => onpick(row.card.id)}
 						corner={holders(row)}
-						aside={aside(row.card.id)}
 						facts={facts(row)}
 						plainRoom>
 						{#snippet foot()}

@@ -419,8 +419,8 @@ test("+ Add a card opens the picker; a picked card is added only by Add to list"
 	expect(root.querySelector('dialog [data-action="filter"]')).toBeNull()
 	expect(root.querySelectorAll("dialog .filter-chips [data-sort]")).toHaveLength(5)
 	const tiles = [...root.querySelectorAll("dialog .tile")].map((t) => t.getAttribute("data-card"))
-	expect(tiles.sort()).toEqual(["A", "B", "C", "D"])
-	expect(flat(root.querySelector('dialog .tile[data-card="A"] .aside'))).toBe("On the list")
+	// A and B are on the list already, so only C and D are offered.
+	expect(tiles.sort()).toEqual(["C", "D"])
 	await click(root.querySelector('dialog .tile[data-card="D"]'))
 	expect(sheets.at(-1)).toEqual({ kind: "card", cardId: "D" })
 	expect(step("D").hasAttribute("data-adding")).toBe(true)
@@ -442,7 +442,9 @@ test("Add & pick another adds the card and goes back to the picker", async () =>
 	await click(step("D").querySelector('[data-action="add-next"]'))
 	expect(adds).toEqual(["D"])
 	expect(sheets.at(-1)).toEqual({ kind: "pick" })
-	expect(flat(root.querySelector('dialog .tile[data-card="D"] .aside'))).toBe("On the list · ฿100.00")
+	// D is on the list now, so the picker no longer offers it.
+	expect(root.querySelector('dialog .tile[data-card="D"]')).toBeNull()
+	expect(root.querySelector('dialog .tile[data-card="B"]')).not.toBeNull()
 })
 
 test("Enter in a card being added adds it and picks another; on the list it closes", async () => {
