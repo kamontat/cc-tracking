@@ -9,6 +9,7 @@
 
 	import { onMount, tick, untrack } from "svelte"
 
+	import CardIdLabel from "#components/atoms/CardIdLabel.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import Sheet from "#components/molecules/Sheet.svelte"
 	import UsageChart from "#components/molecules/UsageChart.svelte"
@@ -19,7 +20,7 @@
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { cardUsage } from "#lib/domain/usage"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardLine, cardName, groupColor } from "#lib/ui/card-label"
+	import { cardName, groupColor } from "#lib/ui/card-label"
 	import { tileTone } from "#lib/ui/card-tile"
 	import { countWords } from "#lib/ui/list-share"
 	import { withRecord } from "#lib/ui/record-panel.svelte"
@@ -483,7 +484,7 @@
 			<span class="card-panel">
 				{@render chip(card)}
 				<span class="what">
-					<b class="card-label">{cardLine(card.id, card, { short: true })}</b>
+					<CardIdLabel id={card.id} {card} {groups} {owners} />
 					<small>{facts(card.id)}</small>
 				</span>
 			</span>
@@ -613,7 +614,7 @@
 						onclick={() => onsheet({ kind: "card", cardId: card.id })}>
 						{@render chip(card)}
 						<span class="what">
-							<b class="card-label">{cardLine(card.id, card, { short: true })}</b>
+							<CardIdLabel id={card.id} {card} {groups} {owners} />
 							<small data-tone={view.warn ? "warn" : undefined}>{detail(view)}</small>
 						</span>
 						<b class="sum" data-blank={view.total > 0 ? undefined : ""}>
@@ -739,23 +740,28 @@
 		background: transparent;
 		border: 0;
 		border-radius: 0;
+		/* One shadow from three parts, each state setting only its own, so a warning's bar
+		   keeps the hover ground and the focus ring (and they keep it). */
+		--line-bar: 0 0 transparent;
+		--line-ring: 0 0 transparent;
+		--line-ground: 0 0 transparent;
+		box-shadow: var(--line-bar), var(--line-ring), var(--line-ground);
 	}
 
 	/* Hover is a quiet ground carried across the panel's side padding (DD-105, DD-109). */
 	.lines > button.line:hover {
 		background: var(--cc-surface-sunken);
-		box-shadow:
-			calc(var(--cc-space-4) * -1) 0 0 var(--cc-surface-sunken),
-			var(--cc-space-4) 0 0 var(--cc-surface-sunken);
+		--line-ground:
+			calc(var(--cc-space-4) * -1) 0 0 var(--cc-surface-sunken), var(--cc-space-4) 0 0 var(--cc-surface-sunken);
 	}
 
 	.lines > button.line:focus-visible {
-		box-shadow: var(--cc-focus-ring-inset);
+		--line-ring: var(--cc-focus-ring-inset);
 	}
 
 	/* A row with a warning: an amber bar at its start, beside the words that say why (UI-07). */
 	.lines > button.line[data-warn] {
-		box-shadow: inset var(--cc-rule-width) 0 0 var(--cc-warning);
+		--line-bar: inset var(--cc-rule-width) 0 0 var(--cc-warning);
 		padding-inline-start: var(--cc-space-2);
 	}
 
@@ -772,7 +778,8 @@
 		line-height: 1.35;
 	}
 
-	.what b {
+	.what b,
+	.what :global(.card-label) {
 		font-weight: 650;
 	}
 
