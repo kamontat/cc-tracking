@@ -4,7 +4,16 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-08: The spender's reply shows each card's holder
+## 2026-12-08: The spender's reply shows each card's holder, and Settings shows how full storage is
+
+### Features
+
+- Settings' _Data summary_ row has a bar of how much of this browser's storage the app uses,
+  and its line adds the share after the size: `2.9 MB (29%)`. The bar turns amber from 80% and
+  red when storage is full, so you can clean old data or download a copy before a save fails.
+- In _Your data_, _Storage used_ reads `29% used · about 7.1 MB free of 10.0 MB` over the same
+  bar. The free space is an estimate: browsers don't say their exact limit, and most allow
+  about 10 MB.
 
 ### Bug fixes
 
@@ -16,6 +25,9 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
 - `ListReply` names a row's card with `CardIdLabel` instead of plain `cardLine` text, and takes
   `owners`, which `ListReplyPage` passes from the stored owners (UI-14).
+- `#lib/ui/data-summary` adds `STORAGE_CAP` (10 MiB: about 5 Mi characters at two bytes each),
+  `storageUse` and `formatShare`; the new `StorageMeter` atom draws the bar (`role="img"` with a
+  label). PRD RD-31 and DD-223.
 
 ## 2026-12-07: Copy a purchase list, take one back to draft, and send it from the page you write it on, a tidier guide to the app, and each card on a list shows its holder
 
