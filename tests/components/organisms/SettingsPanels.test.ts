@@ -601,7 +601,7 @@ test("Your data is one row, with the gist, that opens the data panel beside Sett
 	expect(rows.map((found) => found.getAttribute("data-row"))).toEqual(["data"])
 	const link = row(root, "data")
 	expect(link.getAttribute("href")).toBe("/settings?panel=data")
-	expect(flat(link.querySelector(".set-row__sub"))).toMatch(/^2 cards · 3 purchases · \d/)
+	expect(flat(link.querySelector(".set-row__sub"))).toMatch(/^2 cards · 3 purchases · \d.* \(\S+%\)$/)
 	expect(link.hasAttribute("aria-current")).toBe(false)
 	expect(dataPanel(root)).toBeNull()
 
@@ -657,7 +657,7 @@ test("the storage row counts this browser's own keys", async () => {
 	const root = await show(new InMemoryRepository(), storage)
 	await openData(root)
 
-	expect(dataRow(root, "storage")).toBe("Storage used | About 10.0 MB free of 10.0 MB | 2.0 KB")
+	expect(dataRow(root, "storage")).toBe("Storage used | <0.1% used · about 10.0 MB free of 10.0 MB | 2.0 KB")
 	expect(flat(dataPanel(root)?.querySelector(".detail-panel__detail"))).toBe("In this browser only")
 	const meter = dataPanel(root)?.querySelector('[data-row="storage"] [role="img"]')
 	expect(meter?.getAttribute("aria-label")).toBe("<0.1% of this browser's storage used")

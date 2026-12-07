@@ -117,14 +117,17 @@ export function summariseData(backup: BackupV4, bytes: number): DataSummary {
 	}
 }
 
-/** The _Data summary_ button's muted line: "3 cards · 66 purchases · 17.5 KB". */
+/** The _Data summary_ button's muted line: "3 cards · 66 purchases · 17.5 KB (0.2%)". */
 export function summaryLine(summary: DataSummary): string {
 	const cards = summary.cards.active + summary.cards.archived
 	const purchases = summary.purchases.count
 	return [
 		t(cards === 1 ? "counts.cards.one" : "counts.cards.many", { count: cards }),
 		t(purchases === 1 ? "counts.purchases.one" : "counts.purchases.many", { count: purchases }),
-		formatBytes(summary.bytes),
+		t("settings.data.sizeShare", {
+			size: formatBytes(summary.bytes),
+			share: formatShare(storageUse(summary.bytes).share),
+		}),
 	].join(" · ")
 }
 
@@ -184,7 +187,11 @@ export function summaryRows(summary: DataSummary): SummaryRow[] {
 			row: "storage",
 			label: t("settings.data.storage"),
 			value: formatBytes(summary.bytes),
-			sub: t("settings.data.storageFree", { free: formatBytes(use.free), cap: formatBytes(use.cap) }),
+			sub: t("settings.data.storageFree", {
+				share: formatShare(use.share),
+				free: formatBytes(use.free),
+				cap: formatBytes(use.cap),
+			}),
 			meter: use,
 		},
 	]

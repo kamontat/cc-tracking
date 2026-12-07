@@ -116,7 +116,7 @@ test("draws a row per kind, with its count and the detail under it", () => {
 		["lists", "Purchase lists", "4", "1 draft · 1 waiting · 2 saved"],
 		["locations", "Locations", "2", ""],
 		["owners", "Owners", "3", ""],
-		["storage", "Storage used", "1.5 KB", "About 10.0 MB free of 10.0 MB"],
+		["storage", "Storage used", "1.5 KB", "<0.1% used · about 10.0 MB free of 10.0 MB"],
 	])
 })
 
@@ -134,8 +134,8 @@ test("reads in Thai", () => {
 })
 
 test("the button's line gives the gist: cards, purchases and the space they take", () => {
-	expect(summaryLine(summariseData(full, 1536))).toBe("3 cards · 3 purchases · 1.5 KB")
-	expect(summaryLine(summariseData({ ...empty, cards: [card("k1")] }, 0))).toBe("1 card · 0 purchases · 0 B")
+	expect(summaryLine(summariseData(full, 1536))).toBe("3 cards · 3 purchases · 1.5 KB (<0.1%)")
+	expect(summaryLine(summariseData({ ...empty, cards: [card("k1")] }, 0))).toBe("1 card · 0 purchases · 0 B (0%)")
 })
 
 test("the cap is an estimate: about 5 million characters, the localStorage limit browsers share", () => {
@@ -160,7 +160,7 @@ test("formats the share: a tiny one is never shown as nothing", () => {
 
 test("the storage row carries its meter and says what is left", () => {
 	const storage = summaryRows(summariseData(full, 5 * 1024 * 1024)).find(({ row }) => row === "storage")
-	expect(storage?.sub).toBe("About 5.0 MB free of 10.0 MB")
+	expect(storage?.sub).toBe("50% used · about 5.0 MB free of 10.0 MB")
 	expect(storage?.meter).toEqual(storageUse(5 * 1024 * 1024))
 	expect(summaryRows(summariseData(full, 0)).find(({ row }) => row === "cards")?.meter).toBeUndefined()
 })
@@ -168,5 +168,5 @@ test("the storage row carries its meter and says what is left", () => {
 test("the storage row reads in Thai", () => {
 	setLocale("th")
 	const storage = summaryRows(summariseData(full, 0)).find(({ row }) => row === "storage")
-	expect(storage?.sub).toBe("ว่างประมาณ 10.0 MB จาก 10.0 MB")
+	expect(storage?.sub).toBe("ใช้ไป 0% · ว่างประมาณ 10.0 MB จาก 10.0 MB")
 })
