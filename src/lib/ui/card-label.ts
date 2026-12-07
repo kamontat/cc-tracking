@@ -60,17 +60,23 @@ export function cardOwnerName(
 }
 
 /**
- * A purchase list's card, in two parts (UI-14 amended): the id `10)` and the name with its
- * holder, `Krungsri Bangkok (RI)` (`cardOwnerName`). The parts are apart so `CardIdLabel` can
- * drop the id when the line is too narrow for both. A card no longer stored names `—`.
+ * A purchase list's card, in two parts (UI-14 amended): the id `10)` and the name. The parts
+ * are apart so `CardIdLabel` can drop the id when the line is too narrow for both. A card no
+ * longer stored names `—`.
  */
-export function cardIdOwnerParts(
-	id: string,
-	card: Card | undefined,
-	groups: LimitGroup[],
-	owners: readonly OwnerRecord[] = [],
-): { id: string; name: string } {
-	return { id: `${id})`, name: card ? cardOwnerName(id, card, groups, owners) : t("common.none") }
+export const cardIdParts = (id: string, card: Card | undefined): { id: string; name: string } => ({
+	id: `${id})`,
+	name: card?.name ?? t("common.none"),
+})
+
+/**
+ * Who holds a card, by the owner record's name (`cardOwnerOf`, DR-13), or null when it has
+ * no holder.
+ */
+export function cardHolder(card: Card, groups: LimitGroup[], owners: readonly OwnerRecord[] = []): string | null {
+	const group = groups.find((g) => g.id === card.limitGroupId) ?? null
+	const owner = cardOwnerOf(card, group)
+	return owner ? ownerName(owner, owners) : null
 }
 
 /**

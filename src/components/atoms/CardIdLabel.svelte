@@ -1,25 +1,23 @@
 <script lang="ts">
-	import type { Card, LimitGroup, OwnerRecord } from "#lib/domain/types"
+	import type { Card } from "#lib/domain/types"
 
-	import { cardIdOwnerParts } from "#lib/ui/card-label"
+	import { cardIdParts } from "#lib/ui/card-label"
 
 	/**
-	 * A card on a purchase list, on one line: `10) Krungsri Bangkok (RI)` (`cardIdOwnerParts`).
-	 * When the line is too narrow for all of it, the id goes and the name with its holder stays,
-	 * cut with an ellipsis if even that is too long; the whole label is the `title`. Its weight is
-	 * the caller's (`:global(.card-label)`). No script:
-	 * the label wraps in reverse so the id falls onto a second line, which is clipped.
+	 * A card on a purchase list, on one line: `10) Krungsri Bangkok` (`cardIdParts`); its holder is
+	 * on the chip beside it (`CardChip`). When the line is too narrow for all of it, the id goes
+	 * and the name stays, cut with an ellipsis if even that is too long; the whole label is the
+	 * `title`. Its weight is the caller's (`:global(.card-label)`). No script: the label wraps in
+	 * reverse so the id falls onto a second line, which is clipped.
 	 */
 	interface Props {
 		id: string
 		card: Card | undefined
-		groups?: LimitGroup[]
-		owners?: readonly OwnerRecord[]
 	}
 
-	const { id, card, groups = [], owners = [] }: Props = $props()
+	const { id, card }: Props = $props()
 
-	const parts = $derived(cardIdOwnerParts(id, card, groups, owners))
+	const parts = $derived(cardIdParts(id, card))
 </script>
 
 <span class="card-label" title={`${parts.id} ${parts.name}`}

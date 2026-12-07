@@ -893,6 +893,23 @@ a:any-link:hover {
 	border-radius: var(--cc-radius-xs);
 }
 
+/* A purchase list's chip carries the card's holder over its last 4 (`CardChip`, UI-14): taller,
+   the holder at the top and the digits at the foot, a long holder cut with an ellipsis. */
+.mini[data-owner] {
+	grid-template-rows: auto auto;
+	align-content: space-between;
+	block-size: calc(var(--cc-space-5) + var(--cc-space-3));
+}
+
+.mini__owner {
+	max-inline-size: 100%;
+	overflow: hidden;
+	font-family: var(--cc-font-sans);
+	font-size: var(--cc-text-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .mini[data-big] {
 	inline-size: calc(var(--cc-space-7) + var(--cc-space-1));
 	block-size: calc(var(--cc-space-5) + var(--cc-space-3) - var(--cc-space-1) / 2);
