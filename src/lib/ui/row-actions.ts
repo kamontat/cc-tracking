@@ -3,7 +3,7 @@ import type { Repository } from "#lib/storage/repository"
 import type { MoneyData } from "#lib/ui/money-data"
 
 import { markPaid } from "#lib/domain/pay"
-import { mergeCandidates, mergeLists } from "#lib/domain/purchase-list"
+import { backToDraft, duplicateList, mergeCandidates, mergeLists } from "#lib/domain/purchase-list"
 import { MessageError } from "#lib/i18n/error"
 import { deletePayment, savePayment } from "#lib/ui/record-payment"
 import { writeListReply } from "#lib/ui/save-list-reply"
@@ -62,4 +62,42 @@ export async function mergeSameDayLists(repo: Repository, id: string): Promise<v
 	if (others.length === 0) throw new MessageError("purchaseList.error.nothingToMerge")
 	await repo.savePurchaseList(mergeLists(into, others))
 	for (const other of others) await repo.deletePurchaseList(other.id)
+}
+
+/** The stored list `id`, or a refusal when it is gone. */
+async function storedList(repo: Repository, id: string): Promise<PurchaseList> {
+	const current = (await repo.listPurchaseLists()).find((l) => l.id === id)
+	if (!current) throw new MessageError("purchaseList.missing")
+	return current
+}
+
+/**
+ * _Duplicate_: writes a new draft dated `today` with the stored list's cards, planned amounts
+ * and notes, whatever its status, and returns the new draft's id.
+ */
+export async function duplicateStoredList(
+	repo: Repository,
+	id: string,
+	opts: { newId: () => string; today: PlainDate },
+): Promise<string> {
+	const copy = duplicateList(await storedList(repo, id), { id: opts.newId(), date: opts.today })
+	await repo.savePurchaseList(copy)
+	return copy.id
+}
+
+/** _Move back to draft_: a waiting list becomes a draft again; one no longer waiting is refused. */
+export async function moveListToDraft(repo: Repository, id: string): Promise<void> {
+	const current = await storedList(repo, id)
+	if (current.status !== "sent") throw new MessageError("reply.error.notWaitingMove")
+	await repo.savePurchaseList(backToDraft(current))
+}
+
+/**
+ * _Cancel list_: deletes a waiting list (DD-74), so it stops holding room; nothing was bought. A
+ * list no longer waiting (saved in another tab, say) is refused.
+ */
+export async function cancelWaitingList(repo: Repository, id: string): Promise<void> {
+	const current = await storedList(repo, id)
+	if (current.status !== "sent") throw new MessageError("reply.error.notWaiting")
+	await repo.deletePurchaseList(id)
 }

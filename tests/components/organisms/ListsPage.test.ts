@@ -172,7 +172,7 @@ test("a row opens its list's panel, pushing ?list=; another row swaps it; Back c
 	expect(history.size()).toBe(2)
 	expect($(".panel-layout")?.hasAttribute("data-panel")).toBe(true)
 	expect($('[data-row="list:d1"] .a-hit')?.getAttribute("aria-current")).toBe("true")
-	expect($('.detail-panel [data-action="continue"]')?.getAttribute("href")).toBe("/transactions/lists/edit?list=d1")
+	expect($('.detail-panel [data-action="edit"]')?.getAttribute("href")).toBe("/transactions/lists/edit?list=d1")
 	await press($('[data-row="list:w1"] .a-hit'))
 	expect(history.now()).toBe("/transactions/lists?q=card&list=w1")
 	expect(history.size()).toBe(2)
@@ -207,7 +207,9 @@ test("a line's card opens the card's panel a step deeper; card wins over list", 
 
 test("deleting a draft in its panel takes its row off the list", async () => {
 	const { repo } = await open("?list=d1")
+	await press($(".detail-panel__head .more"))
 	await press($('.detail-panel [data-action="delete-draft"]'))
+	await press($('.detail-panel .more-menu [data-action="confirm"]'))
 	expect((await repo.listPurchaseLists()).map((l) => l.id)).toEqual(["w1"])
 	expect(rows()).toEqual(["list:w1"])
 	expect($(".detail-panel")).toBeNull()

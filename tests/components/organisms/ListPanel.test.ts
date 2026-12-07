@@ -93,6 +93,7 @@ const show = async (repo: InMemoryRepository, start: string) => {
 	const panel = new RecordPanel({ address: history.bar, path: "/transactions/lists", kinds: ["card", "list"] })
 	stop = panel.start()
 	let changes = 0
+	const went: string[] = []
 	mounted = mount(ListPanel, {
 		target: document.body,
 		props: {
@@ -102,10 +103,14 @@ const show = async (repo: InMemoryRepository, start: string) => {
 			onchange: () => {
 				changes++
 			},
+			navigate: (url: string) => {
+				went.push(url)
+			},
+			newId: () => "copy1",
 		},
 	})
 	await settle()
-	return { history, panel, changes: () => changes }
+	return { history, panel, changes: () => changes, went }
 }
 
 const press = async (selector: string) => {
@@ -118,6 +123,8 @@ const press = async (selector: string) => {
 const title = () => text($(".detail-panel__head h2"))
 const detail = () => text($(".detail-panel__head .detail-panel__detail"))
 const actions = () => $$(".list-actions > *").map((el) => el.getAttribute("data-action"))
+const menu = () => $$(".more-menu button").map((el) => el.getAttribute("data-action"))
+const openMenu = () => press(".detail-panel__head .more")
 
 test("nothing opens without a list in the address, nor over another kind", async () => {
 	await show(await stocked(), "/transactions/lists")
@@ -126,7 +133,7 @@ test("nothing opens without a list in the address, nor over another kind", async
 	expect($(".detail-panel")).toBeNull()
 })
 
-test("a draft: its date, status and cards in the head; its lines and total; Continue, Delete", async () => {
+test("a draft: its date, status and cards in the head; its lines and total; Edit, and ⋯ with Duplicate and Delete", async () => {
 	await show(await stocked(), "/transactions/lists?list=d1")
 	expect(title()).toBe("List for Sat, 31 Oct 2026")
 	expect(detail()).toBe("Draft · 2 cards")
@@ -138,11 +145,14 @@ test("a draft: its date, status and cards in the head; its lines and total; Cont
 	expect(text(lines[0])).toContain("฿1,000.00")
 	expect(text(lines[1])).toContain("No amount yet")
 	expect(text($(".list-total"))).toBe("Total ฿1,000.00")
-	expect(actions()).toEqual(["continue", "delete-draft"])
-	const go = $<HTMLAnchorElement>('[data-action="continue"]')
+	expect(actions()).toEqual(["edit"])
+	const go = $<HTMLAnchorElement>('[data-action="edit"]')
 	expect(go?.localName).toBe("a")
+	expect(text(go)).toBe("Edit")
 	expect(go?.getAttribute("href")).toBe("/transactions/lists/edit?list=d1")
-	expect($('[data-action="delete-draft"]')?.getAttribute("data-variant")).toBe("danger")
+	await openMenu()
+	expect(menu()).toEqual(["duplicate", "delete-draft"])
+	expect($('.more-menu [data-action="delete-draft"]')?.getAttribute("data-variant")).toBe("danger")
 })
 
 test("a waiting list offers Record reply at the edit page and a two-step Confirm", async () => {
@@ -151,6 +161,9 @@ test("a waiting list offers Record reply at the edit page and a two-step Confirm
 	expect(detail()).toBe("Waiting for the spender · 1 card")
 	expect(actions()).toEqual(["record-reply", "confirm-list"])
 	expect($('[data-action="record-reply"]')?.getAttribute("href")).toBe("/transactions/lists/edit?list=w1")
+	await openMenu()
+	expect(menu()).toEqual(["duplicate", "to-draft", "cancel-list"])
+	await openMenu()
 	await press('[data-action="confirm-list"]')
 	expect((await repo.listPurchaseLists()).find((l) => l.id === "w1")?.status).toBe("sent")
 	await press('[data-action="save-list"]')
@@ -159,6 +172,8 @@ test("a waiting list offers Record reply at the edit page and a two-step Confirm
 	// The panel stays on the list, saved now.
 	expect(detail()).toBe("Saved · 1 card")
 	expect(actions()).toEqual([])
+	await openMenu()
+	expect(menu()).toEqual(["duplicate"])
 })
 
 test("a saved list: what was bought, and the unmade lines marked Moved, with no link to the draft", async () => {
@@ -194,10 +209,14 @@ test("a line opens its card's panel a step deeper, so Back returns to the list",
 	expect($(".list-lines")).not.toBeNull()
 })
 
-test("Delete removes a draft in one step and closes the panel", async () => {
+test("Delete draft asks once more, then removes the draft and closes the panel", async () => {
 	const repo = await stocked()
 	const { history, changes } = await show(repo, "/transactions/lists?list=d1")
-	await press('[data-action="delete-draft"]')
+	await openMenu()
+	await press('.more-menu [data-action="delete-draft"]')
+	expect(text($(".more-menu .ask"))).toBe("Delete this draft? Nothing on it was bought.")
+	expect((await repo.listPurchaseLists()).length).toBe(3)
+	await press('.more-menu [data-action="confirm"]')
 	expect((await repo.listPurchaseLists()).map((l) => l.id).sort()).toEqual(["s1", "w1"])
 	expect(changes()).toBe(1)
 	expect($(".detail-panel")).toBeNull()
@@ -208,15 +227,60 @@ test("Merge joins the other same-day lists of its status, a filtered-out one inc
 	const other: PurchaseList = { ...WAITING, id: "w2", lines: [{ cardId: "12.3", amount: 50_00 }] }
 	const repo = await stocked([DRAFT, WAITING, other])
 	const { changes } = await show(repo, "/transactions/lists?list=w1")
-	expect(actions()).toEqual(["record-reply", "merge", "confirm-list"])
-	expect(text($('[data-action="merge"]'))).toBe("Merge with 1 other list")
-	await press('[data-action="merge"]')
+	expect(actions()).toEqual(["record-reply", "confirm-list"])
+	await openMenu()
+	expect(menu()).toEqual(["duplicate", "merge", "to-draft", "cancel-list"])
+	expect(text($('.more-menu [data-action="merge"]'))).toBe("Merge with 1 other list")
+	await press('.more-menu [data-action="merge"]')
 	const stored = await repo.listPurchaseLists()
 	expect(stored.map((l) => l.id).sort()).toEqual(["d1", "w1"])
 	expect(stored.find((l) => l.id === "w1")?.lines.map((l) => l.cardId)).toEqual(["7", "12.3"])
 	expect(changes()).toBe(1)
 	expect(detail()).toBe("Waiting for the spender · 2 cards")
-	expect(actions()).toEqual(["record-reply", "confirm-list"])
+	await openMenu()
+	expect(menu()).toEqual(["duplicate", "to-draft", "cancel-list"])
+})
+
+test("Duplicate writes a draft copy dated today and opens it on the edit page", async () => {
+	const repo = await stocked()
+	const { changes, went } = await show(repo, "/transactions/lists?list=s1")
+	await openMenu()
+	await press('.more-menu [data-action="duplicate"]')
+	const copy = (await repo.listPurchaseLists()).find((l) => l.id === "copy1")
+	expect(copy).toEqual({
+		id: "copy1",
+		date: "2026-10-31",
+		status: "draft",
+		lines: [
+			{ cardId: "7", amount: 100_00 },
+			{ cardId: "12.3", amount: 200_00 },
+		],
+	})
+	expect(changes()).toBe(1)
+	expect(went).toEqual(["/transactions/lists/edit?list=copy1"])
+})
+
+test("Move back to draft makes a waiting list a draft and opens it on the edit page", async () => {
+	const repo = await stocked()
+	const { went } = await show(repo, "/transactions/lists?list=w1")
+	await openMenu()
+	await press('.more-menu [data-action="to-draft"]')
+	const stored = (await repo.listPurchaseLists()).find((l) => l.id === "w1")
+	expect(stored?.status).toBe("draft")
+	expect(stored?.sentAt).toBeUndefined()
+	expect(went).toEqual(["/transactions/lists/edit?list=w1"])
+})
+
+test("Cancel list asks once more, then deletes the waiting list and closes the panel", async () => {
+	const repo = await stocked()
+	const { history } = await show(repo, "/transactions/lists?list=w1")
+	await openMenu()
+	await press('.more-menu [data-action="cancel-list"]')
+	expect(text($(".more-menu .ask"))).toBe("Cancel this list? It stops holding room on its cards.")
+	await press('.more-menu [data-action="confirm"]')
+	expect((await repo.listPurchaseLists()).map((l) => l.id).sort()).toEqual(["d1", "s1"])
+	expect($(".detail-panel")).toBeNull()
+	expect(history.now()).toBe("/transactions/lists")
 })
 
 test("a list the store does not hold opens nothing, and its key leaves the address", async () => {

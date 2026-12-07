@@ -3,6 +3,7 @@
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
 	import type { MoneyData } from "#lib/ui/money-data"
+	import type { MoreItem } from "#lib/ui/more-menu"
 	import type { RecordPanel } from "#lib/ui/record-panel.svelte"
 	import type { Opened } from "#lib/ui/startup"
 
@@ -10,6 +11,7 @@
 
 	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
+	import MoreMenu from "#components/molecules/MoreMenu.svelte"
 	import TwoStepButtons from "#components/molecules/TwoStepButtons.svelte"
 	import { headerDate, today } from "#lib/domain/date"
 	import { formatAmount } from "#lib/domain/money"
@@ -19,7 +21,14 @@
 	import { listEditAddress } from "#lib/ui/list-address"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
-	import { confirmWaitingList, deleteDraftList, mergeSameDayLists } from "#lib/ui/row-actions"
+	import {
+		cancelWaitingList,
+		confirmWaitingList,
+		deleteDraftList,
+		duplicateStoredList,
+		mergeSameDayLists,
+		moveListToDraft,
+	} from "#lib/ui/row-actions"
 	import { openRepository } from "#lib/ui/startup"
 	import { TwoStep } from "#lib/ui/two-step.svelte"
 
@@ -29,13 +38,15 @@
 	 * it has. The body is its lines as a row list (the card, its note, and what it is for, or for a
 	 * saved list what was bought, or _Moved_ when its unmade lines went to the next day's draft,
 	 * else _Not made_), each opening its card's panel a step deeper (`panel.deeper`), so Back
-	 * returns here; then the total; a saved list's summary (DD-212). Then the actions its status allows: a draft's _Continue_ and a
-	 * waiting list's _Record reply_ leave for the edit page (writing a list is a page, decision
-	 * 4); _Merge_ when other lists of its status share its day (DD-187); a draft's one-step
-	 * _Delete_ (DD-74), which closes the panel; a waiting list's two-step _Confirm_, which saves it
-	 * as is (DD-108). Every write calls `onchange`, so the page behind reads its lists again. A
-	 * list the store does not hold opens nothing (`panel.drop`). It reads the store itself, so any
-	 * page can hold it.
+	 * returns here; then the total; a saved list's summary (DD-212). Under them the next step: a
+	 * draft's _Edit_ and a waiting list's _Record reply_ leave for the edit page (writing a list is
+	 * a page, decision 4); a waiting list's two-step _Confirm_ saves it as is (DD-108). The rest is
+	 * in the head's ⋯ menu (DD-220): _Duplicate_ (any list: a new draft dated today, opened on
+	 * the edit page); _Merge_ when other lists of its status share its day (DD-187); a waiting
+	 * list's _Move back to draft_ (opened on the edit page); a draft's _Delete draft_ and a waiting
+	 * list's _Cancel list_, each asking once more, then closing the panel. Every write calls
+	 * `onchange`, so the page behind reads its lists again. A list the store does not hold opens
+	 * nothing (`panel.drop`). It reads the store itself, so any page can hold it.
 	 */
 	interface Props {
 		/** The page's panel: which record is open, and the way through history. */
@@ -46,9 +57,20 @@
 		clock?: () => Date
 		/** A write landed: the page behind reads its records again. */
 		onchange?: () => void
+		/** Leaves for the edit page after _Duplicate_ or _Move back to draft_. */
+		navigate?: (url: string) => void
+		/** The id a duplicate is stored under. */
+		newId?: () => string
 	}
 
-	const { panel, open = () => openRepository(), clock = () => new Date(), onchange = () => {} }: Props = $props()
+	const {
+		panel,
+		open = () => openRepository(),
+		clock = () => new Date(),
+		onchange = () => {},
+		navigate = (url: string) => location.assign(url),
+		newId = () => crypto.randomUUID(),
+	}: Props = $props()
 
 	let lang = $state(getLocale())
 	const tr = (key: MessageKey, params?: Params) => {
@@ -145,6 +167,67 @@
 	const merge = (target: PurchaseList) =>
 		write((store) => mergeSameDayLists(store, target.id), "purchaseList.error.merge")
 
+	const cancel = (target: PurchaseList) =>
+		write(
+			(store) => cancelWaitingList(store, target.id),
+			"reply.error.cancel",
+			() => panel.close({ ask: false }),
+		)
+
+	const duplicate = (target: PurchaseList) => {
+		let copy = ""
+		return write(
+			async (store) => {
+				copy = await duplicateStoredList(store, target.id, { newId, today: now })
+			},
+			"purchaseList.error.duplicate",
+			() => navigate(listEditAddress(copy)),
+		)
+	}
+
+	const toDraft = (target: PurchaseList) =>
+		write(
+			(store) => moveListToDraft(store, target.id),
+			"purchaseList.error.toDraft",
+			() => navigate(listEditAddress(target.id)),
+		)
+
+	/** The head's ⋯ menu: what the list's status allows besides its next step. */
+	const menuItems = $derived.by((): MoreItem[] => {
+		void lang
+		const current = list
+		if (!current) return []
+		const items: MoreItem[] = [
+			{ action: "duplicate", label: t("row.duplicate"), onselect: () => void duplicate(current) },
+		]
+		if (others > 0)
+			items.push({
+				action: "merge",
+				label: others === 1 ? t("row.merge.one") : t("row.merge.many", { count: others }),
+				onselect: () => void merge(current),
+			})
+		if (current.status === "draft")
+			items.push({
+				action: "delete-draft",
+				label: t("purchaseList.deleteDraft"),
+				variant: "danger",
+				ask: t("row.deleteDraftAsk"),
+				onselect: () => void remove(current),
+			})
+		if (current.status === "sent")
+			items.push(
+				{ action: "to-draft", label: t("row.toDraft"), onselect: () => void toDraft(current) },
+				{
+					action: "cancel-list",
+					label: t("reply.cancel"),
+					variant: "danger",
+					ask: t("row.cancelListAsk"),
+					onselect: () => void cancel(current),
+				},
+			)
+		return items
+	})
+
 	const confirm = (target: PurchaseList) =>
 		write(
 			(store) => confirmWaitingList(store, target.id, clock()),
@@ -231,8 +314,12 @@
 	})
 </script>
 
+{#snippet menu()}
+	<MoreMenu items={menuItems} {busy} />
+{/snippet}
+
 {#if view && (ready || startupFailure)}
-	<DetailPanel title={head.title} detail={head.detail} onclose={() => panel.close()}>
+	<DetailPanel title={head.title} detail={head.detail} onclose={() => panel.close()} actions={list ? menu : undefined}>
 		<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 		{#if list}
 			{@const current = list}
@@ -279,30 +366,9 @@
 				{#if current.status !== "saved"}
 					<div class="list-actions">
 						{#if current.status === "draft"}
-							<a class="btn" data-action="continue" href={listEditAddress(current.id)}>{tr("row.continue")}</a>
+							<a class="btn" data-action="edit" href={listEditAddress(current.id)}>{tr("common.edit")}</a>
 						{:else}
 							<a class="btn" data-action="record-reply" href={listEditAddress(current.id)}>{tr("row.recordReply")}</a>
-						{/if}
-						{#if others > 0}
-							<button
-								type="button"
-								data-variant="quiet"
-								data-action="merge"
-								disabled={busy}
-								onclick={() => void merge(current)}>
-								{others === 1 ? tr("row.merge.one") : tr("row.merge.many", { count: others })}
-							</button>
-						{/if}
-						{#if current.status === "draft"}
-							<button
-								type="button"
-								data-variant="danger"
-								data-action="delete-draft"
-								disabled={busy}
-								onclick={() => void remove(current)}>
-								{tr("common.delete")}
-							</button>
-						{:else}
 							<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
 						{/if}
 					</div>

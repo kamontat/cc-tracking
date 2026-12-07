@@ -5,11 +5,14 @@ import { expect, test } from "vitest"
 import { InMemoryRepository } from "#lib/storage/repository"
 import { loadMoneyData } from "#lib/ui/money-data"
 import {
+	cancelWaitingList,
 	confirmWaitingList,
 	deleteDraftList,
 	deletePlannedPayment,
+	duplicateStoredList,
 	markPlanPaid,
 	mergeSameDayLists,
+	moveListToDraft,
 } from "#lib/ui/row-actions"
 
 const TODAY = "2026-10-31"
@@ -114,4 +117,49 @@ test("mergeSameDayLists refuses a saved list", async () => {
 	await repo.savePurchaseList(list("saved"))
 	await repo.savePurchaseList({ ...list("saved"), id: "l2" })
 	await expect(mergeSameDayLists(repo, "l1")).rejects.toThrow()
+})
+
+test("duplicateStoredList writes a draft copy dated today and returns its id", async () => {
+	const repo = await setup()
+	await repo.savePurchaseList({ ...list("saved"), lines: [{ cardId: "A", amount: 500_00, made: false, note: "n" }] })
+	const id = await duplicateStoredList(repo, "l1", { newId: () => "l9", today: TODAY })
+	expect(id).toBe("l9")
+	const copy = (await repo.listPurchaseLists()).find((l) => l.id === "l9")
+	expect(copy).toEqual({ id: "l9", date: TODAY, status: "draft", lines: [{ cardId: "A", amount: 500_00, note: "n" }] })
+	expect((await repo.listPurchaseLists()).length).toBe(2)
+})
+
+test("duplicateStoredList refuses a missing list", async () => {
+	const repo = await setup()
+	await expect(duplicateStoredList(repo, "nope", { newId: () => "l9", today: TODAY })).rejects.toThrow()
+})
+
+test("moveListToDraft makes a waiting list a draft again", async () => {
+	const repo = await setup()
+	await repo.savePurchaseList(list("sent"))
+	await moveListToDraft(repo, "l1")
+	const [stored] = await repo.listPurchaseLists()
+	expect(stored?.status).toBe("draft")
+	expect(stored?.sentAt).toBeUndefined()
+})
+
+test("moveListToDraft refuses a list no longer waiting", async () => {
+	const repo = await setup()
+	await repo.savePurchaseList(list("saved"))
+	await expect(moveListToDraft(repo, "l1")).rejects.toThrow()
+	expect((await repo.listPurchaseLists())[0]?.status).toBe("saved")
+})
+
+test("cancelWaitingList deletes a waiting list in one step", async () => {
+	const repo = await setup()
+	await repo.savePurchaseList(list("sent"))
+	await cancelWaitingList(repo, "l1")
+	expect(await repo.listPurchaseLists()).toEqual([])
+})
+
+test("cancelWaitingList refuses a list no longer waiting", async () => {
+	const repo = await setup()
+	await repo.savePurchaseList(list("draft"))
+	await expect(cancelWaitingList(repo, "l1")).rejects.toThrow()
+	expect((await repo.listPurchaseLists()).length).toBe(1)
 })
