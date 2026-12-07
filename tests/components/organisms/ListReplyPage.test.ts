@@ -45,9 +45,17 @@ const withW1 = async (repo: Repository) => {
 	await repo.savePurchaseList(w1)
 }
 
-const setup = (options: { repo?: Repository; search?: string; before?: (repo: Repository) => Promise<void> } = {}) =>
+const setup = (
+	options: {
+		repo?: Repository
+		search?: string
+		before?: (repo: Repository) => Promise<void>
+		props?: Record<string, unknown>
+	} = {},
+) =>
 	setupPage(ListReplyPage, {
 		...(options.repo ? { repo: options.repo } : {}),
+		...(options.props ? { props: options.props } : {}),
 		search: options.search ?? "?list=w1",
 		before: options.before ?? withW1,
 	})
@@ -270,22 +278,45 @@ test("a retry with changed answers leaves no stale purchase", async () => {
 	expect((await allPurchases(repo)).map((p) => [p.id, p.cardId])).toEqual([["w1-0", "C"]])
 })
 
-test("a waiting list offers Cancel list in the reply's side panel", async () => {
+/** Opens the sub-header's ⋯ menu. */
+const openMenu = (root: ParentNode) => {
+	const more = root.querySelector<HTMLElement>(".sub-header .more")
+	if (!more) throw new Error("no ⋯")
+	more.click()
+	return settle()
+}
+
+/** Picks `action` in the ⋯ menu, answering its question when it asks one. */
+const fromMenu = async (root: ParentNode, action: string) => {
+	await openMenu(root)
+	await click(root, action)
+	if (root.querySelector('.more-menu [data-action="confirm"]')) await click(root, "confirm")
+}
+
+test("the sub-header's ⋯ holds Duplicate, Move back to draft and Cancel list; the side panel no Cancel", async () => {
 	const { root } = await setup()
-	const button = root.querySelector('[data-action="cancel-list"]')
-	expect(button?.getAttribute("data-variant")).toBe("danger")
-	expect(button?.closest(".list-layout__side")).not.toBeNull()
-	expect(button?.textContent?.trim()).toBe("Cancel list")
+	expect(root.querySelector(".list-layout__side [data-action='cancel-list']")).toBeNull()
+	await openMenu(root)
+	const items = [...root.querySelectorAll(".sub-header .more-menu button")]
+	expect(items.map((b) => b.getAttribute("data-action"))).toEqual(["duplicate", "to-draft", "cancel-list"])
+	expect(items.map((b) => b.textContent?.trim())).toEqual(["Duplicate", "Move back to draft", "Cancel list"])
+	expect(items[2]?.getAttribute("data-variant")).toBe("danger")
 })
 
-test("cancel list removes the waiting list at once, buys nothing and leaves for the Lists tab", async () => {
+test("cancel list asks once more, then removes the waiting list, buys nothing and leaves for the Lists tab", async () => {
 	const { root, repo, visited } = await setup({
 		before: async (r) => {
 			await withW1(r)
 			await r.savePurchaseList(draft("d1", ["A"]))
 		},
 	})
+	await openMenu(root)
 	await click(root, "cancel-list")
+	expect(root.querySelector(".more-menu .ask")?.textContent?.trim()).toBe(
+		"Cancel this list? It stops holding room on its cards.",
+	)
+	expect((await stored(repo)).length).toBe(2)
+	await click(root, "confirm")
 	expect((await stored(repo)).map((l) => l.id)).toEqual(["d1"])
 	expect(await allPurchases(repo)).toEqual([])
 	expect(visited).toEqual(["/transactions/lists"])
@@ -295,10 +326,30 @@ test("a list saved meanwhile is not cancelled", async () => {
 	const { root, repo, visited } = await setup()
 	const done = { ...saved("w1", ["A"]) }
 	await repo.savePurchaseList(done)
-	await click(root, "cancel-list")
+	await fromMenu(root, "cancel-list")
 	expect(bannerText(root)).toContain("This list is no longer waiting for a reply, so it was not cancelled.")
 	expect(await stored(repo)).toEqual([done])
 	expect(visited).toEqual([])
+})
+
+test("move back to draft makes the list a draft and reopens this address, now the builder", async () => {
+	const { root, repo, visited } = await setup()
+	await fromMenu(root, "to-draft")
+	const [list] = await stored(repo)
+	expect(list?.status).toBe("draft")
+	expect(list?.sentAt).toBeUndefined()
+	expect(visited).toEqual(["/transactions/lists/edit?list=w1"])
+})
+
+test("duplicate writes a draft copy dated today and leaves for its edit page", async () => {
+	const { root, repo, visited } = await setup({ props: { newId: () => "copy1" } })
+	await fromMenu(root, "duplicate")
+	const copy = (await stored(repo)).find((l) => l.id === "copy1")
+	expect(copy?.status).toBe("draft")
+	expect(copy?.date).toBe("2026-10-31")
+	expect(copy?.lines).toEqual(w1.lines)
+	expect((await stored(repo)).find((l) => l.id === "w1")?.status).toBe("sent")
+	expect(visited).toEqual(["/transactions/lists/edit?list=copy1"])
 })
 
 test("an old `id` is not read", async () => {

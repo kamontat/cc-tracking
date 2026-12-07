@@ -4,21 +4,23 @@
 	import type { Repository } from "#lib/storage/repository"
 	import type { AddressBar } from "#lib/ui/address-bar"
 	import type { MoneyData } from "#lib/ui/money-data"
+	import type { MoreItem } from "#lib/ui/more-menu"
 	import type { Opened } from "#lib/ui/startup"
 
 	import { onMount, untrack } from "svelte"
 
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
+	import MoreMenu from "#components/molecules/MoreMenu.svelte"
 	import SubHeaderBar from "#components/molecules/SubHeaderBar.svelte"
 	import ListElsewhere from "#components/organisms/ListElsewhere.svelte"
 	import ListReply from "#components/organisms/ListReply.svelte"
 	import { headerDate, today } from "#lib/domain/date"
-	import { MessageError } from "#lib/i18n/error"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { browserBar } from "#lib/ui/address-bar"
-	import { EDIT_LIST_ADDRESS, listKey, listPageAddress } from "#lib/ui/list-address"
+	import { EDIT_LIST_ADDRESS, listEditAddress, listKey, listPageAddress } from "#lib/ui/list-address"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
+	import { cancelWaitingList, duplicateStoredList, moveListToDraft } from "#lib/ui/row-actions"
 	import { writeListReply } from "#lib/ui/save-list-reply"
 	import { openRepository } from "#lib/ui/startup"
 	import { LISTS_ADDRESS } from "#lib/ui/tx-query"
@@ -26,8 +28,10 @@
 	/**
 	 * The spender's reply to the waiting list named by the address's `list`
 	 * (`/transactions/lists/edit?list=`, RD-26). Saving writes the purchases and the saved list,
-	 * then leaves for the Lists tab with the saved list open in its panel; *Cancel list* deletes the
-	 * waiting list and leaves for the Lists tab. A list in any other state (or none) says so and
+	 * then leaves for the Lists tab with the saved list open in its panel. The sub-header's ⋯
+	 * (DD-220) holds _Duplicate_ (a new draft dated today, opened on its edit page), _Move back to
+	 * draft_ (this address again, now the builder) and _Cancel list_, which asks once more, deletes
+	 * the waiting list and leaves for the Lists tab. A list in any other state (or none) says so and
 	 * links to where it can be opened. Everything here is the reader's data (DD-172).
 	 *
 	 * A card's sheet is not in the address, as the builder's is not: opening it pushes an entry
@@ -43,6 +47,8 @@
 		address?: AddressBar
 		/** Leaves after a write; `location.replace`, so Back does not reopen the list just written. */
 		navigate?: (url: string) => void
+		/** The id a duplicate is stored under. */
+		newId?: () => string
 	}
 
 	const {
@@ -50,6 +56,7 @@
 		clock = () => new Date(),
 		address = browserBar(),
 		navigate = (url: string) => location.replace(url),
+		newId = () => crypto.randomUUID(),
 	}: Props = $props()
 
 	let lang = $state(getLocale())
@@ -128,24 +135,62 @@
 		if (saved) navigate(listPageAddress(saved))
 	}
 
-	/**
-	 * Deletes the waiting list at once, with no second step (DD-74), so it stops holding room;
-	 * nothing was bought. A list no longer waiting (saved in another tab, say) is refused.
-	 */
-	const cancelList = async () => {
+	/** Runs a ⋯ write; on success the page keeps what it shows and leaves for `to()`. */
+	const leaveAfter = async (action: (store: Repository) => Promise<void>, key: MessageKey, to: () => string) => {
 		const store = repo
 		if (!store) return
-		let cancelled = false
+		let done = false
 		await page.guard(async () => {
-			const stored = (await store.listPurchaseLists()).find((l) => l.id === id)
-			if (!stored) throw new MessageError("purchaseList.missing")
-			if (stored.status !== "sent") throw new MessageError("reply.error.notWaiting")
-			await store.deletePurchaseList(stored.id)
-			cancelled = true
+			await action(store)
+			done = true
 			leaving = true
-		}, "reply.error.cancel")
-		if (cancelled) navigate(home)
+		}, key)
+		if (done) navigate(to())
 	}
+
+	/** The sub-header's ⋯ menu. */
+	const menuItems = $derived.by((): MoreItem[] => {
+		void lang
+		const listId = id ?? ""
+		let copy = ""
+		return [
+			{
+				action: "duplicate",
+				label: t("row.duplicate"),
+				onselect: () =>
+					void leaveAfter(
+						async (store) => {
+							copy = await duplicateStoredList(store, listId, { newId, today: now })
+						},
+						"purchaseList.error.duplicate",
+						() => listEditAddress(copy),
+					),
+			},
+			{
+				action: "to-draft",
+				label: t("row.toDraft"),
+				onselect: () =>
+					void leaveAfter(
+						(store) => moveListToDraft(store, listId),
+						"purchaseList.error.toDraft",
+						() => listEditAddress(listId),
+					),
+			},
+			{
+				action: "cancel-list",
+				label: t("reply.cancel"),
+				variant: "danger",
+				ask: t("row.cancelListAsk"),
+				// Deletes the waiting list (DD-74), so it stops holding room; nothing was bought.
+				onselect: () =>
+					void leaveAfter(
+						(store) => cancelWaitingList(store, listId),
+						"reply.error.cancel",
+						() => home,
+					),
+			},
+		]
+	})
 
 	const detail = $derived.by(() => {
 		void lang
@@ -181,15 +226,13 @@
 </script>
 
 {#if shown && list?.status === "sent"}
-	<SubHeaderBar title={tr("reply.title")} {detail} back={home} />
-	<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
-	<ListReply {list} cards={shown.cards} groups={shown.groups} {sheet} onsheet={onSheet} onsavereply={saveReply}>
-		{#snippet side()}
-			<button type="button" data-variant="danger" data-action="cancel-list" onclick={cancelList}>
-				{tr("reply.cancel")}
-			</button>
+	<SubHeaderBar title={tr("reply.title")} {detail} back={home}>
+		{#snippet actions()}
+			<MoreMenu items={menuItems} />
 		{/snippet}
-	</ListReply>
+	</SubHeaderBar>
+	<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
+	<ListReply {list} cards={shown.cards} groups={shown.groups} {sheet} onsheet={onSheet} onsavereply={saveReply} />
 {:else if shown}
 	<ListElsewhere {list} {error} onretry={onRetry} />
 {:else}
