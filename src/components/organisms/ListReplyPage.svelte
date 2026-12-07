@@ -232,7 +232,14 @@
 		{/snippet}
 	</SubHeaderBar>
 	<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
-	<ListReply {list} cards={shown.cards} groups={shown.groups} {sheet} onsheet={onSheet} onsavereply={saveReply} />
+	<ListReply
+		{list}
+		cards={shown.cards}
+		groups={shown.groups}
+		owners={shown.owners}
+		{sheet}
+		onsheet={onSheet}
+		onsavereply={saveReply} />
 {:else if shown}
 	<ListElsewhere {list} {error} onretry={onRetry} />
 {:else}
