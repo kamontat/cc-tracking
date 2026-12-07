@@ -701,6 +701,18 @@
 		.list-layout {
 			gap: var(--cc-space-4);
 		}
+
+		/* The bar: the count or the warnings on a line of their own, then the total at the start
+		   and Mark as sent at the end, so a long warning never pushes the button onto a line alone. */
+		.action-bar {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			padding-block: var(--cc-space-3);
+		}
+
+		.summary {
+			grid-column: 1 / -1;
+		}
 	}
 
 	/* The list: one row panel, a row per card that opens its sheet. */

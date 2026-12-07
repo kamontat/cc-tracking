@@ -753,6 +753,20 @@ test("the layout, the side panel and the row panel are app.css's, not a local co
 	expect(source).not.toMatch(/\.lines\s*\{[^}]*background/)
 })
 
+test("on a phone the bar puts the summary on its own line, then the total and Mark as sent", async () => {
+	await show()
+	const bar = footer()
+	expect([...(bar?.children ?? [])].map((el) => el.getAttribute("data-action") ?? el.classList[0])).toEqual([
+		"summary",
+		"total",
+		"mark-sent",
+	])
+	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListAmounts.svelte`, "utf8")
+	const phone = source.match(/@media \(max-width: 899px\) \{([\s\S]*?)\n\t\}/)?.[1] ?? ""
+	expect(phone).toMatch(/\.action-bar\s*\{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) auto/)
+	expect(phone).toMatch(/\.summary\s*\{[^}]*grid-column: 1 \/ -1/)
+})
+
 test("in the side panel Mark as sent centres its icon and words, as Save as draft does", async () => {
 	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListAmounts.svelte`, "utf8")
 	// The button is a flex box (icon, then words), so text-align alone leaves them at its start.
