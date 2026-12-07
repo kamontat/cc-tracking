@@ -12,8 +12,7 @@ import { setLocale, t } from "#lib/i18n/index"
 
 /**
  * The limit group form (in the limit panel, RD-24): name, limit, holder and colour, then *Save*,
- * with a two-step *Delete group* for a group no card uses. Ported from the group sheet's tests,
- * against the same markup.
+ * with a two-step *Delete group* for a group no card uses.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

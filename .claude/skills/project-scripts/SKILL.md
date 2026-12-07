@@ -84,8 +84,8 @@ worktree's build and tests with `Tsconfig not found astro/tsconfigs/strictest`; 
 
 ## Biome
 
-`biome.json` extends `@kcconfigs/biome/configs/astro` and skips `.claude/`, `public/` and
-`docs/superpowers/`. The preset formats with tabs, no semicolons, 120 columns and padded
+`biome.json` extends `@kcconfigs/biome/configs/astro` and skips `.claude/`, `.opencode/` and
+`public/`. The preset formats with tabs, no semicolons, 120 columns and padded
 Markdown tables, and reads `.astro` templates as well as frontmatter — so an import used
 only in the template is not "unused", and `.astro` files are formatted like the TypeScript
 (`tests/config/biome.test.ts` guards both). Import order is enforced by the organize-imports

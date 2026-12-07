@@ -12,7 +12,7 @@
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 
 	/**
-	 * A list of cards in its sections (DD-192), drawn the one way Cards, Home's _Owed_ and _Ready to
+	 * A list of cards in its sections (DD-192), drawn the one way Cards and Home's _Ready to
 	 * use_ share: by place, a section per location headed by its name, its count and whether it takes
 	 * purchases; by account holder or limit group, a section per holder or group headed by it and its
 	 * count, then `summary`'s line when given; not grouped, one list under `head` (none: the grid alone, no section). Each section's items are a grid of

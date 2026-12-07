@@ -38,7 +38,7 @@ them, so About there reads as a development build with no build time, marked
 The site is static assets on Cloudflare (`wrangler.jsonc` serves `dist/`). A push
 to `main` deploys production at https://cc-tracking.kc.in.th, and each pull request
 gets a preview at `https://pr-<n>-cc-tracking.kcinth.workers.dev`.
-No old address redirects: a retired page is a 404.
+No address redirects: an address with no page is a 404.
 Google Tag Manager loads only on production, where the deploy sets `PUBLIC_GTM_ID`.
 
 ## Pages
@@ -94,13 +94,15 @@ Every address and query key is listed in [`ENDPOINTS.md`](ENDPOINTS.md).
   sortable; a group opens in its panel (`?limit=<id>`), where it is edited, and
   _+ Add limit_ adds one; each group has a colour, one of 12 swatches or _Random_.
 - `/settings` — sections for _Display_ (language and theme), _Locations and
-  owners_ (a row each, opening its panel beside Settings), _Backup_, _Reset_ (_Delete old
-  purchases_ and _Delete all data_) and _About_.
+  owners_ (a row each, opening its panel beside Settings), _Backup_, _Your data_
+  (_Data summary_), _Reset_ (_Delete old purchases_ and _Delete all data_) and _About_.
   - `?panel=locations` — the stored locations: add, rename, delete (only one no
     card is kept at), and tick _Takes purchases_.
   - `?panel=owners` — the stored owners, who a limit group's account or a
     supplementary card belongs to: add, rename, delete (only one no group or
     supplementary card names).
+  - `?panel=data` — what this browser holds, kind by kind, and the storage it takes
+    (read only).
 
 ## Which cards can take a purchase
 
@@ -111,10 +113,8 @@ new list's add-a-card sheet. Every card still appears everywhere else, including
 overdue bills in _Needs you_.
 
 The first load stores Bangkok, Phichit and Krabi as location records, taking their
-ticks from the old `cc:settings` record when there is one, and otherwise ticking
-only Krabi, which reproduces the rule that was in force before: purchases were only
-ever entered against the Krabi cards. That is the only time `cc:settings` is read.
-Unticking every place is kept as a real answer, and _Ready to use_ then says that
+ticks from a `cc:settings` record when there is one, and otherwise ticking only
+Krabi. That is the only time `cc:settings` is read. Unticking every place is kept as a real answer, and _Ready to use_ then says that
 no card can be used and points at Locations.
 
 Every load also checks each card's location against the stored records. A card
@@ -185,16 +185,14 @@ Everything lives in this browser's `localStorage`, under keys shaped like
 `cc:location:<id>`, `cc:owner:<id>` and `cc:list:<id>` (a purchase list, with its lines and status;
 `/transactions/lists/edit?list=<id>` works on a draft or a waiting list, and
 `/transactions/lists?list=<id>` shows any list in its panel). One-off
-markers and notices from data migrations sit under `cc:migration:*`, and which
+markers and notices from data checks at load sit under `cc:migration:*`, and which
 panels are folded under `cc:panel:*`. A purchase saved from a spender's reply takes
 the id `<list id>-<n>` instead of a uuid, and a draft moved from it `<list id>-<n>`
 too, so a retried save overwrites what a failed one wrote instead of doubling it.
 
-Older records are kept but no longer read: `cc:payment:<cardId>:<period>` (the
-per-statement payments of version 2; nothing converts them now, so one never converted
-is not shown), `cc:settings`
-(read only to seed the locations; nothing writes it now), and the old dashboard's
-`cc:batch-start`. A reset in Settings clears them. Those shapes hold as written
+Nothing reads `cc:payment:<cardId>:<period>` or `cc:batch-start`, and nothing writes
+`cc:settings` (read only to seed the locations); a reset in Settings clears any of
+them left in the browser. The key shapes hold as written
 for an ordinary card id, date, and uuid; each segment is actually percent-encoded,
 so a card id containing `:` or other reserved characters produces a key that looks
 a little different from the documented shape, though it still round-trips
@@ -234,11 +232,10 @@ language and theme stay.
 
 Backups are version 4 and carry limit groups (with their colours), cards,
 purchases, card payments, statement dates, purchase lists, locations and owners. A
-version 3 file still restores, with the starting owners KC, NT and RI. A
-version 1 or 2 file is no longer supported. A file that is not valid JSON, is
-missing its expected lists, has a record with the wrong shape, or was written by
-any other backup version is rejected with a message naming what was wrong, and
-nothing is imported. Each card must name one of the file's own locations, and in a
+version 3 file restores too, with the starting owners KC, NT and RI. A file that is
+not valid JSON, is missing its expected lists, has a record with the wrong shape, or
+was written by any other backup version is rejected with a message naming what was
+wrong, and nothing is imported. Each card must name one of the file's own locations, and in a
 version 4 file each group and supplementary card one of its own owners; one that does
 not is rejected by its position in the file — for instance `That backup's card #1
 …` — and nothing is imported. Import itself is not atomic, though: it writes limit
@@ -270,31 +267,22 @@ those statements. Money is likewise never translated or reformatted per locale;
 Text a user typed in — a card's name, its comment, a purchase's note — is never
 translated. Only the application's own wording comes from the catalog.
 
-One consequence of avoiding `Intl` is worth knowing: card ids, where Home breaks a tie
-between cards in _Ready to use_ and _Needs you_, sort by plain UTF-16 code-unit order,
-not Thai collation, and the two can disagree. (Card, group and location names are
-compared with `localeCompare(…, locale)` instead, so this applies to ids only.)
-A Thai dictionary treats a leading vowel like เ as following the consonant it is
-pronounced with, not preceding it, so `เกา` ("to scratch") collates as if it
-were spelled starting with ก and sorts _before_ `ขาว` ("white") — confirmed with
-`Intl.Collator("th")`. Plain code-unit order gets this backwards: เ's code point
-(`U+0E40`) is higher than every consonant's, so `เกา` sorts _after_ `ขาว` instead.
-As it happens, card ids are short Latin codes (`KB-F`, `UOB-K`), which land in the
-same order under both code-unit comparison and real Thai collation, so this gap is
-latent rather than visible in the UI today; it would only surface for an id written
-in Thai with this shape. This is a known, deliberate trade-off rather
-than a bug: fixing it needs `Intl.Collator`, and using any `Intl` API on `th-TH` risks
-pulling in the same Buddhist-era year handling the date rendering above exists to
-avoid.
+Card ids, where Home breaks a tie between cards in _Ready to use_ and _Needs you_,
+sort by plain UTF-16 code-unit order, not Thai collation (card, group and location
+names use `localeCompare(…, locale)`). The two disagree on a leading vowel: Thai
+collation sorts `เกา` before `ขาว`, code-unit order after it, since เ (`U+0E40`) is
+above every consonant. Card ids are short Latin codes (`KB-F`, `UOB-K`), which sort
+the same both ways. This is a deliberate trade-off: fixing it needs `Intl.Collator`,
+and any `Intl` API on `th-TH` risks the Buddhist-era years the date rendering avoids.
 
 ## Product requirements
 
-What the app must keep doing, the rules behind its numbers, the data it already
-holds, and the decisions made along the way, including the redesign that shipped
-on 2026-11-04, are in [`PRD.md`](PRD.md), and in Thai in [`PRD_TH.md`](PRD_TH.md).
+What the app must keep doing, the rules behind its numbers, the data it holds and
+the decisions behind them are in [`PRD.md`](PRD.md), and in Thai in
+[`PRD_TH.md`](PRD_TH.md).
 Read it before refactoring or redesigning anything.
 
 ## Changelog
 
-What changed at each stage, and the decisions behind it, is in [`CHANGELOG.md`](CHANGELOG.md), and in
+What changed, and when, is in [`CHANGELOG.md`](CHANGELOG.md), and in
 Thai in [`CHANGELOG_TH.md`](CHANGELOG_TH.md).

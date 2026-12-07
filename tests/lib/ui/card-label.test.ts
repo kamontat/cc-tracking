@@ -9,13 +9,12 @@ import {
 	cardName,
 	cardOwnerLine,
 	cardOwnerName,
-	cardRowTitle,
 	cardShort,
 	cardTitle,
 	groupColor,
 } from "#lib/ui/card-label"
 
-/** The text forms of a card's name (UI-14, DD-98), shared by the Lit pages and the islands. */
+/** The text forms of a card's name (UI-14, DD-98), shared by every island. */
 afterEach(() => setLocale("en"))
 
 const card: Card = {
@@ -87,12 +86,10 @@ test("cardOwnerLine is the short line form with the holder, by its stored name, 
 test("card titles read name · holder (last4); holder and digits drop out when unknown", () => {
 	const owned: LimitGroup[] = [{ id: "g2", name: "G", limit: 1, owner: "RI" }]
 	expect(cardTitle(card, owned)).toBe("Card A10 · RI (4412)")
-	expect(cardRowTitle(card, owned)).toBe("10) Card A10 · RI (4412)")
 	expect(cardTitle({ ...card, supplementary: true, owner: "NT" }, owned)).toBe("Card A10 · NT (4412)")
 	const { limitGroupId: _unused, ...noGroup } = card
 	expect(cardTitle(noGroup, owned)).toBe("Card A10 (4412)")
 	expect(cardTitle({ ...noGroup, last4: "" }, owned)).toBe("Card A10")
-	expect(cardRowTitle({ ...card, last4: "" }, owned)).toBe("10) Card A10 · RI")
 })
 
 test("the holder shows by its owner record's name", () => {
@@ -100,5 +97,4 @@ test("the holder shows by its owner record's name", () => {
 	const owners = [{ id: "RI", name: "Rin" }]
 	expect(cardOwnerName("10", card, owned, owners)).toBe("Card A10 (Rin)")
 	expect(cardTitle(card, owned, owners)).toBe("Card A10 · Rin (4412)")
-	expect(cardRowTitle(card, owned, owners)).toBe("10) Card A10 · Rin (4412)")
 })

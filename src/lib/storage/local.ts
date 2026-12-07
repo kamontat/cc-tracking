@@ -24,9 +24,9 @@ const LIST = `${PREFIX}list:`
 const LOCATION = `${PREFIX}location:`
 const OWNER = `${PREFIX}owner:`
 const SETTINGS = `${PREFIX}settings`
-/** The old per-statement payments. Nothing reads or writes them now (DD-202); a reset still clears a leftover. */
+/** Leftover per-statement payments: nothing reads or writes them (DD-202); a reset clears them. */
 const OLD_PAYMENT = `${PREFIX}payment:`
-/** The old dashboard's batch start. Nothing reads or writes it now (DD-14); a reset still clears a leftover. */
+/** A leftover dashboard batch start: nothing reads or writes it (DD-14); a reset clears it. */
 const BATCH_START = `${PREFIX}batch-start`
 /** One-off notices a data migration leaves for the next page load; see `migrate-locations`. */
 const MIGRATION = `${PREFIX}migration:`
@@ -44,7 +44,7 @@ export const listKey = (id: string): string => `${LIST}${encodeURIComponent(id)}
 export const locationKey = (id: string): string => `${LOCATION}${encodeURIComponent(id)}`
 export const ownerKey = (id: string): string => `${OWNER}${encodeURIComponent(id)}`
 
-/** Phase 1 store. Key shapes match the Cloudflare KV layout so phase 2 is a drop-in. */
+/** The store, in the browser's `localStorage` (DD-03). */
 export class LocalStorageRepository implements Repository {
 	private readonly storage: Storage
 
@@ -72,7 +72,7 @@ export class LocalStorageRepository implements Repository {
 		}
 	}
 
-	/** Every key under `prefix`, sorted — the localStorage equivalent of a KV prefix list. */
+	/** Every key under `prefix`, sorted. */
 	private keysWithPrefix(prefix: string): string[] {
 		const keys: string[] = []
 		for (let index = 0; index < this.storage.length; index += 1) {
@@ -240,8 +240,8 @@ export class LocalStorageRepository implements Repository {
 	 * Names each kind of record rather than sweeping every `cc:` key: the language choice
 	 * (`cc:lang`) is the reader's, not the data's, and a reset must not flip the page they are
 	 * reading into another language. A pending migration notice goes too -- it names cards that
-	 * no longer exist -- and so do leftovers nothing reads now: the old statement payments and the
-	 * old dashboard's batch start.
+	 * no longer exist -- and so do the leftovers nothing reads (DD-14): per-statement payments and
+	 * the dashboard batch start.
 	 */
 	async clearAll(): Promise<void> {
 		for (const prefix of [

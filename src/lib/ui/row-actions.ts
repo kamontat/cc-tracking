@@ -43,7 +43,7 @@ export async function storedDraft(repo: Repository, id: string): Promise<Purchas
 	return current
 }
 
-/** Deletes a draft at once (DD-74); refuses a list gone or no longer a draft. */
+/** Deletes a draft (DD-74; its menu asks first); refuses a list gone or no longer a draft. */
 export async function deleteDraftList(repo: Repository, id: string): Promise<void> {
 	await storedDraft(repo, id)
 	await repo.deletePurchaseList(id)

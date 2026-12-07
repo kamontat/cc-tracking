@@ -37,7 +37,7 @@ const { title, titleKey } = Astro.props
 				// Storage blocked: leave the theme to the device, as getTheme() does.
 			}
 			try {
-				// The build's tint before first paint; chrome.ts stamps the build's own value after.
+				// The build's tint, from the hostname (PRD DD-138).
 				const host = location.hostname
 				document.documentElement.setAttribute(
 					"data-env",
@@ -48,7 +48,7 @@ const { title, titleKey } = Astro.props
 							: "production",
 				)
 			} catch {
-				// No location: chrome.ts sets the tint once the bundle runs.
+				// No location: the page goes untinted.
 			}
 			// The reader's language before first paint, by detectLocale's rule: a saved pick, else
 			// the first browser language the app speaks, else Thai. The CSS hides Thai pages'

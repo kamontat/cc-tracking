@@ -9,7 +9,7 @@ import { setLocale } from "#lib/i18n/index"
 
 /**
  * The Cards page's filter sheet: *Kept in*, *Account holder* and *Sort by*, counted live, with
- * *Clear all* and *Show N cards*. Ported from the legacy `cc-cards-filter` tests.
+ * *Clear all* and *Show N cards*.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

@@ -7,8 +7,7 @@
 
 	/**
 	 * A new purchase list (`/transactions/lists/new`, RD-26): the list itself, empty or holding the
-	 * address's `cards`, with cards added from the add-a-card sheet (DD-195). The picker that came
-	 * first is gone; its search and sorts live in the sheet.
+	 * address's `cards`, with cards added from the add-a-card sheet (DD-195).
 	 */
 	interface Props {
 		open?: () => Promise<Opened>

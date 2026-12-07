@@ -347,7 +347,7 @@ export const en = {
 	"card.purchase.deleteAsk": "Delete {amount}?",
 	"card.purchase.keep": "Keep",
 
-	"statements.empty": "No statements yet. Purchases come from purchase lists on Home.",
+	"statements.empty": "No statements yet. Purchases come from the Lists tab in Transactions.",
 	"statements.header": "closes {close} · due {due}",
 	"statements.paid": "paid in full",
 	"statements.paidTag": "Paid",

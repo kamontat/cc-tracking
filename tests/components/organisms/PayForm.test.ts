@@ -10,8 +10,7 @@ import PayForm from "#components/organisms/PayForm.svelte"
 import { setLocale } from "#lib/i18n/index"
 
 /**
- * The payment sheet's second step, for one card. Ported from the legacy `cc-pay-form` tests,
- * against the same markup.
+ * The payment sheet's second step, for one card.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

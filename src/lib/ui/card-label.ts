@@ -10,8 +10,7 @@ import { t } from "#lib/i18n/index"
  * - line: `id) name (last4)` -- single-line text, the copied list text, pickers and filter
  *   chips; short `id) name`;
  * - name: the name -- buttons, notices and sentences; short `c-[id]`.
- * A short form is for a small space. The Cards rows and the card panel use
- * `cardTitle` instead. A card that is no longer stored keeps its id: `id) —`, and `c-[id]` for
+ * A short form is for a small space. The card panel uses `cardTitle` instead. A card that is no longer stored keeps its id: `id) —`, and `c-[id]` for
  * its name. These are the text forms; a component draws the chip (`.mini`) and `.card-label` around them.
  */
 
@@ -60,7 +59,7 @@ export function cardOwnerName(
 }
 
 /**
- * A purchase list's card, in two parts (UI-14 amended): the id `10)` and the name. The parts
+ * A purchase list's card, in two parts (UI-14): the id `10)` and the name. The parts
  * are apart so `CardIdLabel` can drop the id when the line is too narrow for both. A card no
  * longer stored names `—`.
  */
@@ -80,7 +79,7 @@ export function cardHolder(card: Card, groups: LimitGroup[], owners: readonly Ow
 }
 
 /**
- * The title the Cards page and the card panel give a card (amends UI-14 there):
+ * The title the card panel gives a card (UI-14):
  * `Krungsri Bangkok · RI (4412)`. The holder is `cardOwnerOf` (DR-13) and is left out, with its
  * `·`, when unknown; `(last4)` is left out when the card has none.
  */
@@ -102,7 +101,3 @@ export function cardOwnerLine(card: Card, groups: LimitGroup[], owners: readonly
 	const owner = cardOwnerOf(card, group)
 	return `${card.id}) ${card.name}${owner ? ` · ${ownerName(owner, owners)}` : ""}`
 }
-
-/** The Cards page row's title: `10) Krungsri Bangkok · RI (4412)`. */
-export const cardRowTitle = (card: Card, groups: LimitGroup[], owners: readonly OwnerRecord[] = []): string =>
-	`${card.id}) ${cardTitle(card, groups, owners)}`

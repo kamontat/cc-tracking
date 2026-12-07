@@ -50,7 +50,7 @@
 	}
 
 	/**
-	 * Listens on the box itself, as the Lit template did, rather than through Svelte's delegated
+	 * Listens on the box itself, rather than through Svelte's delegated
 	 * root listener, so an `input` that does not bubble still reaches `onsearch`.
 	 */
 	const listen = (input: HTMLInputElement) => {

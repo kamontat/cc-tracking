@@ -11,7 +11,7 @@ import { setLocale } from "#lib/i18n/index"
 
 /**
  * The Cards page's results: a section per place, or one flat list, of card tiles, with archived
- * cards folded at the end. Ported from the legacy `cc-cards-list` tests, against the same markup.
+ * cards folded at the end.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

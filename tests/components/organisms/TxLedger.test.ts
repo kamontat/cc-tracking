@@ -14,7 +14,7 @@ import { setLocale } from "#lib/i18n/index"
 
 /**
  * The Transactions ledger: Upcoming, then day-grouped or flat rows that open in place, one at a
- * time, and Show more. Ported from the legacy `cc-tx-ledger` tests, against the same markup.
+ * time, and Show more.
  */
 let mounted: ReturnType<typeof mount> | undefined
 
@@ -369,7 +369,7 @@ test("an opened row is a drawer under the text: its cycle or parts, then the foo
 	expect(css).toMatch(
 		/\.a-details\s*\{[^}]*display: grid;[^}]*padding-block: var\(--cc-space-3\);[^}]*padding-inline-start: var\(--a-lead-inline\)/,
 	)
-	// The old 900px row of details and buttons is gone.
+	// The details never turn into a row of details and buttons at 900px.
 	expect(css).not.toMatch(/\.a-details\s*\{[^}]*flex-direction: row/)
 })
 
@@ -579,7 +579,7 @@ test("Upcoming rows open in place: a waiting list with Record reply and Confirm,
 		},
 	})
 	expect(text(root, ".upcoming h2")).toBe("Upcoming")
-	// The "not counted yet" note is gone.
+	// Upcoming's heading carries no note.
 	expect(root.querySelector(".upcoming .sec-head small")).toBeNull()
 	const waiting = root.querySelector('[data-row="list:w1"]') as HTMLElement
 	expect(waiting.querySelector("a.a-hit")).toBeNull()

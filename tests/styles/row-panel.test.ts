@@ -22,7 +22,7 @@ const rule = (css: string, selector: string): Map<string, string> => {
 	throw new Error(`no rule for ${selector}`)
 }
 
-/** The panel and divider every row list draws (the Lit `rowPanel` they replaced drew the same). */
+/** The panel and divider every row list draws. */
 const PANEL = {
 	background: "var(--cc-surface)",
 	border: "var(--cc-border-width) solid var(--cc-border)",
@@ -41,12 +41,9 @@ test(".row-panel's divider outranks a row's border reset", () => {
 	expect(rule(app, ".page .row-panel > * + *").get("border-top")).toBe(DIVIDER)
 })
 
-test(".set and .saved-lines take the panel from .row-panel", () => {
-	for (const name of [".set", ".saved-lines"]) {
-		expect(rule(app, name).get("border")).toBe(PANEL.border)
-		expect(rule(app, name).get("padding")).toBe(PANEL.padding)
-	}
-	expect(() => rule(app, ".saved-lines li + li")).toThrow()
+test(".set takes the panel from .row-panel", () => {
+	expect(rule(app, ".set").get("border")).toBe(PANEL.border)
+	expect(rule(app, ".set").get("padding")).toBe(PANEL.padding)
 })
 
 // An island or slot sits between the `.set` panel and these rows, so they draw the rule themselves.

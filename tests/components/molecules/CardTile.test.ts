@@ -135,7 +135,7 @@ test("a language switch re-renders the words in place", () => {
 	expect(text(tile.querySelector(".room"))).not.toBe(english)
 })
 
-// DD-151, DD-166: a card tile hovers by deepening its edge in its own colour, never an
+// DD-151: a card tile hovers by deepening its edge in its own colour, never an
 // underline, and keeps its focus ring.
 test("a tile hovers without an underline and keeps a focus ring", async () => {
 	const style = (await readFile("src/components/molecules/CardTile.svelte", "utf8")).split("<style>")[1] ?? ""

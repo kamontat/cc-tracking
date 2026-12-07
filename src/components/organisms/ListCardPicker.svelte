@@ -18,7 +18,7 @@
 	import { tileTone } from "#lib/ui/card-tile"
 
 	/**
-	 * The add-a-card sheet's picker (DD-195, DD-198): the list pages' search box (`FilterControls` with
+	 * The add-a-card sheet's picker (DD-195): the list pages' search box (`FilterControls` with
 	 * no `onopen`, so no *Filter* and no sort chip), the sorts always shown under it as a filter sheet's
 	 * pills (most room, least used, longest unused, longest to close, latest due; most room first), so
 	 * picking one never changes the sheet's height, then every ready card

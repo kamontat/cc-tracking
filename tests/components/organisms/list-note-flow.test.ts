@@ -11,7 +11,7 @@ import { RecordPanel } from "#lib/ui/record-panel.svelte"
 import { fakeHistory } from "../../lib/ui/fake-history"
 import { cleanup, click, closeCard, fieldsOf, openCard, settle, setupPage, stored, typeField } from "./list-support"
 
-/** A line's note across every list page, the list's panel and a backup. Ported from the legacy `note-flow` test. */
+/** A line's note across every list page, the list's panel and a backup. */
 afterEach(cleanup)
 
 /** Types into a field in a reply's card sheet, by card and field. */

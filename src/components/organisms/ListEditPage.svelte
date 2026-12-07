@@ -34,7 +34,7 @@
 		address?: AddressBar
 		/** Leaves after a write, passed on. */
 		navigate?: (url: string) => void
-		/** What this browser can do with the review's table, passed on. */
+		/** What this browser can do with the list's table, passed on. */
 		share?: ShareApi
 	}
 

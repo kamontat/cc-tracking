@@ -33,7 +33,7 @@ jobs:
         env:
           ## Inlined by `astro build` (which wrangler runs); the pages suffix their title and brand with `(pr-<n>)`
           PUBLIC_PR_NUMBER: ${{ github.event.number }}
-          ## Stamps for the header tint and tab title; the checkout is detached, so name the branch
+          ## Stamps for the header mark, the tab title and About; the checkout is detached, so name the branch
           PUBLIC_ENVIRONMENT: preview
           PUBLIC_BRANCH: ${{ github.head_ref }}
         with:

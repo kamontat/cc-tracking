@@ -196,7 +196,7 @@
 		gap: var(--cc-space-3);
 	}
 
-	/* The age chips, as the filter sheets draw theirs (`filterSheet` in the legacy styles). */
+	/* The age chips, as the filter sheets draw theirs. */
 	fieldset {
 		display: flex;
 		flex-direction: column;

@@ -21,7 +21,7 @@
 	 * card is kept there and it is not the last record, and *Takes purchases*. Then a warning
 	 * when nowhere takes purchases, and *Add a location*, whose id comes from `locationId` and
 	 * which takes purchases off. Everything here is the reader's data, so it renders in the
-	 * browser (PRD DD-172); app.css draws it, the same markup the legacy route drew.
+	 * browser (PRD DD-172); app.css draws it.
 	 */
 	interface Props {
 		/** Opens the store; tests pass one over an in-memory repository. */

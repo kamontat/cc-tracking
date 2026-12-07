@@ -7,8 +7,7 @@ import ActionRow from "#components/molecules/ActionRow.svelte"
 
 /**
  * The one row that opens in place (DD-108, DD-165): the head is one button naming its hidden
- * details; the drawer holds a cycle line or parts, then one sentence and the buttons. Ported from
- * the legacy `actionRow` tests.
+ * details; the drawer holds a cycle line or parts, then one sentence and the buttons.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

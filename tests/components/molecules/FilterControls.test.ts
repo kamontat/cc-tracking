@@ -6,8 +6,7 @@ import { setLocale } from "#lib/i18n/index"
 
 /**
  * The search box, the Filter button with its count, the sort chip and a removable chip per
- * filter, drawn in the light DOM for app.css's `.tx-controls`. Ported from the legacy
- * `filterControls` template.
+ * filter, drawn in the light DOM for app.css's `.tx-controls`.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

@@ -105,7 +105,7 @@ stops working and what to do; the other says what the change gives. A break that
 code (a removed message key, a renamed prop) is not the reader's to act on: it goes in
 _Technical_ alone.
 
-Technical keeps every fact the old developer-facing entries had: code identifiers, addresses
+Technical keeps every developer fact: code identifiers, addresses
 and query keys, PRD IDs, storage keys and backup format versions, refactors and why. Write it
 in the same plain sentences, one idea per bullet. Decisions whose reason is only technical
 (a library, a file layout) go in Technical too.

@@ -28,16 +28,15 @@ match exactly — `/cards/limits`, never `/cards/limits/`.
 
 The site is `output: "static"`: a dynamic route (`[id].astro`) needs `getStaticPaths()`,
 and since cards exist only in the reader's browser there is nothing to enumerate at build
-time. A page picks its record from the query string instead (`/cards?card=`); moving to path
-ids is the record-paths plan in `TODO.md`, an open design.
+time. A page picks its record from the query string instead (`/cards?card=`).
 
 ## Every address is a contract
 
 - An address or query key change updates `ENDPOINTS.md` in the same change.
 - Pages read state from the query string only; no page reads or writes a fragment. Unknown
   keys are ignored, and a page rewriting its own address leaves out keys at their default.
-- A removed or moved address does not redirect (PRD RD-29): it is a 404, and `ENDPOINTS.md`
-  lists it under *Retired addresses* with where it went. There is no `public/_redirects`.
+- A removed or moved address does not redirect (PRD RD-29): it is a 404. There is no
+  `public/_redirects`.
 - Behaviour a page ships goes in `PRD.md` and `PRD_TH.md` together, IDs in step.
 
 ## The shape of a page
@@ -63,7 +62,7 @@ import AppLayout from "#layouts/AppLayout.astro"
 - `title` is the English tab title before the bundle runs; `titleKey` is its catalog key, which
   the copy pass translates (adding the build's mark).
 - `tab` is the place the page belongs to (`/owed` and `/ready` under Home, the list pages
-  under Transactions, `/cards/limits` under Cards, Locations under Settings).
+  under Transactions, `/cards/limits` under Cards).
 - `mainClass` is the width (`page--narrow`); leave it out for the full width.
 - The page itself stays static: no `<script>`. The island opens the store with
   `openRepository()` (`#lib/ui/startup`), loads through `createPageState`
@@ -98,21 +97,8 @@ own static page, so this changes nothing in `ENDPOINTS.md`. What follows from it
 A page composes components inside `AppLayout`'s `main` slot and keeps the page-level
 decisions — which sections, in which order, and what is the same for every reader (tab,
 title, width). What is the same for every reader stays `.astro`; only what shows the reader's
-data is the island. A new purchase list is all the reader's data, so its page is the island alone:
-
-```astro
----
-import ListNewPage from "#components/organisms/ListNewPage.svelte"
-import AppLayout from "#layouts/AppLayout.astro"
----
-
-<!-- A new purchase list, a full page under the Lists tab (RD-26): the builder as an island. -->
-<AppLayout title="New purchase list" titleKey="title.listNew" tab="transactions" mainClass="page--narrow">
-	<Fragment slot="main">
-		<ListNewPage client:load />
-	</Fragment>
-</AppLayout>
-```
+data is the island. A new purchase list is all the reader's data, so its page is the island
+alone (the example above).
 
 When sections share state but static ones sit between them, as on Settings (DD-176), one
 island draws the shared sections and the page passes the rest in as named slots:

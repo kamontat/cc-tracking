@@ -9,8 +9,7 @@ import MoreMenu from "#components/molecules/MoreMenu.svelte"
 import { setLocale } from "#lib/i18n/index"
 
 /**
- * A *More* (`⋯`) button over a small list of buttons; an item with `ask` asks twice. Ported from
- * the legacy `cc-more-menu` tests, against the same markup, with callbacks for its event.
+ * A *More* (`⋯`) button over a small list of buttons; an item with `ask` asks twice.
  */
 let mounted: ReturnType<typeof mount> | undefined
 
