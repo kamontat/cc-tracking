@@ -9,6 +9,7 @@
 
 	import { onMount, untrack } from "svelte"
 
+	import CardIdLabel from "#components/atoms/CardIdLabel.svelte"
 	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
@@ -17,7 +18,7 @@
 	import { formatAmount } from "#lib/domain/money"
 	import { listCount, listTotal, mergeCandidates } from "#lib/domain/purchase-list"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardLine, groupColor } from "#lib/ui/card-label"
+	import { groupColor } from "#lib/ui/card-label"
 	import { listEditAddress } from "#lib/ui/list-address"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
@@ -264,7 +265,7 @@
 				cardId: line.cardId,
 				last4: card?.last4,
 				color: groupColor(card, money.groups) ?? undefined,
-				label: cardLine(line.cardId, card, { short: true }),
+				card,
 				note: line.note,
 				planned:
 					saved && line.made && real !== line.amount
@@ -342,7 +343,7 @@
 									<span class="mini" data-g={line.color}>{line.last4}</span>
 								{/if}
 								<span class="set-row__text">
-									<span>{line.label}</span>
+									<CardIdLabel id={line.cardId} card={line.card} groups={data?.groups} owners={data?.owners} />
 									{#if line.planned}
 										<small class="set-row__sub">{line.planned}</small>
 									{/if}

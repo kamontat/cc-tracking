@@ -60,6 +60,20 @@ export function cardOwnerName(
 }
 
 /**
+ * A purchase list's card, in two parts (UI-14 amended): the id `10)` and the name with its
+ * holder, `Krungsri Bangkok (RI)` (`cardOwnerName`). The parts are apart so `CardIdLabel` can
+ * drop the id when the line is too narrow for both. A card no longer stored names `—`.
+ */
+export function cardIdOwnerParts(
+	id: string,
+	card: Card | undefined,
+	groups: LimitGroup[],
+	owners: readonly OwnerRecord[] = [],
+): { id: string; name: string } {
+	return { id: `${id})`, name: card ? cardOwnerName(id, card, groups, owners) : t("common.none") }
+}
+
+/**
  * The title the Cards page and the card panel give a card (amends UI-14 there):
  * `Krungsri Bangkok · RI (4412)`. The holder is `cardOwnerOf` (DR-13) and is left out, with its
  * `·`, when unknown; `(last4)` is left out when the card has none.
