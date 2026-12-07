@@ -84,7 +84,7 @@ const open = async (search = "", extra: (repo: Repository) => Promise<void> = as
 	await seed(repo)
 	await extra(repo)
 	const history = fakeHistory(`/transactions${search}`)
-	// Every query the page wrote in place, as `written` was: what follows `/transactions`.
+	// Every query the page wrote in place: what follows `/transactions`.
 	const written = new Proxy([] as string[], {
 		get: (_, key) => {
 			const list = history.calls

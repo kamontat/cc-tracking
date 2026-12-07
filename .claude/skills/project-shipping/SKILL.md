@@ -21,8 +21,8 @@ size or "just" are not permission. When they do skip one, say which in the PR te
 1. **Worktree.** Call `EnterWorktree` with a short kebab-case `name` describing the change
    (no `worktree-` prefix — the tool adds it). It creates `.claude/worktrees/<name>` on branch `worktree-<name>` from `origin/main`.
    Already inside a worktree for this change? Keep using it. When the user asks for a
-   long-running branch instead (as the redesign used `redesign/*`), work there; the pull
-   request's base may then be that branch rather than `main`. Then run `pnpm install` — a new
+   long-running branch instead, work there; the pull request's base may then be that branch
+   rather than `main`. Then run `pnpm install` — a new
    worktree has no `node_modules`.
 2. **Test first.** REQUIRED SUB-SKILL: superpowers:test-driven-development. Write the
    failing test under `tests/`, mirroring the `src/` path

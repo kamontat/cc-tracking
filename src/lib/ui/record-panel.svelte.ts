@@ -7,13 +7,13 @@ import { t } from "#lib/i18n/index"
 /*
  * The detail panel's address and history (PRD RD-23, RD-24, DD-196), shared by every page that
  * opens a record beside its list. The panel itself is the `DetailPanel` molecule; what it holds
- * is an organism per kind (`CardPanel`, and later the limit and list panels). This module only
+ * is an organism per kind (`CardPanel`, `LimitPanel`, `ListPanel`, ...). This module only
  * knows which record is open, what is being done in it, and how each step moves through history:
  *
  * - The address names the open record by kind (`?card=<id>`, `?limit=<id>`, `?list=<id>`, the
  *   _Owed_ tab's `?day=<date>`), never
  *   a form inside it. When a page takes more than one key, `card` wins. Settings' panels
- *   (`?panel=locations`, `?panel=owners`) are named the same way, the panel's name as its id.
+ *   (`?panel=locations`, `?panel=owners`, `?panel=data`) are named the same way, the panel's name as its id.
  * - Opening a record from nothing pushes an entry, so Back closes it; showing another one from
  *   the list rewrites that entry; going deeper (a group's card) pushes.
  * - A form (`openForm`) pushes an entry with the address unchanged, so Back returns to the

@@ -1,5 +1,5 @@
 /**
- * The address bar as a page with a sheet uses it (PRD DD-102): a tap that opens a sheet pushes
+ * The address bar as a page with a sheet uses it (PRD RD-23, RD-24): a tap that opens a sheet pushes
  * an entry, so Back closes it; closing rewrites the entry. A seam, so a test can record what the
  * page did to the address and play Back and Forward.
  */

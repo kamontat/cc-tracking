@@ -40,7 +40,7 @@
 	 * else _Not made_), each opening its card's panel a step deeper (`panel.deeper`), so Back
 	 * returns here; then the total; a saved list's summary (DD-212). Under them the next step: a
 	 * draft's _Edit_ and a waiting list's _Record reply_ leave for the edit page (writing a list is
-	 * a page, decision 4); a waiting list's two-step _Confirm_ saves it as is (DD-108). The rest is
+	 * a page, DD-198); a waiting list's two-step _Confirm_ saves it as is (DD-108). The rest is
 	 * in the head's ⋯ menu (DD-220): _Duplicate_ (any list: a new draft dated today, opened on
 	 * the edit page); _Merge_ when other lists of its status share its day (DD-187); a waiting
 	 * list's _Move back to draft_ (opened on the edit page); a draft's _Delete draft_ and a waiting

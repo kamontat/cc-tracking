@@ -10,8 +10,7 @@ import { setLocale } from "#lib/i18n/index"
 
 /**
  * The top of a card's page: the hero on the group's pastel (the group, its holder and the cards
- * it is shared with, the room, the bar and the share used), then three stats. Ported from the
- * legacy `cc-card-hero` tests, against the same markup.
+ * it is shared with, the room, the bar and the share used), then three stats.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

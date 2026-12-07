@@ -5,7 +5,7 @@ import { usageShare } from "#lib/domain/limit"
 import { formatAmount } from "#lib/domain/money"
 import { t } from "#lib/i18n/index"
 
-/** From this share of the limit in use, a row says it instead of the room (prototype `lvl`). */
+/** From this share of the limit in use, a row says it instead of the room. */
 export const WARN_PCT = 80
 
 /** How full a group is, counting what sent lists hold: the tile rail's and the bars' colour. */

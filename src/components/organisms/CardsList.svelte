@@ -19,7 +19,7 @@
 	import { withRecord } from "#lib/ui/record-panel.svelte"
 
 	/**
-	 * The Cards page's results (DD prototype `cardResults`), in sections (DD-192): by place, a
+	 * The Cards page's results (prototype `cardResults`), in sections (DD-192): by place, a
 	 * section per location headed by its name, its count and whether it takes purchases; by account
 	 * holder or limit group, a section per holder or group headed by it and its count; not grouped,
 	 * one flat list headed by its count. Each section's head is followed by its totals: what its

@@ -4,9 +4,9 @@ import { expect, test } from "vitest"
 import config from "../../astro.config"
 
 /**
- * A tap between pages used to wait on the network twice: the next page's HTML was fetched only
- * on the tap, and then each of its ~20 script chunks was re-checked with the server one after
- * another (`max-age=0, must-revalidate`, a 304 each), about 2 seconds on a phone in Thailand.
+ * A tap between pages must not wait on the network twice: the hashed script chunks are cached
+ * for good, so a page's ~20 chunks are not re-checked with the server one after another
+ * (`max-age=0, must-revalidate`, a 304 each, about 2 seconds on a phone in Thailand).
  */
 
 test("the hashed build files are cached for a year: a new build gives them new names", async () => {

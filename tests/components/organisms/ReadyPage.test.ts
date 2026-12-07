@@ -47,7 +47,7 @@ const seed = async (repo: Repository) => {
 	await repo.saveLimitGroup({ id: "g1", name: "G1", limit: 100_000_00 })
 	await repo.saveLimitGroup({ id: "g2", name: "G2", limit: 50_000_00 })
 	await saveLocations(repo, ["krabi"])
-	// Five ready cards, more than Home's old short panel showed.
+	// Five ready cards: the tab shows every one, not a short panel.
 	await repo.saveCard(card("1", 5))
 	await repo.saveCard(card("2", 10))
 	await repo.saveCard(card("3", 15, "g2"))

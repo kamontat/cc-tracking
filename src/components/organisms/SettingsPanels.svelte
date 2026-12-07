@@ -37,8 +37,7 @@
 	 * Locations and Owners rows each open their editor in the detail panel beside the page
 	 * (`?panel=locations`, `?panel=owners`, RD-17, RD-30), whose writes sum the rows up again; the
 	 * Data summary row opens what the store holds (`?panel=data`, RD-31). Display and About come in as slots, since they need none of the reader's data; the rest reads or writes the store,
-	 * so it renders in the browser (PRD DD-172). The markup is the legacy route's, so app.css
-	 * draws it unchanged.
+	 * so it renders in the browser (PRD DD-172). app.css draws its markup.
 	 */
 	interface Props {
 		/** Opens the store; tests pass one over an in-memory repository. */

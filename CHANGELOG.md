@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-07: Copy a purchase list, take one back to draft, and send it from the page you write it on
+## 2026-12-07: Copy a purchase list, take one back to draft, and send it from the page you write it on, and a tidier guide to the app
 
 ### BREAKING CHANGES
 
@@ -37,6 +37,8 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 ### Bug fixes
 
 - _Mark as sent_ is centred in the side panel on a wide screen, like _Save as draft_ below it.
+- A card with no statements yet says purchases come from the _Lists_ tab in _Transactions_,
+  not from Home.
 
 ### Decisions
 
@@ -60,6 +62,18 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   `purchaseList.onListAmount` give way to `purchaseList.pick.allOnList` (DD-222).
 - On a phone the builder's `.action-bar` is a two-column grid with `.summary` across both.
 - DD-74 is amended; `ENDPOINTS.md` says where the new actions lead.
+- `PRD.md` and `PRD_TH.md` describe the app as it is now, without history: dated notes are
+  folded into their items, retired items and the redesign-only sections are gone, and decisions
+  are list items rather than a table Biome pads (1.46 MB to 180 KB, 1.61 MB to 408 KB).
+  `tests/docs/prd.test.ts` holds both to the same IDs in the same order.
+- `docs/superpowers/` (finished plans and specs) is removed; `biome.json` drops its exclusion
+  and the raised `maxSize`, and its schema moves to 2.6.9.
+- README, ENDPOINTS, AGENTS, the project skills and code comments lose outdated notes; PRD
+  citations point at IDs that exist.
+- Unused tokens and rules are gone (`--cc-modal-max`, `--cc-page-head-height`,
+  `--cc-total-min`, the urgency aliases, the `development` tint, `.saved-lines`,
+  `.action-bar__actions`, `[slot="side"]`); new tests fail on an unused token, class or slot.
+- `cardRowTitle` and the Thai catalog's owner-review flags are removed.
 
 ## 2026-12-02: Owed says in Thai how many days you have to pay on, a purchase list is รายการรูดบัตร in Thai, and the app runs on updated tools
 

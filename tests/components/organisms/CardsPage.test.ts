@@ -14,8 +14,8 @@ import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 
 /**
  * The Cards tab's island (`/cards`, RD-22): the view in the address, the cards, and a card's
- * panel (RD-23). The limit groups are the Limits tab's (`LimitsPage`). Ported from the legacy
- * route's tests; where those read a child element's properties, these read what the child draws.
+ * panel (RD-23). The limit groups are the Limits tab's (`LimitsPage`). The tests read what each
+ * child draws.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

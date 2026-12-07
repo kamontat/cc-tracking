@@ -14,7 +14,10 @@ build writes, what the workflows run, and how to debug them.
 `astro build` renders every route under `src/pages/` to static HTML in `dist/`, bundled
 scripts and styles in `dist/_astro/` under hashed names, and copies `public/` to the root of
 `dist/`. Astro empties `dist/` first. Small scripts and stylesheets are inlined into the
-HTML, so a grep for something baked into a script must read the HTML too.
+HTML, so a grep for something baked into a script must read the HTML too. Last, the
+`cc-service-worker` integration in `astro.config.ts` writes `dist/sw.js`
+(`scripts/service-worker.ts`): a service worker that caches every built file, so the site works
+offline after one visit (PRD DD-181).
 
 `astro.config.ts` fixes the output shape: `output: "static"` (no adapter, no server code),
 `build.format: "file"` (`cards/limits.astro` → `dist/cards/limits.html`) and
@@ -50,7 +53,7 @@ reports `development` with no stamps on `astro dev`. Every `PUBLIC_*` is declare
 - `astro.config.ts` prefetches every link as it comes into view (`prefetch`, DD-178), so the
   ClientRouter swaps in HTML already fetched; the browser keeps a prefetch for a few minutes
   even at `max-age=0`.
-- There is no `_redirects`: no old address redirects (PRD RD-29, DD-200), so a retired page
+- There is no `_redirects`: no old address redirects (PRD RD-29, DD-200), so a removed page
   is a 404, and `tests/config/redirects.test.ts` holds that. Adding one back is a product
   decision, settled in `PRD.md` first. Neither `_headers` nor a `_redirects` does anything on
   `astro dev` or `astro preview`; check them on the preview deploy.

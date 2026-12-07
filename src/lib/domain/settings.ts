@@ -6,12 +6,7 @@ export type Settings = {
 	purchaseLocations: Location[]
 }
 
-/**
- * Krabi only.
- *
- * This reproduces the rule that was in force when the answer lived on each card: the Krabi
- * cards were the ones purchases were ever entered against.
- */
+/** Krabi only. */
 export const DEFAULT_SETTINGS: Settings = { purchaseLocations: ["krabi"] }
 
 /**

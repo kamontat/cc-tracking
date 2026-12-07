@@ -78,7 +78,7 @@ test("both dark palettes in the tokens declare the same values", () => {
 })
 
 test("every build but production has a tint", () => {
-	for (const env of ["development", "local", "preview"]) {
+	for (const env of ["local", "preview"]) {
 		const found = names(blockAfter(`:root[data-env="${env}"]`))
 		expect(found).toContain("--cc-env")
 	}
@@ -110,7 +110,7 @@ test("leading leaves room for Thai", () => {
 	expect(value("--cc-font-sans")).toContain('"Noto Sans Thai"')
 })
 
-// The floating + New retired (RD-25): a phone's page clears the tab bar, a desktop's nothing more.
+// Nothing floats over a page (RD-25, DD-200): a phone's page clears the tab bar, a desktop's nothing more.
 test("the page ends with room for the tab bar on a phone, and no room for a floating button", async () => {
 	const css = await readFile("src/styles/app.css", "utf8")
 	const rule = (from: number) => {
@@ -129,4 +129,8 @@ test("the page ends with room for the tab bar on a phone, and no room for a floa
 	expect(foot).toContain("safe-area-inset-bottom")
 	expect(foot).not.toContain("--cc-bar-height")
 	expect(css).not.toMatch(/\.fab\b|--fab-|--cc-fab-/)
+})
+
+test("no tint for a build the boot never stamps", () => {
+	expect(() => blockAfter(':root[data-env="development"]')).toThrow()
 })

@@ -10,8 +10,7 @@ import GroupPanels from "#components/organisms/GroupPanels.svelte"
 import { setLocale } from "#lib/i18n/index"
 
 /**
- * The Limits tab's groups (RD-22): a panel per group that opens it, the open one marked. Ported
- * from the legacy `cc-group-panels` tests, against the same markup.
+ * The Limits tab's groups (RD-22): a panel per group that opens it, the open one marked.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

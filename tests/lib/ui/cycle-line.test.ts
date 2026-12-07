@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "vitest"
 import { setLocale } from "#lib/i18n/index"
 import { type CycleInput, cycleModel, fitCycle, fitLabels } from "#lib/ui/cycle-line"
 
-/** A statement's billing cycle line as data (DD-165). Ported from the legacy `cycleLine` tests. */
+/** A statement's billing cycle line as data (DD-165). */
 afterEach(() => setLocale("en"))
 
 const marks = (input: CycleInput) =>

@@ -10,8 +10,7 @@ import { setLocale } from "#lib/i18n/index"
 
 /**
  * A card's statements, newest first, each unfolding to its purchases and payments, with Edit and
- * a two-step Delete on a purchase. Ported from the legacy `cc-card-statements` tests, against the
- * same markup.
+ * a two-step Delete on a purchase.
  */
 let mounted: ReturnType<typeof mount> | undefined
 
@@ -308,7 +307,7 @@ test("folding a statement drops its half-done delete", async () => {
 
 test("no statements says where purchases come from", async () => {
 	const { root } = await show({ statements: [] })
-	expect(text(root)).toBe("No statements yet. Purchases come from purchase lists on Home.")
+	expect(text(root)).toBe("No statements yet. Purchases come from the Lists tab in Transactions.")
 	expect(root.querySelector("p.empty")).not.toBeNull()
 })
 

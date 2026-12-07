@@ -359,8 +359,7 @@
 </form>
 
 <!--
-	The legacy shadow styles (`base`, `controls`, `panel` and the form's own), scoped. Every rule
-	starts at `.card-form`, so it outranks app.css's `.page button`, `.page input`, `.page label`
+	The form's styles, scoped. Every rule starts at `.card-form`, so it outranks app.css's `.page button`, `.page input`, `.page label`
 	and `.page h2`.
 -->
 <style>

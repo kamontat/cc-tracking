@@ -12,8 +12,7 @@ import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 /**
  * The Locations page's island (RD-17): one block per location, A to Z by shown name, with its
  * card count, Rename, Delete while no card is kept there and it is not the last, and Takes
- * purchases; a warning when nowhere takes purchases; and Add a location. Ported from the legacy
- * route's tests, against the same markup.
+ * purchases; a warning when nowhere takes purchases; and Add a location.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

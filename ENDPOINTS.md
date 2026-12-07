@@ -1,9 +1,11 @@
 # Endpoints
 
 Every address the app answers, kept in step with the code: a change to an address or a query
-key updates this file in the same change (last: the list ⋯ menu's Duplicate and Move back to draft, 2026-12-07, PRD DD-220). The site is static: each page is `src/pages/<path>.astro`, built to `dist/<path>.html` and
-served at `/<path>` (`index.astro` at `/`), never with a trailing slash. The pages read their state from the query string only; no page reads
-or writes a fragment (`#...`).
+key updates this file in the same change. The site is static: each page is
+`src/pages/<path>.astro`, built to `dist/<path>.html` and served at `/<path>` (`index.astro` at
+`/`), never with a trailing slash. No address redirects (PRD RD-29): an address with no page is a
+404. The pages read their state from the query string only; no page reads or writes a fragment
+(`#...`).
 
 Unknown query keys are ignored, and a value the page does not know reads as the default.
 A sort's direction (`dir`) defaults to that sort's own, so it is written only when it
@@ -11,25 +13,8 @@ runs the other way.
 Keys marked _repeated_ may appear more than once (`?f.cards=a&f.cards=b`). Pages that rewrite their
 own address leave a key out while it holds its default, so the bare path is the default view.
 
-The addresses follow the tabs-and-panel plan (PRD RD-22 to RD-29, settled and built 2026-11-13,
-spec `docs/superpowers/specs/2026-11-12-tabs-and-panel-design.md`): tabs as paths, the open
-record in the query (`card`, `limit`, `list`; Settings' `panel`), filters prefixed `f.`, search `q`.
-
-## Retired addresses
-
-No retired address redirects (RD-29): each is a 404 now, and `public/_redirects` is gone.
-
-| Was                                      | Now                                                     |
-| ---------------------------------------- | ------------------------------------------------------- |
-| `/card?id=<id>`                          | `/cards?card=<id>`                                      |
-| `/card/new`, `/card/edit?id=<id>`        | none: the card form is in the card's panel, no address  |
-| `/pay`, `/pay?card=<id>&amount=<satang>` | `/owed`; the pay form is _Pay_ on the bill (no address) |
-| `/list/new?card=<id>`                    | `/transactions/lists/new?cards=<id>`                    |
-| `/list/draft?id=`, `/list/reply?id=`     | `/transactions/lists/edit?list=`                        |
-| `/list/view?id=`                         | `/transactions/lists?list=`                             |
-| `/backup` (was a 301 to `/settings`)     | gone                                                    |
-| `/settings/locations`                    | `/settings?panel=locations`                             |
-| `/settings/owners`                       | `/settings?panel=owners`                                |
+Tabs are paths, the open record is in the query (`card`, `limit`, `list`; Settings' `panel`),
+filters are prefixed `f.` and search is `q` (PRD RD-22 to RD-29).
 
 ## Home
 
@@ -77,9 +62,8 @@ in the totals or today's red cell opens the panel the way a list's row does on t
 pushing `day` from nothing, rewriting it when a panel is open; × steps back over it. _Pay_ in the
 panel pushes `?card=<id>` in place of `day` on the card's pay form with the amount filled in, so
 Back returns to the day. No day is open at first. Example:
-`/owed?f.owners=KC&f.range=14&view=week&day=2026-11-18`. The per-card keys `f.states`, `sort`,
-`dir` and `by` are retired here (ignored like any unknown key); what each card owes is
-`/cards`' balance filter (DD-210).
+`/owed?f.owners=KC&f.range=14&view=week&day=2026-11-18`. What each card owes is `/cards`'
+`f.states` filter (DD-210).
 
 ### `/ready`
 
@@ -90,7 +74,7 @@ and _Filter · Sort · Group_ sheet.
 | ------------- | ---------------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
 | `q`           | text                               | empty   | Search: the card's id, name, last 4 or comment, as on `/cards`.                                      |
 | `f.locations` | stored location id, _repeated_     | any     | Only cards kept there. An id with no stored location is dropped.                                     |
-| `f.owners`    | `KC`, `NT`, `RI`, _repeated_       | any     | Only cards held by them.                                                                             |
+| `f.owners`    | stored owner id, _repeated_        | any     | Only cards held by them.                                                                             |
 | `sort`        | `room`, `close`, `due`             | `room`  | Order: room, close date or due date.                                                                 |
 | `dir`         | `asc`, `desc`                      | `desc`  | Direction: every sort defaults to `desc` (most room, longest to close, latest due).                  |
 | `by`          | `place`, `holder`, `limit`, `none` | `place` | Sections, as on `/cards`; each keeps the order. `none` is one flat list under the count and places.  |
@@ -104,8 +88,7 @@ default left out, keeping `card`; a tile pushes `card`. Example:
 
 Two tabs, each its own page (RD-22): _Ledger_ at `/transactions` and _Lists_ at
 `/transactions/lists`, under the page title on every width. The tab bar lights Transactions for
-both, and for the list pages under `/transactions/lists/`. A filter takes `f.` (RD-29). What each
-card owes is no longer on Transactions: it is Home's _Owed_, `/owed`.
+both, and for the list pages under `/transactions/lists/`. A filter takes `f.` (RD-29).
 
 ### `/transactions`
 
@@ -119,7 +102,7 @@ The ledger: the month's summary, _Upcoming_, and purchases and payments by day.
 | `f.range` | `today`, `week`, `month`, `lastMonth`, `custom` | none           | Date preset.                                                                                                                                                     |
 | `f.from`  | `YYYY-MM-DD`                                    | none           | Range start; an invalid date is dropped.                                                                                                                         |
 | `f.to`    | `YYYY-MM-DD`                                    | none           | Range end; an invalid date is dropped.                                                                                                                           |
-| `sort`    | `date`, `amount`                                | `date`         | Order. The retired `new`, `old`, `big`, `small` read as `date`.                                                                                                  |
+| `sort`    | `date`, `amount`                                | `date`         | Order.                                                                                                                                                           |
 | `dir`     | `asc`, `desc`                                   | the sort's own | Direction: `date` and `amount` default to `desc` (newest, biggest first).                                                                                        |
 | `by`      | `day`, `card`, `none`                           | `day`          | Sections: each day (in the date sort's direction, else newest first), each card by id, or one flat list.                                                         |
 | `card`    | card id                                         | none           | Opens the card's panel (a purchase's _Open card_), as on `/cards`. An id not in the card id format (RD-28) or a card not stored opens nothing, and the key goes. |
@@ -127,9 +110,7 @@ The ledger: the month's summary, _Upcoming_, and purchases and payments by day.
 Search, filter and sort changes rewrite the address (`replaceState`), keeping `card`. A row opens
 in place; a purchase's _Open card_ opens the card's panel, pushing `card` (Back closes it), and
 its _Open list_ links to `/transactions/lists?list=<id>`. Example:
-`/transactions?f.types=purchase&f.cards=12.3&sort=amount&card=12.3`. The retired `view`, `type`,
-`range`, `from`, `to`, `owed` and `odir` are ignored like any unknown key, and the old `card`
-filter now names the card panel.
+`/transactions?f.types=purchase&f.cards=12.3&sort=amount&card=12.3`.
 
 ### `/transactions/lists`
 
@@ -199,21 +180,20 @@ the page title on every width. The tab bar lights Cards for both. A filter takes
 
 ### `/cards`
 
-| Key           | Values                                         | Default        | Notes                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------- | ---------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `q`           | any text                                       | empty          | Search: a card's id, name, last 4 or comment.                                                                                                                                                                                                                                                                                                                                         |
-| `f.locations` | location id (repeated)                         | any            | Kept only when the id is a stored location.                                                                                                                                                                                                                                                                                                                                           |
-| `f.owners`    | `KC`, `NT`, `RI` (repeated)                    | any            | Card owner.                                                                                                                                                                                                                                                                                                                                                                           |
-| `f.usage`     | `used`, `unused` (repeated)                    | any            | `used`: a card with at least one purchase, paid off or not; `unused`: a card with none. Both reads as any.                                                                                                                                                                                                                                                                            |
-| `f.states`    | `owes`, `overdue`, `soon`, `credit` (repeated) | any            | `owes`: owes now; `overdue` and `soon`: the oldest unpaid bill is past due or due within 7 days (as on `/owed`); `credit`: holds credit. A card matching any picked one shows.                                                                                                                                                                                                        |
-| `sort`        | `card`, `room`, `name`, `close`, `due`, `used` | `card`         | Order within each section. `card` is by card id. `close` puts the soonest upcoming close date first; `due` the soonest due date shown on the card (the oldest closed statement still owing money, until it is paid off, then the open period's, DD-217). `used` is what the card itself owes now, less its credit (not its limit group's total). The retired `place` reads as `card`. |
-| `dir`         | `asc`, `desc`                                  | the sort's own | Direction. `room` and `used` default to `desc` (most room, most used first), the others to `asc`.                                                                                                                                                                                                                                                                                     |
-| `by`          | `place`, `holder`, `limit`, `none`             | `place`        | Sections: each place, each account holder, each limit group (A to Z), or one flat list.                                                                                                                                                                                                                                                                                               |
-| `card`        | card id                                        | none           | Opens the card's detail panel (RD-23). An empty id, an id not in the card id format (RD-28) or a card not stored opens nothing, and the key is taken out of the address.                                                                                                                                                                                                              |
+| Key           | Values                                         | Default        | Notes                                                                                                                                                                                                                                                                                                                                            |
+| ------------- | ---------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `q`           | any text                                       | empty          | Search: a card's id, name, last 4 or comment.                                                                                                                                                                                                                                                                                                    |
+| `f.locations` | location id (repeated)                         | any            | Kept only when the id is a stored location.                                                                                                                                                                                                                                                                                                      |
+| `f.owners`    | stored owner id (repeated)                     | any            | Card owner.                                                                                                                                                                                                                                                                                                                                      |
+| `f.usage`     | `used`, `unused` (repeated)                    | any            | `used`: a card with at least one purchase, paid off or not; `unused`: a card with none. Both reads as any.                                                                                                                                                                                                                                       |
+| `f.states`    | `owes`, `overdue`, `soon`, `credit` (repeated) | any            | `owes`: owes now; `overdue` and `soon`: the oldest unpaid bill is past due or due within 7 days (as on `/owed`); `credit`: holds credit. A card matching any picked one shows.                                                                                                                                                                   |
+| `sort`        | `card`, `room`, `name`, `close`, `due`, `used` | `card`         | Order within each section. `card` is by card id. `close` puts the soonest upcoming close date first; `due` the soonest due date shown on the card (the oldest closed statement still owing money, until it is paid off, then the open period's, DD-217). `used` is what the card itself owes now, less its credit (not its limit group's total). |
+| `dir`         | `asc`, `desc`                                  | the sort's own | Direction. `room` and `used` default to `desc` (most room, most used first), the others to `asc`.                                                                                                                                                                                                                                                |
+| `by`          | `place`, `holder`, `limit`, `none`             | `place`        | Sections: each place, each account holder, each limit group (A to Z), or one flat list.                                                                                                                                                                                                                                                          |
+| `card`        | card id                                        | none           | Opens the card's detail panel (RD-23). An empty id, an id not in the card id format (RD-28) or a card not stored opens nothing, and the key is taken out of the address.                                                                                                                                                                         |
 
 Search, filter and sort changes rewrite the address (`replaceState`), keeping `card`. Example:
-`/cards?f.owners=KC&f.usage=used&sort=used&card=12.3`. The retired `view`, `loc`, `owner`, `group` and
-`newGroup` are ignored like any unknown key.
+`/cards?f.owners=KC&f.usage=used&sort=used&card=12.3`.
 
 The card panel (DD-196): a tile's click opens it, pushing `card` when no panel is open and
 rewriting the entry when one is, so Back closes it rather than walking through every card seen.
@@ -230,14 +210,14 @@ address opened with `card` already in it, rewrites it without `card`. A tile lin
 
 Every limit group, one panel each (DD-197).
 
-| Key        | Values                      | Default                                  | Notes                                                                                                                    |
-| ---------- | --------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `q`        | any text                    | empty                                    | Search: a group's name, or the name of one of its cards.                                                                 |
-| `f.owners` | `KC`, `NT`, `RI` (repeated) | any                                      | The group's account holder.                                                                                              |
-| `sort`     | `name`, `room`, `used`      | `name`                                   | A to Z by name; by room left; by the share of the limit used. Ties A to Z.                                               |
-| `dir`      | `asc`, `desc`               | `desc` for `room` and `used`, else `asc` | Direction.                                                                                                               |
-| `limit`    | limit group id              | none                                     | Opens the group's limit panel. An empty id or a group not stored opens nothing, and the key is taken out of the address. |
-| `card`     | card id                     | none                                     | Opens the card's panel (a group's card), as on `/cards`; wins over `limit`.                                              |
+| Key        | Values                     | Default                                  | Notes                                                                                                                    |
+| ---------- | -------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `q`        | any text                   | empty                                    | Search: a group's name, or the name of one of its cards.                                                                 |
+| `f.owners` | stored owner id (repeated) | any                                      | The group's account holder.                                                                                              |
+| `sort`     | `name`, `room`, `used`     | `name`                                   | A to Z by name; by room left; by the share of the limit used. Ties A to Z.                                               |
+| `dir`      | `asc`, `desc`              | `desc` for `room` and `used`, else `asc` | Direction.                                                                                                               |
+| `limit`    | limit group id             | none                                     | Opens the group's limit panel. An empty id or a group not stored opens nothing, and the key is taken out of the address. |
+| `card`     | card id                    | none                                     | Opens the card's panel (a group's card), as on `/cards`; wins over `limit`.                                              |
 
 Search, filter and sort changes rewrite the address (`replaceState`), keeping the open record.
 A group's tile opens its panel the way a card's tile does on `/cards` (push from nothing, rewrite
@@ -263,7 +243,3 @@ kept at) and ticks _Takes purchases_; `owners` adds, renames and deletes the sto
 one no limit group or supplementary card names); `data` sums up what this browser holds, kind by
 kind, and the space it takes (read only). Any other value opens nothing and the key is
 rewritten away. Every note that says where to tick a place links to `/settings?panel=locations`.
-
-## Trailing slash
-
-One trailing slash is ignored when picking the active tab, so `/cards/` highlights Cards.

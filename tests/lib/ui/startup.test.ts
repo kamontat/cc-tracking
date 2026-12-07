@@ -8,7 +8,7 @@ import { openRepository } from "#lib/ui/startup"
 
 /**
  * What every page does before it reads anything: open the store and bring stored data up to
- * date. Shared by the legacy `bootstrap` and the Astro islands, so both start the same way.
+ * date. Every island opens storage through it, so all start the same way.
  */
 test("opens the store and seeds the three locations on a fresh one", async () => {
 	const storage = globalThis.localStorage

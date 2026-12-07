@@ -16,8 +16,7 @@ import { exportBackupV4, type V4Counts } from "#lib/storage/transfer-v4"
 
 /**
  * *Restore a copy*, clipboard first, in a sheet: an empty browser takes the copy at once, one
- * with records asks Merge or Replace with both counts. Ported from the legacy
- * `cc-restore-sheet` tests, against the same markup.
+ * with records asks Merge or Replace with both counts.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

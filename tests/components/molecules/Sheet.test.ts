@@ -7,8 +7,7 @@ import { setLocale } from "#lib/i18n/index"
 
 /**
  * The sheet every page dialog sits in: it opens itself on mount, and Escape, the backdrop and
- * Close only ask the page to close it (and do nothing while held). Ported from the legacy
- * `cc-modal` tests, sheet mode.
+ * Close only ask the page to close it (and do nothing while held).
  */
 type Instance = { leave: (then: () => void) => void }
 
@@ -93,7 +92,7 @@ test("asks to be closed when the backdrop is clicked, but not when its content i
 })
 
 test("hands focus back to whatever opened it once it is taken away", () => {
-	// The opener sits inside another component's shadow root, as a legacy table's button does.
+	// The opener sits inside a shadow root, so focus has to be handed back across it.
 	const host = document.createElement("div")
 	const opener = document.createElement("button")
 	host.attachShadow({ mode: "open" }).append(opener)

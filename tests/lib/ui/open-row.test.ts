@@ -3,7 +3,7 @@ import { expect, test } from "vitest"
 
 import { OpenRows } from "#lib/ui/open-row.svelte"
 
-/** One row open per component, pruned when gone, focus handed on (UI-09). */
+/** One row open per component, pruned when gone, focus handed on (DD-168, DD-182). */
 
 test("one row opens at a time, and a second tap closes it", () => {
 	const rows = new OpenRows("tx", () => null)

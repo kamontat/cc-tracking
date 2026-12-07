@@ -10,7 +10,7 @@ Layouts are the `project-layouts` skill; routes are the `project-pages` skill.
 ## Astro and Svelte
 
 Every component is an `.astro` file in an atomic tier, or a `.svelte` island when the browser
-must render it (see below). The Lit components these replaced were removed (PRD DD-185).
+must render it (see below).
 
 ## Atomic tiers
 
@@ -33,7 +33,7 @@ importing a molecule included.
   rule.
 - Moving a component between tiers moves its test (`tests/components/<tier>/`) and every
   import of it.
-- Import with the alias, tier and extension: `import Chip from "#components/atoms/Chip.astro"`.
+- Import with the alias, tier and extension: `import Icon from "#components/atoms/Icon.astro"`.
 - `src/components/` may import from `src/lib/` and `src/styles/`, never from `src/layouts/`,
   `src/pages/`.
 
@@ -66,7 +66,7 @@ it, so it cleans up in `onMount`'s return (as `HeaderDate` returns its `subscrib
 remover). An island in the shell that should outlive navigation takes `transition:persist`
 (`<HeaderDate client:load transition:persist />`), so it isn't hydrated afresh on every page.
 
-Svelte 5 (runes) comes through `@astrojs/svelte` in `astro.config.ts`. The first island is
+Svelte 5 (runes) comes through `@astrojs/svelte` in `astro.config.ts`. The model island is
 `src/components/atoms/HeaderDate.svelte`: `$props()` with a `clock` for tests, `$state` for
 what it shows, `onMount` to read the browser and `subscribe` to follow the locale. A `.svelte`
 component sits in an atomic tier like any other; the tier test reads its `<script>` imports.
@@ -84,7 +84,7 @@ An island that reads the reader's data follows `LocationsEditor.svelte` (PRD DD-
   from `onMount`.
 - Rune state shared between components lives in a `*.svelte.ts` module under `src/lib/ui/`,
   imported without the `.ts` (`#lib/ui/open-row.svelte`, `#lib/ui/two-step.svelte`).
-- Shared pieces so far: `ErrorBanner.svelte` (molecule; light DOM, drawn by `.error-banner`
+- Shared pieces: `ErrorBanner.svelte` (molecule; light DOM, drawn by `.error-banner`
   in app.css; leave out `onretry` inside a sheet), `Sheet.svelte` (molecule; the bottom sheet, `leave(then)` to slide
   it away first), `SvgIcon.svelte` (atom; the `Icon` atom for islands, since a `.svelte` file
   can't import an `.astro` one), and `#lib/ui/address-bar` (the `AddressBar` seam for a
@@ -124,7 +124,7 @@ An island that reads the reader's data follows `LocationsEditor.svelte` (PRD DD-
   build-time answer (`browserBar().search()` is `""` there). `pnpm run build` fails on it.
 
 Before reaching for an island, check whether the platform already does it with no script:
-an HTML `popover` (as the retired *+ New* menu was, PRD DD-173) is opened and closed by the
+an HTML `popover` is opened and closed by the
 browser, on Escape and a tap outside, which hands focus back. `@kcstyles/reset.css` makes
 every `div` `display: flex`, which outranks the browser's hiding of a closed popover, so a
 popover `div` needs `:not(:popover-open) { display: none }` of its own.

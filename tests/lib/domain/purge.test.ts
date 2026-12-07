@@ -283,7 +283,7 @@ describe("planPurge", () => {
 	test("two cards with converted payments for the same period both purge", () => {
 		const cards = [kbank, scb]
 		const purchases = [purchase("k-jan", "2025-01-05", 1_000), purchase("s-jan", "2025-01-05", 2_000, "scb")]
-		// As the old per-statement records were converted: one paid part each, naming its period.
+		// Converted payments (`m:` ids, DD-202): one paid part each, naming its period.
 		const part = (cardId: string, amount: number): CardPayment => ({
 			id: `m:${cardId}:2025-01:0`,
 			cardId,

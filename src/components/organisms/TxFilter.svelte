@@ -27,10 +27,10 @@
 	const TYPES = ["purchase", "payment"] as const
 
 	/**
-	 * The Transactions filter sheet, under *Filter and sort*: *Type*, *Card* (folded past eight
-	 * cards, `CardChoices`), *Date* (with from and to for a custom range) and *Sort* (date or
-	 * amount, and which way, `SortChoices`), as pill chips, then *Clear all* and *Show N results*.
-	 * *Group by* (day, card or none), then *Clear all* and *Show N results*. It edits a draft of `filter`, `sort`, `dir` and `by`,
+	 * The Transactions filter sheet, under *Filter and sort*: on its *Filter* tab *Type*, *Card*
+	 * (folded past eight cards, `CardChoices`) and *Date* (with from and to for a custom range); on
+	 * *Sort* date or amount, and which way (`SortChoices`); on *Group* day, card or none; then
+	 * *Clear all* and *Show N results*. It edits a draft of `filter`, `sort`, `dir` and `by`,
 	 * counted live by `count` so a dead end is seen before it is applied; only the apply button
 	 * hands it back, once the sheet has slid away (`onapply`). Close, Escape and the backdrop call
 	 * `onclose`.

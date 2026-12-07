@@ -39,6 +39,6 @@ export const listKey = (search: string): string | null => new URLSearchParams(se
 
 /**
  * The add-a-card sheet over the builder: its picker, or one card's orders. Null when no sheet is
- * open. Not in the address (DD-195 as amended by RD-26).
+ * open. Not in the address (DD-195).
  */
 export type ListSheet = { kind: "pick" } | { kind: "card"; cardId: string } | null

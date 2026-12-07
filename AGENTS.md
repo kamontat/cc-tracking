@@ -12,7 +12,8 @@ installs them (`mise install`).
 
 - Static pages, no server code, built with [Astro](https://astro.build/) (from
   `ktemplates/astro`). Each page is `src/pages/<path>.astro`: `AppLayout` over the
-  shared `BaseLayout` (`src/layouts/`) with a title, its `titleKey`, a `mainClass`, and in its
+  shared `BaseLayout` (`src/layouts/`) with a title, its `titleKey`, its `tab`, a `mainClass` when
+  it needs a width, and in its
   `main` slot the page's Svelte island (an organism in `src/components/organisms/`), which
   renders the reader's data in the browser. Domain rules live in `src/lib/domain/`, storage
   (browser `localStorage`) in `src/lib/storage/`. `tests/pages/pages.test.ts` holds every page
@@ -23,7 +24,7 @@ installs them (`mise install`).
 - `pnpm run dev` (dev server on 4321, `--port` to change it), `pnpm run build` (`astro build`
   into `dist/`) and `pnpm run preview` (serves the build). `astro.config.ts` stamps the
   `PUBLIC_*` build info (`scripts/build-env.ts`) before Vite inlines it.
-- Deployed as Cloudflare static assets: `wrangler.jsonc` serves `dist/`. No old address
+- Deployed as Cloudflare static assets: `wrangler.jsonc` serves `dist/`. No address
   redirects (PRD RD-29), so there is no `public/_redirects`.
 - Navigation is client-side through Astro's `<ClientRouter />` (PRD DD-174): every address is
   still a static page, and its islands mount on each visit and clean up in `onMount`'s return
@@ -31,9 +32,8 @@ installs them (`mise install`).
 - Components follow Atomic Design (ktemplates/astro): new UI is `.astro` in
   `src/components/{atoms,molecules,organisms}/`, static wherever possible, with a Svelte
   island (not a raw `<script>`) only for what the browser must render (PRD DD-172). Layouts
-  are templates, pages are pages;
-  `tests/components/atomic.test.ts` enforces the tiers. The Lit code these replaced is gone
-  (PRD DD-185). `project-components`, `project-layouts` and `project-pages` hold the rules.
+  are templates, pages are pages; `tests/components/atomic.test.ts` enforces the tiers.
+  `project-components`, `project-layouts` and `project-pages` hold the rules.
 - Tests are Vitest (`pnpm run test`, `vitest.config.ts`) in `tests/`, mirroring `src/`
   (`src/lib/gtm.ts` → `tests/lib/gtm.test.ts`), in a happy-dom environment with
   `tests/setup.ts`, so components render in tests. Tests run on Node.js and read files with
@@ -43,12 +43,11 @@ installs them (`mise install`).
   frontmatter, so an import used only in the template counts as used. Keep that preset:
   without it, `pnpm run format` deletes the `BaseLayout` import from every page
   (`tests/config/biome.test.ts` guards this). Its formatting has no semicolons and 120-column
-  lines. The preset (4.2.2 on) turns on Biome's HTML formatter, which is off by default
-  and without which `format` skips `.astro` files entirely, and indents `<script>` bodies
-  under their tags.
+  lines. The preset turns on Biome's HTML formatter (off by default; without it `format` skips
+  `.astro` files entirely) and indents `<script>` bodies under their tags.
 - Import through the aliases in `package.json` `imports`: `#lib/*` maps to a `.ts` file (a
-  rune module is `name.svelte.ts`, imported as `#lib/ui/name.svelte`); `#components/*` and `#layouts/*` take the path as written, with its extension
-  (`#components/atoms/Chip.astro`).
+  rune module is `name.svelte.ts`, imported as `#lib/ui/name.svelte`); `#components/*` and
+  `#layouts/*` take the path as written, with its extension (`#components/atoms/Icon.astro`).
 - Every piece of UI text is a catalog key with an entry in both `src/lib/i18n/en.ts` and
   `src/lib/i18n/th.ts`.
 - An address or query key change must update `ENDPOINTS.md` in the same change.

@@ -37,7 +37,7 @@ export async function migrateLocations(repo: Repository, storage: Storage): Prom
 				await restore(lost)
 				continue
 			}
-			// With no record at all, the old default place comes back to hold the card.
+			// With no record at all, the `DEFAULT_LOCATION` record comes back to hold the card.
 			const fallback = defaults.find((record) => record.id === DEFAULT_LOCATION)
 			if (records.length === 0 && fallback) await restore(fallback)
 			const target =

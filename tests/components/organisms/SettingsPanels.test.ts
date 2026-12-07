@@ -16,8 +16,7 @@ import { fakeHistory } from "../../lib/ui/fake-history"
 
 /**
  * The Settings page's island (RD-19): Display, Locations and Backup in the main column, Reset
- * and About beside them, each a heading over one `.set` panel. Ported from the legacy route's
- * tests, against the same markup.
+ * and About beside them, each a heading over one `.set` panel.
  */
 let mounted: ReturnType<typeof mount> | undefined
 
