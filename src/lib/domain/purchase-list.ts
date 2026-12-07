@@ -1,4 +1,4 @@
-import type { ListLine, Purchase, PurchaseList } from "#lib/domain/types"
+import type { ListLine, PlainDate, Purchase, PurchaseList } from "#lib/domain/types"
 
 import { addDays } from "#lib/domain/date"
 
@@ -101,4 +101,28 @@ export function mergeLists(into: PurchaseList, others: PurchaseList[]): Purchase
 	})
 	const sent = [into, ...others].flatMap((l) => (l.sentAt ? [l.sentAt] : [])).sort()
 	return { ...into, lines, ...(sent[0] ? { sentAt: sent[0] } : {}) }
+}
+
+/**
+ * A new draft holding `list`'s cards, planned amounts and notes, under `id` on `date`; what a
+ * saved list's spender answered is left behind (_Duplicate_).
+ */
+export function duplicateList(list: PurchaseList, opts: { id: string; date: PlainDate }): PurchaseList {
+	return {
+		id: opts.id,
+		date: opts.date,
+		status: "draft",
+		lines: list.lines.map((line) => ({
+			cardId: line.cardId,
+			amount: line.amount,
+			...(line.note ? { note: line.note } : {}),
+		})),
+	}
+}
+
+/** A waiting list made a draft again (_Move back to draft_): id, date and lines kept, `sentAt` dropped. */
+export function backToDraft(list: PurchaseList): PurchaseList {
+	if (list.status !== "sent") throw new Error("only a list waiting for the spender moves back to draft")
+	const { sentAt: _sentAt, ...rest } = list
+	return { ...rest, status: "draft" }
 }

@@ -144,16 +144,28 @@ test("a tap picks the card", () => {
 	expect(picks).toEqual(["2"])
 })
 
-test("a card on the list says so, with its amount and its orders when more than one", () => {
+test("a card already on the list is not offered again", () => {
 	show({
 		onList: new Map([
 			["1", { amount: 1_500_00, orders: 2 }],
 			["3", { amount: 0, orders: 1 }],
 		]),
 	})
-	expect(text($('.tile[data-card="1"] .aside'))).toBe("On the list · ฿1,500.00 · 2 orders")
-	expect(text($('.tile[data-card="3"] .aside'))).toBe("On the list")
-	expect($('.tile[data-card="2"] .aside')).toBeNull()
+	expect(order()).toEqual(["2"])
+	expect($(".tile .aside")).toBeNull()
+})
+
+test("with every ready card on the list it says so, not that the search found nothing", () => {
+	show({
+		onList: new Map([
+			["1", { amount: 0, orders: 1 }],
+			["2", { amount: 0, orders: 1 }],
+			["3", { amount: 0, orders: 1 }],
+		]),
+	})
+	expect(order()).toEqual([])
+	expect(text($('[data-empty="all-on-list"]'))).toBe("Every ready card is on the list.")
+	expect($('[data-empty="no-match"]')).toBeNull()
 })
 
 test("with no ready card it says why and leads to Locations", () => {

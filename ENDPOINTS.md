@@ -1,7 +1,7 @@
 # Endpoints
 
 Every address the app answers, kept in step with the code: a change to an address or a query
-key updates this file in the same change (last: `/owed`, the calendar of what to pay each day, 2026-11-14, PRD DD-211). The site is static: each page is `src/pages/<path>.astro`, built to `dist/<path>.html` and
+key updates this file in the same change (last: the list ⋯ menu's Duplicate and Move back to draft, 2026-12-07, PRD DD-220). The site is static: each page is `src/pages/<path>.astro`, built to `dist/<path>.html` and
 served at `/<path>` (`index.astro` at `/`), never with a trailing slash. The pages read their state from the query string only; no page reads
 or writes a fragment (`#...`).
 
@@ -150,9 +150,11 @@ Every purchase list, in sections (DD-188).
 Search, filter and grouping changes rewrite the address (`replaceState`), keeping the open record.
 A row opens its list's panel the way a tile does on `/cards` (push from nothing, rewrite when one
 is open). A line in the list panel opens its card's panel a step deeper (pushes `?card=<id>` in
-place of `list`, so Back returns to the list). The panel's _Continue_ (a draft) and _Record reply_
-(a waiting list) go to `/transactions/lists/edit?list=<id>`; _Merge_ and _Confirm_ write in place;
-a draft's _Delete_ closes the panel. _+ Add list_ (at the end of the search row) goes to
+place of `list`, so Back returns to the list). The panel's _Edit_ (a draft) and _Record reply_
+(a waiting list) go to `/transactions/lists/edit?list=<id>`; _Confirm_ and the ⋯ menu's _Merge_
+write in place; the ⋯ menu's _Duplicate_ (a new draft) and _Move back to draft_ go (`location.assign`,
+so Back returns to the panel) to `/transactions/lists/edit?list=<id>` of the draft they leave; its
+_Delete draft_ and _Cancel list_ close the panel (DD-220). _+ Add list_ (at the end of the search row) goes to
 `/transactions/lists/new`. Example: `/transactions/lists?f.statuses=draft&by=month&list=<id>`.
 
 ### `/transactions/lists/new`
@@ -181,8 +183,11 @@ written (or the one it merged into) open in its panel, so Back does not reopen t
 | `list` | list id, required | The builder on a draft, the spender's reply on a waiting list; a saved list or an unknown id says so and links to its panel or the Lists tab. |
 
 The add-a-card sheet works as on `/transactions/lists/new`; a draft's cards come from the stored
-draft, so the address stays as it is. A save leaves for `/transactions/lists?list=<id>`; deleting
-the draft or cancelling the waiting list, for `/transactions/lists`. ‹ leads to the Lists tab.
+draft, so the address stays as it is. There is no review step (DD-221). A save leaves for
+`/transactions/lists?list=<id>`; deleting the draft or cancelling the waiting list, for
+`/transactions/lists`; the sub-header ⋯'s _Duplicate_, for the copy's
+`/transactions/lists/edit?list=<id>`; a waiting list's _Move back to draft_, for this same address,
+now the builder (each with `location.replace`). ‹ leads to the Lists tab.
 The reply's card sheet is not in the address either: opening a card's row pushes an entry with
 the address unchanged, so Back closes it; the card before or after changes nothing in history;
 _Done_ and Close step back over its entry.

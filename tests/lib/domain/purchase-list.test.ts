@@ -2,7 +2,16 @@ import type { PurchaseList } from "#lib/domain/types"
 
 import { describe, expect, test } from "vitest"
 
-import { allAnswered, listCount, listTotal, mergeCandidates, mergeLists, saveReply } from "#lib/domain/purchase-list"
+import {
+	allAnswered,
+	backToDraft,
+	duplicateList,
+	listCount,
+	listTotal,
+	mergeCandidates,
+	mergeLists,
+	saveReply,
+} from "#lib/domain/purchase-list"
 
 const now = "2026-10-30T12:00:00.000Z"
 const list = (over: Partial<PurchaseList> = {}): PurchaseList => ({
@@ -168,5 +177,44 @@ describe("merging same-day lists", () => {
 		expect(() => mergeLists(into, [draft("b", [], { status: "sent", sentAt: now })])).toThrow()
 		const saved = draft("a", [], { status: "saved" })
 		expect(() => mergeLists(saved, [draft("b", [], { status: "saved" })])).toThrow()
+	})
+})
+
+describe("duplicating a list", () => {
+	test("copies the cards and planned amounts into a new draft on the date given", () => {
+		const copy = duplicateList(list({ status: "saved", savedAt: now, movedTo: "x" }), { id: "l2", date: "2026-12-07" })
+		expect(copy).toEqual({
+			id: "l2",
+			date: "2026-12-07",
+			status: "draft",
+			lines: [
+				{ cardId: "a", amount: 22_000 },
+				{ cardId: "b", amount: 5_000 },
+			],
+		})
+	})
+
+	test("keeps a line's note and a draft's blank line", () => {
+		const blank = list({ status: "draft", lines: [{ cardId: "a", amount: 0, note: "fuel" }] })
+		expect(duplicateList(blank, { id: "l2", date: "2026-12-07" }).lines).toEqual([
+			{ cardId: "a", amount: 0, note: "fuel" },
+		])
+	})
+})
+
+describe("moving a waiting list back to draft", () => {
+	test("keeps its id, date and lines, and drops when it was sent", () => {
+		const waiting = list({ sentAt: now, lines: [{ cardId: "a", amount: 100, note: "n" }] })
+		expect(backToDraft(waiting)).toEqual({
+			id: "l1",
+			date: "2026-10-30",
+			status: "draft",
+			lines: [{ cardId: "a", amount: 100, note: "n" }],
+		})
+	})
+
+	test("refuses a list that is not waiting", () => {
+		expect(() => backToDraft(list({ status: "draft" }))).toThrow()
+		expect(() => backToDraft(list({ status: "saved" }))).toThrow()
 	})
 })

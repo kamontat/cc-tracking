@@ -6,22 +6,23 @@
 	import type { AddressBar } from "#lib/ui/address-bar"
 	import type { ShareApi } from "#lib/ui/list-share"
 	import type { MoneyData } from "#lib/ui/money-data"
+	import type { MoreItem } from "#lib/ui/more-menu"
 	import type { Opened } from "#lib/ui/startup"
 
 	import { onMount, tick, untrack } from "svelte"
 
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
+	import MoreMenu from "#components/molecules/MoreMenu.svelte"
 	import SubHeaderBar from "#components/molecules/SubHeaderBar.svelte"
 	import ListAmounts from "#components/organisms/ListAmounts.svelte"
 	import ListElsewhere from "#components/organisms/ListElsewhere.svelte"
-	import ListTable from "#components/organisms/ListTable.svelte"
 	import { displayDate, headerDate, isValidDate, today } from "#lib/domain/date"
 	import { isReady, readyRows, roomFor } from "#lib/domain/home"
 	import { composeList, keptLines, lineAmount, listLines } from "#lib/domain/list-entry"
 	import { formatAmountInput } from "#lib/domain/money"
 	import { plannedOf } from "#lib/domain/pay"
-	import { listCount, mergeLists } from "#lib/domain/purchase-list"
+	import { mergeLists } from "#lib/domain/purchase-list"
 	import { messageOf } from "#lib/i18n/error"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { browserBar } from "#lib/ui/address-bar"
@@ -29,6 +30,7 @@
 	import {
 		EDIT_LIST_ADDRESS,
 		type ListSheet,
+		listEditAddress,
 		listKey,
 		listPanelAddress,
 		NEW_LIST_ADDRESS,
@@ -37,18 +39,21 @@
 	import { browserShare, countWords, imageName, shareTable, shareText } from "#lib/ui/list-share"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
-	import { deleteDraftList, storedDraft } from "#lib/ui/row-actions"
+	import { deleteDraftList, duplicateStoredList, storedDraft } from "#lib/ui/row-actions"
 	import { openRepository } from "#lib/ui/startup"
 	import { LISTS_ADDRESS } from "#lib/ui/tx-query"
 
 	/**
-	 * The two steps of writing a purchase list: enter amounts (or keep it as a draft, amounts
-	 * optional, DD-187), then review the table and mark it sent. Saving on a day that already has
-	 * a list of the same kind asks first whether to merge into it. `new` starts from the address's
-	 * `cards` (`/transactions/lists/new?cards=…`, RD-26), or none, and keeps them there as cards are
-	 * added and removed; `draft` reopens the stored draft named by `list`
-	 * (`/transactions/lists/edit?list=`), whose own lines hold no room. Everything typed lives
-	 * here, so going back from the review loses nothing, and a failed save keeps the review on
+	 * Writing a purchase list on one page (DD-221): the cards and their amounts, and beside them
+	 * the date, the share block (Copy text, Save image: the same table the review step used to
+	 * show, built from what is typed now), the total with _Mark as sent_, and _Save as draft_
+	 * (amounts optional, DD-187). Saving on a day that already has a list of the same kind asks
+	 * first whether to merge into it. `new` starts from the address's `cards`
+	 * (`/transactions/lists/new?cards=…`, RD-26), or none, and keeps them there as cards are added
+	 * and removed; `draft` reopens the stored draft named by `list`
+	 * (`/transactions/lists/edit?list=`), whose own lines hold no room, with the sub-header's ⋯
+	 * (DD-220): _Duplicate_ (the stored draft, copied to a new one dated today, opened on its edit
+	 * page) and _Delete draft_, which asks once more. A failed save keeps everything typed on
 	 * screen under the banner. A save leaves for the Lists tab with the list open in its panel
 	 * (`/transactions/lists?list=<id>`); deleting the draft, for the Lists tab.
 	 *
@@ -83,7 +88,7 @@
 	}: Props = $props()
 
 	/** `elsewhere` is a draft page opened on an id that is not stored, or not a draft. */
-	type View = "loading" | "amounts" | "review" | "elsewhere"
+	type View = "loading" | "amounts" | "elsewhere"
 
 	/** How the last Copy text or Save image went, kept raw so it re-translates on a switch. */
 	type ShareStatus =
@@ -119,7 +124,6 @@
 	// What was typed, by card, one text per order.
 	let entries = $state.raw<Record<string, string[]>>({})
 	let notes = $state.raw<Record<string, string[]>>({})
-	let reviewed = $state.raw<{ date: PlainDate; lines: ListLine[] } | null>(null)
 	let status = $state.raw<ShareStatus | null>(null)
 	// A save waiting on its answer: the day already has `count` lists of the kind it would be.
 	let asking = $state.raw<{ list: { date: PlainDate; lines: ListLine[] }; send: boolean; count: number } | null>(null)
@@ -198,12 +202,6 @@
 		else void page.load()
 	}
 
-	const show = (next: View) => {
-		view = next
-		status = null
-		asking = null
-	}
-
 	/** The sub-header's muted line: the list's date and how many cards (and orders) are on it. */
 	const subtitle = (count: { cards: number; orders: number }, on: PlainDate): string | undefined => {
 		void lang
@@ -249,6 +247,8 @@
 		entries = { ...next.entries }
 		notes = { ...next.notes }
 		asking = null
+		// What was copied or saved no longer matches the list once it changes.
+		status = null
 	}
 
 	/** What was typed, in satang by card; blank and not-money text read as 0. */
@@ -258,15 +258,22 @@
 		return out
 	}
 
-	const onReview = (next: { date: PlainDate }) => {
+	/**
+	 * The list as it goes to the spender: the lines with an amount, from the cards on the list now
+	 * (the typed amounts can still hold a key for a card that was removed).
+	 */
+	const sendable = (): { date: PlainDate; lines: ListLine[] } => ({
+		date,
+		lines: listLines(cardIds, typedAmounts(), notes),
+	})
+
+	/** *Mark as sent*. */
+	const onSend = (next: { date: PlainDate }) => {
 		date = next.date
-		// Lines come from the cards on the list now: the typed amounts can still hold a key for a
-		// card that was removed.
-		reviewed = { date, lines: listLines(cardIds, typedAmounts(), notes) }
-		show("review")
+		void save(sendable(), true)
 	}
 
-	/** *Save as draft*, before the review: every card stays, with or without an amount. */
+	/** *Save as draft*: every card stays, with or without an amount. */
 	const onDraft = (next: { date: PlainDate }) => {
 		date = next.date
 		void save({ date, lines: keptLines(cardIds, typedAmounts(), notes) }, false)
@@ -316,7 +323,8 @@
 		})
 	})
 
-	const table = () => (reviewed && data ? shareTable(reviewed, data.cards) : null)
+	/** What Copy text and Save image share: the list as it would be sent now. */
+	const table = () => (data ? shareTable(sendable(), data.cards) : null)
 
 	const copy = async () => {
 		const words = table()
@@ -331,9 +339,9 @@
 
 	const saveImage = async () => {
 		const words = table()
-		if (!share.saveImage || !words || !reviewed) return
+		if (!share.saveImage || !words) return
 		try {
-			const outcome = await share.saveImage(words, imageName(reviewed.date))
+			const outcome = await share.saveImage(words, imageName(date))
 			// Closing the share sheet is the reader changing their mind, not a failure.
 			status = outcome === "cancelled" ? null : { kind: outcome === "shared" ? "image-shared" : "image-saved" }
 		} catch (failure) {
@@ -418,6 +426,33 @@
 		if (deleted) navigate(after())
 	}
 
+	/** _Duplicate_: the stored draft (not what is typed since), copied to a new draft dated today. */
+	const duplicate = async () => {
+		const id = editingId
+		const store = repo
+		if (!id || !store) return
+		let copy: string | undefined
+		await page.guard(async () => {
+			copy = await duplicateStoredList(store, id, { newId, today: now })
+		}, "purchaseList.error.duplicate")
+		if (copy) navigate(listEditAddress(copy))
+	}
+
+	/** A draft's ⋯ menu in the sub-header. */
+	const menuItems = $derived.by((): MoreItem[] => {
+		void lang
+		return [
+			{ action: "duplicate", label: t("row.duplicate"), onselect: () => void duplicate() },
+			{
+				action: "delete-draft",
+				label: t("purchaseList.deleteDraft"),
+				variant: "danger",
+				ask: t("row.deleteDraftAsk"),
+				onselect: () => void deleteDraft(),
+			},
+		]
+	})
+
 	const statusText = $derived.by(() => {
 		void lang
 		if (!status) return ""
@@ -483,17 +518,34 @@
 	{/if}
 {/snippet}
 
-{#snippet amountsSide()}
-	{@render mergeAsk()}
-	{@render deleteButton()}
+{#snippet sendBlock(ready: boolean)}
+	<div class="list-send">
+		{#if share.copy || share.saveImage}
+			<div class="list-share">
+				{#if share.copy}
+					<button type="button" data-variant="quiet" data-action="copy" disabled={!ready} onclick={copy}>
+						<SvgIcon name="copy" />{tr("backup.copy")}
+					</button>
+				{/if}
+				{#if share.saveImage}
+					<button type="button" data-variant="quiet" data-action="save-image" disabled={!ready} onclick={saveImage}>
+						<SvgIcon name="image" />{tr("purchaseList.saveImage")}
+					</button>
+				{/if}
+			</div>
+		{/if}
+		<p
+			class="status"
+			role="status"
+			data-failed={status?.kind === "copy-failed" || status?.kind === "image-failed" ? "" : undefined}>
+			{statusText}
+		</p>
+		<p class="note">{tr("purchaseList.sendHint")}</p>
+	</div>
 {/snippet}
 
-{#snippet deleteButton()}
-	{#if editingId}
-		<button type="button" data-variant="danger" data-action="delete-draft" onclick={deleteDraft}>
-			{tr("purchaseList.deleteDraft")}
-		</button>
-	{/if}
+{#snippet menu()}
+	<MoreMenu items={menuItems} />
 {/snippet}
 
 {#if view === "elsewhere"}
@@ -502,7 +554,8 @@
 	<SubHeaderBar
 		title={tr(editingId ? "purchaseList.draft" : "purchaseList.new")}
 		detail={subtitle(entryCount(amounts.cards.map((card) => card.id)), date)}
-		{back} />
+		{back}
+		actions={editingId ? menu : undefined} />
 	<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 	{#if droppedNote}
 		<p class="note" data-dropped>{droppedNote}</p>
@@ -523,55 +576,38 @@
 		{entries}
 		{notes}
 		onentrychange={onEntryChange}
-		onreview={onReview}
+		onsend={onSend}
 		ondraft={onDraft}
 		onremove={onRemove}
 		onadd={onAdd}
-		side={amountsSide} />
-{:else if data && view === "review"}
-	<SubHeaderBar
-		title={tr("purchaseList.reviewTitle")}
-		detail={reviewed ? subtitle(listCount(reviewed.lines), reviewed.date) : undefined}
-		back={() => show("amounts")} />
-	<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
-	<div class="list-layout">
-		<div class="list-layout__main">
-			<ListTable list={reviewed ?? { date, lines: [] }} cards={data.cards} />
-		</div>
-		<div class="list-layout__side">
-			{#if share.copy || share.saveImage}
-				<div class="list-share">
-					{#if share.copy}
-						<button type="button" data-variant="quiet" data-action="copy" onclick={copy}>
-							<SvgIcon name="copy" />{tr("backup.copy")}
-						</button>
-					{/if}
-					{#if share.saveImage}
-						<button type="button" data-variant="quiet" data-action="save-image" onclick={saveImage}>
-							<SvgIcon name="image" />{tr("purchaseList.saveImage")}
-						</button>
-					{/if}
-				</div>
-			{/if}
-			<p
-				class="status"
-				role="status"
-				data-failed={status?.kind === "copy-failed" || status?.kind === "image-failed" ? "" : undefined}>
-				{statusText}
-			</p>
-			<p class="note">{tr("purchaseList.sendHint")}</p>
-			<button type="button" data-action="mark-sent" onclick={() => reviewed && save(reviewed, true)}>
-				<SvgIcon name="send" />{tr("purchaseList.markSent")}
-			</button>
-			{@render mergeAsk()}
-			{@render deleteButton()}
-		</div>
-	</div>
+		share={sendBlock}
+		side={mergeAsk} />
 {:else}
 	<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 {/if}
 
 <style>
+	/* Copy text and Save image, what they did, and the hint, above the total and Mark as sent. */
+	.list-send {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cc-space-3);
+	}
+
+	/* On a phone Copy text and Save image share one row, each half its width. */
+	@media (max-width: 899px) {
+		.list-send .list-share {
+			display: grid;
+			grid-auto-columns: minmax(0, 1fr);
+			grid-auto-flow: column;
+			gap: var(--cc-space-2);
+		}
+
+		.list-send .list-share button {
+			justify-content: center;
+		}
+	}
+
 	/* The question before a save that could merge: its words, then Merge and Keep separate. */
 	.merge-ask {
 		display: grid;

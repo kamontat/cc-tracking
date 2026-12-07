@@ -29,7 +29,7 @@ import {
 
 /**
  * Writing a purchase list: the list, with each card's amounts in its add-a-card sheet, then
- * review and mark it sent or keep it as a draft, at `/transactions/lists/new?cards=…` and
+ * mark it sent (sharing it from the side panel, no review step) or keep it as a draft, at `/transactions/lists/new?cards=…` and
  * `/transactions/lists/edit?list=` (RD-26). Ported from the legacy `entry` tests; where those
  * dispatched the amounts element's events, these type into the real form.
  */
@@ -128,14 +128,22 @@ const offered = async () => {
 	return ids
 }
 
-const typeAndReview = async (amounts: Record<string, string>) => {
+const typeAmounts = async (amounts: Record<string, string>) => {
 	for (const [cardId, value] of Object.entries(amounts)) await typeAmount(cardId, value)
-	await click(document, "review")
 }
 
 const statusText = () => $('p.status[role="status"]')?.textContent?.trim() ?? ""
-const deleteButton = () => $<HTMLButtonElement>('[data-action="delete-draft"]')
 const subtitleOf = () => flatText($(".sub-header h1 .sub-header__detail"))
+
+/** Picks `action` in the sub-header's ⋯ menu, answering its question when it asks one. */
+const fromMenu = async (action: string) => {
+	const more = $(".sub-header .more")
+	if (!more) throw new Error("no ⋯")
+	more.click()
+	await settle()
+	await click(document, action)
+	if ($('.more-menu [data-action="confirm"]')) await click(document, "confirm")
+}
 
 test("a new list opens with the picked cards and today", async () => {
 	await setup({ search: "?cards=B&cards=A&cards=Z&cards=nope" })
@@ -157,19 +165,36 @@ test("a new list ignores a list in its address", async () => {
 	expect($("h1")?.textContent).toContain("New purchase list")
 })
 
-test("review shows the table and comes back with everything typed", async () => {
+test("there is no review step: sharing and Mark as sent sit beside the rows", async () => {
 	await setup()
-	await typeAndReview({ A: "125" })
-	expect($(".list-layout__main .doc")).not.toBeNull()
-	expect($('[data-field="amount"]')).toBeNull()
-	expect($("h1")?.textContent).toContain("Review list")
-	await click(document, "back")
-	expect(await amountOf("A")).toBe("125")
+	expect($('[data-action="review"]')).toBeNull()
+	const side = $(".list-layout > .list-layout__side")
+	for (const action of ["copy", "save-image", "mark-sent", "save-draft"])
+		expect(side?.querySelector(`[data-action="${action}"]`)).toBeInstanceOf(HTMLElement)
+	expect(side?.querySelector('p.status[role="status"]')).toBeInstanceOf(HTMLElement)
+	expect(flatText(side?.querySelector("p.note"))).toBe(
+		"Sent it in the chat? Mark it sent. It waits on Home until the spender replies.",
+	)
+	// Copy text and Save image come before the total and Mark as sent; Save as draft after.
+	const order = [...(side?.querySelectorAll("[data-action]") ?? [])].map((el) => el.getAttribute("data-action"))
+	expect(order).toEqual(["copy", "save-image", "mark-sent", "save-draft"])
+	expect($(".list-send + .action-bar")).not.toBeNull()
+})
+
+test("Copy text and Save image wait, as Mark as sent does, for a list that can be sent", async () => {
+	await setup()
+	const disabled = () =>
+		["copy", "save-image", "mark-sent"].map((a) => $<HTMLButtonElement>(`[data-action="${a}"]`)?.disabled)
+	expect(disabled()).toEqual([true, true, true])
+	await typeAmount("A", "125")
+	expect(disabled()).toEqual([false, false, false])
+	await typeAmount("A", "abc")
+	expect(disabled()).toEqual([true, true, true])
 })
 
 test("mark as sent stores a waiting list and leaves for its panel", async () => {
 	const { repo, visited } = await setup()
-	await typeAndReview({ A: "125" })
+	await typeAmounts({ A: "125" })
 	await click(document, "mark-sent")
 	expect(await stored(repo)).toEqual([
 		{
@@ -199,7 +224,6 @@ test("lines come only from the cards still on the list", async () => {
 	await typeAmount("B", "50")
 	await remove("B")
 	expect(onList()).toEqual(["A"])
-	await click(document, "review")
 	await click(document, "mark-sent")
 	expect((await stored(repo))[0]?.lines).toEqual([{ cardId: "A", amount: 125_00 }])
 })
@@ -228,7 +252,6 @@ test("a draft opens into enter amounts and keeps its id", async () => {
 	expect(await amountOf("A")).toBe("12345")
 	expect($<HTMLInputElement>('[data-field="date"]')?.value).toBe("2026-11-02")
 	expect($("h1")?.textContent).toContain("Draft list")
-	await click(document, "review")
 	await click(document, "mark-sent")
 	const lists = await stored(repo)
 	expect(lists).toHaveLength(1)
@@ -257,7 +280,6 @@ test("a reopened draft says which cards were left out and why", async () => {
 test("a draft sent or saved elsewhere is not saved over", async () => {
 	for (const action of ["mark-sent", "save-draft"]) {
 		const { repo, visited } = await setupDraft(draftWith(["A"]))
-		if (action === "mark-sent") await click(document, "review")
 		const elsewhere: PurchaseList = {
 			id: "d1",
 			date: "2026-11-02",
@@ -270,7 +292,7 @@ test("a draft sent or saved elsewhere is not saved over", async () => {
 		expect(bannerText(document)).toContain("This list was sent or saved elsewhere, so it was not changed.")
 		expect(await stored(repo)).toEqual([elsewhere])
 		expect(visited).toEqual([])
-		expect($(action === "mark-sent" ? ".list-layout__main .doc" : ".line[data-card]")).not.toBeNull()
+		expect($(".line[data-card]")).not.toBeNull()
 	}
 })
 
@@ -320,7 +342,7 @@ test("a saved list replaces the page in history", async () => {
 
 test("copy text copies the table", async () => {
 	const { calls } = await setup()
-	await typeAndReview({ A: "125" })
+	await typeAmounts({ A: "125" })
 	await click(document, "copy")
 	const repoCards = [card("A"), card("B"), card("Z", { archived: true })]
 	expect(calls.copy).toEqual([
@@ -331,41 +353,41 @@ test("copy text copies the table", async () => {
 
 test("copy and save image are offered only when the browser can", async () => {
 	await setup({ share: {} })
-	await typeAndReview({ A: "125" })
-	expect($(".list-layout__main .doc")).not.toBeNull()
+	await typeAmounts({ A: "125" })
+	expect($('[data-action="mark-sent"]')).not.toBeNull()
 	expect($('[data-action="copy"]')).toBeNull()
 	expect($('[data-action="save-image"]')).toBeNull()
 })
 
 test("a failed copy says so", async () => {
 	await setup({ share: { copy: () => Promise.reject(new Error("denied")) } })
-	await typeAndReview({ A: "125" })
+	await typeAmounts({ A: "125" })
 	await click(document, "copy")
 	expect(statusText()).toBe("Could not copy the text.")
 })
 
 test("save image is named by date and failure is said", async () => {
 	const { calls } = await setup()
-	await typeAndReview({ A: "125" })
+	await typeAmounts({ A: "125" })
 	await click(document, "save-image")
 	expect(calls.saveImage.map(([, name]) => name)).toEqual(["purchase-list-2026-10-31.png"])
 	expect(calls.saveImage[0]?.[0].rows).toHaveLength(1)
 	expect(statusText()).toBe("Image saved. Send it in the chat with the spender.")
 
 	await setup({ share: { saveImage: () => Promise.reject(new MessageError("purchaseList.error.image")) } })
-	await typeAndReview({ A: "125" })
+	await typeAmounts({ A: "125" })
 	await click(document, "save-image")
 	expect(statusText()).toBe("Could not save the image. Use Copy text instead.")
 })
 
 test("a shared image says so, and a cancelled share says nothing", async () => {
 	await setup({ share: { saveImage: async () => "shared" } })
-	await typeAndReview({ A: "125" })
+	await typeAmounts({ A: "125" })
 	await click(document, "save-image")
 	expect(statusText()).toBe("Image shared. Check it reached the spender.")
 
 	await setup({ share: { saveImage: async () => "cancelled" } })
-	await typeAndReview({ A: "125" })
+	await typeAmounts({ A: "125" })
 	await click(document, "save-image")
 	expect(statusText()).toBe("")
 })
@@ -377,14 +399,12 @@ class RejectingListRepository extends InMemoryRepository {
 	}
 }
 
-test("a failed save keeps the review, and Back still has what was typed", async () => {
+test("a failed save keeps the list on screen with what was typed", async () => {
 	const { visited } = await setup({ repo: new RejectingListRepository() })
-	await typeAndReview({ A: "125" })
+	await typeAmounts({ A: "125" })
 	await click(document, "mark-sent")
 	expect(bannerText(document).startsWith("Could not save the list.")).toBe(true)
-	expect($(".list-layout__main .doc")).not.toBeNull()
 	expect(visited).toEqual([])
-	await click(document, "back")
 	expect(await amountOf("A")).toBe("125")
 })
 
@@ -396,47 +416,51 @@ test("re-renders in Thai", async () => {
 	expect($('[data-action="back"]')?.getAttribute("aria-label")).toBe("กลับ")
 })
 
-test("the review puts the table in the main column and its actions in the side panel", async () => {
+test("only a draft has the sub-header's ⋯, with Duplicate and Delete draft", async () => {
 	await setup()
-	await typeAndReview({ A: "125" })
-	expect($(".list-layout > .list-layout__main .doc")).toBeInstanceOf(HTMLElement)
-	const side = $(".list-layout > .list-layout__side")
-	for (const action of ["copy", "save-image", "mark-sent"])
-		expect(side?.querySelector(`[data-action="${action}"]`)).toBeInstanceOf(HTMLElement)
-	// A draft is kept before the review, on the amounts step (DD-187).
-	expect(side?.querySelector('[data-action="save-draft"]')).toBeNull()
-	expect(side?.querySelector('p.status[role="status"]')).toBeInstanceOf(HTMLElement)
-})
-
-test("only a draft offers Delete draft, in the side panel of both steps", async () => {
-	await setup()
-	expect(deleteButton()).toBeNull()
-	await typeAndReview({ A: "125" })
-	expect(deleteButton()).toBeNull()
+	expect($(".sub-header .more")).toBeNull()
+	expect($('[data-action="delete-draft"]')).toBeNull()
 
 	await setupDraft(draftWith(["A"]))
-	expect(deleteButton()?.getAttribute("data-variant")).toBe("danger")
-	expect(deleteButton()?.closest(".list-layout__side")).not.toBeNull()
-	expect(deleteButton()?.textContent?.trim()).toBe("Delete draft")
-	await click(document, "review")
-	expect($(".list-layout > .list-layout__side")?.contains(deleteButton())).toBe(true)
+	$(".sub-header .more")?.click()
+	await settle()
+	const items = [...document.querySelectorAll(".sub-header .more-menu button")]
+	expect(items.map((b) => b.getAttribute("data-action"))).toEqual(["duplicate", "delete-draft"])
+	expect(items[1]?.getAttribute("data-variant")).toBe("danger")
+	expect(items[1]?.textContent?.trim()).toBe("Delete draft")
+	expect($(".list-layout__side [data-action='delete-draft']")).toBeNull()
 })
 
-test("delete draft removes the draft at once and leaves for the Lists tab", async () => {
+test("delete draft asks once more, then removes the draft and leaves for the Lists tab", async () => {
 	const { repo, visited } = await setupDraft(async (r) => {
 		await draftWith(["A"])(r)
 		await r.savePurchaseList(sent("s1", ["B"]))
 	})
+	$(".sub-header .more")?.click()
+	await settle()
 	await click(document, "delete-draft")
+	expect(flatText($(".more-menu .ask"))).toBe("Delete this draft? Nothing on it was bought.")
+	expect((await stored(repo)).length).toBe(2)
+	await click(document, "confirm")
 	expect((await stored(repo)).map((l) => l.id)).toEqual(["s1"])
 	expect(visited).toEqual(["/transactions/lists"])
+})
+
+test("duplicate copies the stored draft into a new one dated today and leaves for it", async () => {
+	const { repo, visited } = await setupDraft((r) =>
+		r.savePurchaseList({ ...draft("d1", ["A"]), date: "2026-10-20", lines: [{ cardId: "A", amount: 9_00 }] }),
+	)
+	await fromMenu("duplicate")
+	const copy = (await stored(repo)).find((l) => l.id === "l-new")
+	expect(copy).toEqual({ id: "l-new", date: "2026-10-31", status: "draft", lines: [{ cardId: "A", amount: 9_00 }] })
+	expect(visited).toEqual(["/transactions/lists/edit?list=l-new"])
 })
 
 test("a draft sent or saved elsewhere is not deleted", async () => {
 	const { repo, visited } = await setupDraft(draftWith(["A"]))
 	const elsewhere = sent("d1", ["A"])
 	await repo.savePurchaseList(elsewhere)
-	await click(document, "delete-draft")
+	await fromMenu("delete-draft")
 	expect(bannerText(document)).toContain("This list was sent or saved elsewhere, so it was not changed.")
 	expect(await stored(repo)).toEqual([elsewhere])
 	expect(visited).toEqual([])
@@ -451,7 +475,7 @@ class UndeletableRepository extends InMemoryRepository {
 
 test("a failed delete says so and stays", async () => {
 	const { repo, visited } = await setupDraft(draftWith(["A"]), new UndeletableRepository())
-	await click(document, "delete-draft")
+	await fromMenu("delete-draft")
 	expect(bannerText(document).startsWith("Could not delete the draft.")).toBe(true)
 	expect((await stored(repo)).map((l) => l.id)).toEqual(["d1"])
 	expect(visited).toEqual([])
@@ -508,12 +532,10 @@ test("the sub-header's muted line names the list's date and how many cards it ha
 	await setup({ search: "?cards=B&cards=A" })
 	expect(flatText($(".sub-header .sub-header__title"))).toBe("New purchase list")
 	expect(subtitleOf()).toBe("Sat, 31 Oct 2026 · 2 cards")
-	// A new date shows at once; review counts the lines that carry an amount.
+	// A new date shows at once.
 	await typeAmount("B", "1")
 	await setDate("2026-11-03")
 	expect(subtitleOf()).toBe("Tue, 03 Nov 2026 · 2 cards")
-	await click(document, "review")
-	expect(subtitleOf()).toBe("Tue, 03 Nov 2026 · 1 card")
 
 	await setupDraft(draftWith(["A"]))
 	expect(subtitleOf()).toBe("Mon, 02 Nov 2026 · 1 card")
@@ -533,10 +555,7 @@ test("a card's orders are stored as a line each, in order", async () => {
 	await typeAmount("A", "100")
 	await addOrder("A", "200")
 	await typeAmount("B", "50")
-	await click(document, "review")
-	expect(document.querySelectorAll(".doc tbody tr")).toHaveLength(3)
 	expect(subtitleOf()).toBe("Sat, 31 Oct 2026 · 2 cards · 3 orders")
-	await click(document, "back")
 	expect(await fieldsOf("A", "amount")).toEqual(["100", "200"])
 	await closeCard()
 	await click(document, "save-draft")
@@ -565,7 +584,6 @@ test("a draft with several orders on a card opens them in the card's one sheet",
 	expect(await fieldsOf("A", "note")).toEqual(["fuel", ""])
 	await closeCard()
 	expect(subtitleOf()).toBe("Mon, 02 Nov 2026 · 2 cards · 3 orders")
-	await click(document, "review")
 	await click(document, "mark-sent")
 	expect((await stored(repo))[0]?.lines).toEqual([
 		{ cardId: "A", amount: 100_00, note: "fuel" },
@@ -577,7 +595,7 @@ test("a draft with several orders on a card opens them in the card's one sheet",
 test("a draft keeps a card with no amount yet, and reopens it blank", async () => {
 	const { repo } = await setup({ search: "?cards=A&cards=B" })
 	await typeAmount("A", "125")
-	expect($<HTMLButtonElement>('[data-action="review"]')?.disabled).toBe(false)
+	expect($<HTMLButtonElement>('[data-action="mark-sent"]')?.disabled).toBe(false)
 	await click(document, "save-draft")
 	expect((await stored(repo))[0]?.lines).toEqual([
 		{ cardId: "A", amount: 125_00 },
@@ -648,7 +666,7 @@ test("a reopened draft merges into the other same-day draft and goes", async () 
 test("marking sent on a day with a waiting list asks to add these orders to it", async () => {
 	const waiting = { ...sent("w0", ["B"]), date: "2026-10-31" }
 	const { repo, visited } = await setup({ before: (r) => r.savePurchaseList(waiting) })
-	await typeAndReview({ A: "125" })
+	await typeAmounts({ A: "125" })
 	await click(document, "mark-sent")
 	expect(mergeAsk()).toContain("already waiting for the spender")
 	await click(document, "merge")
@@ -736,7 +754,7 @@ describe("the builder on its own addresses (RD-26)", () => {
 
 	test("Mark as sent leaves the same way", async () => {
 		const { visited } = await fresh("?cards=A")
-		await typeAndReview({ A: "125" })
+		await typeAmounts({ A: "125" })
 		await click(document, "mark-sent")
 		expect(visited).toEqual(["/transactions/lists?list=l-new"])
 	})
@@ -756,7 +774,7 @@ describe("the builder on its own addresses (RD-26)", () => {
 		expect($("h1")?.textContent).toContain("Draft list")
 		await add("B")
 		expect(now()).toBe("?list=d1")
-		await click(document, "delete-draft")
+		await fromMenu("delete-draft")
 		expect(await stored(repo)).toEqual([])
 		expect(visited).toEqual(["/transactions/lists"])
 	})
