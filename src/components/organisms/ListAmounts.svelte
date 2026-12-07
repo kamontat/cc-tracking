@@ -1049,7 +1049,7 @@
 	}
 
 	@media (min-width: 900px) {
-		/* In the side panel the bar is a plain column, Review filling its width. */
+		/* In the side panel the bar is a plain column, Mark as sent filling its width. */
 		.list-layout__side .action-bar {
 			position: static;
 			flex-direction: column;
@@ -1063,6 +1063,7 @@
 
 		.list-layout__side .action-bar button {
 			align-self: stretch;
+			justify-content: center;
 			text-align: center;
 		}
 	}

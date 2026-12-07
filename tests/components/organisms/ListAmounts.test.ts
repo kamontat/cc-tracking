@@ -750,3 +750,9 @@ test("the layout, the side panel and the row panel are app.css's, not a local co
 	expect(source).toContain('class="row-panel lines"')
 	expect(source).not.toMatch(/\.lines\s*\{[^}]*background/)
 })
+
+test("in the side panel Mark as sent centres its icon and words, as Save as draft does", async () => {
+	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListAmounts.svelte`, "utf8")
+	// The button is a flex box (icon, then words), so text-align alone leaves them at its start.
+	expect(source).toMatch(/\.list-layout__side \.action-bar button\s*\{[^}]*justify-content: center/)
+})
