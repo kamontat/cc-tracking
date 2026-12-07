@@ -9,7 +9,6 @@
 
 	import { onMount, untrack } from "svelte"
 
-	import CardChip from "#components/atoms/CardChip.svelte"
 	import CardIdLabel from "#components/atoms/CardIdLabel.svelte"
 	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
@@ -19,6 +18,7 @@
 	import { formatAmount } from "#lib/domain/money"
 	import { listCount, listTotal, mergeCandidates } from "#lib/domain/purchase-list"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
+	import { groupColor } from "#lib/ui/card-label"
 	import { listEditAddress } from "#lib/ui/list-address"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
@@ -263,6 +263,8 @@
 			return {
 				key: `${line.cardId}:${index}`,
 				cardId: line.cardId,
+				last4: card?.last4,
+				color: groupColor(card, money.groups) ?? undefined,
 				card,
 				note: line.note,
 				planned:
@@ -335,9 +337,13 @@
 								class="set-row"
 								data-card={line.cardId}
 								onclick={() => panel.deeper({ kind: "card", id: line.cardId })}>
-								<CardChip card={line.card} groups={data?.groups} owners={data?.owners} />
+								{#if line.last4 === undefined}
+									<span class="mini" aria-hidden="true"></span>
+								{:else}
+									<span class="mini" data-g={line.color}>{line.last4}</span>
+								{/if}
 								<span class="set-row__text">
-									<CardIdLabel id={line.cardId} card={line.card} />
+									<CardIdLabel id={line.cardId} card={line.card} groups={data?.groups} owners={data?.owners} />
 									{#if line.planned}
 										<small class="set-row__sub">{line.planned}</small>
 									{/if}

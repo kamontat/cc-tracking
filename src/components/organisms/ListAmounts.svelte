@@ -9,7 +9,6 @@
 
 	import { onMount, tick, untrack } from "svelte"
 
-	import CardChip from "#components/atoms/CardChip.svelte"
 	import CardIdLabel from "#components/atoms/CardIdLabel.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import Sheet from "#components/molecules/Sheet.svelte"
@@ -21,7 +20,7 @@
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { cardUsage } from "#lib/domain/usage"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardName } from "#lib/ui/card-label"
+	import { cardName, groupColor } from "#lib/ui/card-label"
 	import { tileTone } from "#lib/ui/card-tile"
 	import { countWords } from "#lib/ui/list-share"
 	import { withRecord } from "#lib/ui/record-panel.svelte"
@@ -410,7 +409,7 @@
 </script>
 
 {#snippet chip(card: Card)}
-	<CardChip {card} {groups} {owners} />
+	<span class="mini" data-g={groupColor(card, groups) ?? undefined}>{card.last4}</span>
 {/snippet}
 
 {#snippet note(card: Card, warning: AmountWarning, line: DraftLine, single: boolean)}
@@ -485,7 +484,7 @@
 			<span class="card-panel">
 				{@render chip(card)}
 				<span class="what">
-					<CardIdLabel id={card.id} {card} />
+					<CardIdLabel id={card.id} {card} {groups} {owners} />
 					<small>{facts(card.id)}</small>
 				</span>
 			</span>
@@ -615,7 +614,7 @@
 						onclick={() => onsheet({ kind: "card", cardId: card.id })}>
 						{@render chip(card)}
 						<span class="what">
-							<CardIdLabel id={card.id} {card} />
+							<CardIdLabel id={card.id} {card} {groups} {owners} />
 							<small data-tone={view.warn ? "warn" : undefined}>{detail(view)}</small>
 						</span>
 						<b class="sum" data-blank={view.total > 0 ? undefined : ""}>

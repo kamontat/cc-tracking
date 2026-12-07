@@ -562,8 +562,9 @@ test("the total counts one card or many", async () => {
 
 test("a row names the card in the panel form, its total or that it has none yet", async () => {
 	await show({ cards: [A, B], groups: [{ ...g1, color: "teal" }], entries: { A: ["100"] } })
-	expect(flat(row("A").querySelector(".card-label"))).toBe("A) Card A")
-	expect(flat(row("A").querySelector(".mini"))).toBe("KC 1111")
+	expect(flat(row("A").querySelector(".card-label__fit"))).toBe("A) Card A")
+	expect(flat(row("A").querySelector(".card-label__holder"))).toBe("KC")
+	expect(flat(row("A").querySelector(".mini"))).toBe("1111")
 	expect(row("A").querySelector(".mini")?.getAttribute("data-g")).toBe("teal")
 	expect(flat(row("B").querySelector(".sum"))).toBe("No amount yet")
 	expect(row("B").querySelector(".sum")?.hasAttribute("data-blank")).toBe(true)
