@@ -2,7 +2,6 @@
 	"$schema": "https://biomejs.dev/schemas/2.6.5/schema.json",
 	"extends": ["@kcconfigs/biome/configs/astro"],
 	"files": {
-		"includes": ["!.claude", "!.opencode", "!public", "!docs/superpowers"],
-		"maxSize": 2097152
+		"includes": ["!.claude", "!.opencode", "!public"]
 	}
 }
