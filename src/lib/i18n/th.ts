@@ -216,8 +216,6 @@ export const th: Catalog = {
 	"location.phichit": "พิจิตร",
 	"location.krabi": "กระบี่",
 
-	// FLAG FOR OWNER REVIEW: "due date" -- ครบกำหนด, used throughout this catalog.
-	// FLAG FOR OWNER REVIEW: "statement" -- ใบแจ้งยอด (also card.showOlder, statements.empty).
 	// "Close date" is settled: the owner chose สรุปยอด over ปิดยอด (also form.closeDay,
 	// statements.header, cycle.offset/fixed).
 	"quickAdd.card": "บัตร",
@@ -273,8 +271,6 @@ export const th: Catalog = {
 	"cards.tabs": "มุมมองบัตร",
 	"cards.tab.cards": "บัตร",
 	"cards.tab.limits": "กลุ่มวงเงิน",
-	// FLAG FOR OWNER REVIEW: "billing cycle" -- รอบบิล (also form.cycle and the
-	// backup.problem.*Cycle fragments below).
 	"cards.archived": "เก็บเข้าคลังแล้ว",
 	"cards.archivedList": "เก็บเข้าคลังแล้ว ({count})",
 	"cards.page.dates": "สรุปยอด {close} · ครบกำหนด {due}",
@@ -534,10 +530,6 @@ export const th: Catalog = {
 
 	"backup.unreadable": "นี่ไม่ใช่ข้อมูลสำรองที่อ่านได้",
 	"backup.version": "ข้อมูลสำรองนี้เป็นเวอร์ชัน {found} แต่แอปอ่านได้เฉพาะเวอร์ชัน {oldest}–{newest}",
-	// FLAG FOR OWNER REVIEW: backup.card / backup.purchase / backup.cardPayment are each
-	// assembled with one of the backup.problem.* fragments below (backup.card + " " +
-	// backup.problem.missingId, say) to form one sentence, so Thai word order has to match
-	// what the English assembly produces, not just translate each fragment in isolation.
 	"backup.card": "บัตรลำดับที่ {index} ในข้อมูลสำรอง {problem}",
 	"backup.purchase": "รายการใช้จ่ายลำดับที่ {index} ในข้อมูลสำรอง {problem}",
 	"backup.limitGroup": "กลุ่มวงเงินที่ {index} ในข้อมูลสำรอง {problem}",
@@ -556,11 +548,6 @@ export const th: Catalog = {
 	"backup.problem.missingLimitGroup": "ไม่มีกลุ่มวงเงิน",
 	"backup.problem.unknownLimitGroup": "มีกลุ่มวงเงินที่ไม่อยู่ในรายการกลุ่มวงเงินของไฟล์สำรอง",
 	"backup.problem.badOwner": "มีเจ้าของที่ไม่ใช่ KC, NT หรือ RI",
-	// FLAG FOR OWNER REVIEW: noCycle and missingPeriod below both render as "ไม่มีรอบบิล"
-	// ("has no cycle" vs. "is missing a period" in English -- two different problems).
-	// Benign today: backup.card and backup.cardPayment name which one broke ("card #N ..." vs.
-	// "card payment #N ..."), so the sentence still disambiguates. But it is the exact class of
-	// bug this review exists to catch, so it is flagged rather than silently left.
 	"backup.problem.noCycle": "ไม่มีรอบบิล",
 	"backup.problem.badOffsetCycle": "มีรอบบิลแบบ offset ที่ค่าวันไม่ใช่จำนวนเต็ม",
 	"backup.problem.badFixedCycle": "มีรอบบิลแบบ fixed ที่ค่าวันไม่ใช่จำนวนเต็ม",
