@@ -41,12 +41,9 @@ test(".row-panel's divider outranks a row's border reset", () => {
 	expect(rule(app, ".page .row-panel > * + *").get("border-top")).toBe(DIVIDER)
 })
 
-test(".set and .saved-lines take the panel from .row-panel", () => {
-	for (const name of [".set", ".saved-lines"]) {
-		expect(rule(app, name).get("border")).toBe(PANEL.border)
-		expect(rule(app, name).get("padding")).toBe(PANEL.padding)
-	}
-	expect(() => rule(app, ".saved-lines li + li")).toThrow()
+test(".set takes the panel from .row-panel", () => {
+	expect(rule(app, ".set").get("border")).toBe(PANEL.border)
+	expect(rule(app, ".set").get("padding")).toBe(PANEL.padding)
 })
 
 // An island or slot sits between the `.set` panel and these rows, so they draw the rule themselves.

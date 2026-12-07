@@ -58,10 +58,6 @@
 	   and its muted line are shorter than the control, so they add nothing. */
 	--cc-sub-header-height: calc(var(--cc-icon-size) + 4 * var(--cc-space-2));
 
-	/* One row height for the Cards page's two column headings (the title, and the panels'
-	   *Limit groups*), so they line up from 900px: one line of the page title. */
-	--cc-page-head-height: calc(var(--cc-text-2xl) * var(--cc-leading));
-
 	/* The narrowest a More menu's list gets, so its buttons read as a list, not chips. */
 	--cc-menu-min: 12rem;
 
@@ -88,9 +84,6 @@
 	/* How strongly a non-production build tints the page, and the width of its top rule. */
 	--cc-env-tint: 16%;
 	--cc-env-rule-width: 3px;
-
-	/* The widest a modal dialog grows: room for the card form's two columns of labelled inputs. */
-	--cc-modal-max: 40rem;
 
 	/* The payment sheet's width from 900px, where it becomes a centred dialog; on a phone it is
 	   a bottom sheet the screen's full width. */
@@ -150,8 +143,6 @@
 	/* A day in the _Owed_ calendar: room for its number, its compact total and its dots; taller
 	   from 900px (see the media query after this block). */
 	--cc-cal-cell: 3.375rem;
-	/* The narrowest a total on the _Owed_ tab gets before the totals wrap to another row. */
-	--cc-total-min: 9.5rem;
 
 	/* The detail panel (RD-23): its column beside the list from 900px, and how much of the
 	   screen's height its sheet takes below that. */
@@ -252,10 +243,6 @@
 	--cc-group-slate: #e4eaf1;
 	--cc-group-slate-text: #404f64;
 	--cc-group-slate-soft: #f2f5f8;
-
-	/* Resolved at use, so the dark block below re-points these for free. */
-	--cc-urgency-overdue: var(--cc-danger);
-	--cc-urgency-soon: var(--cc-warning);
 
 	--cc-focus-ring: 0 0 0 3px rgb(54 125 95 / 0.4);
 	/* The same ring drawn inside the box, for a row that sits against a clipping edge. */
@@ -429,10 +416,6 @@
 }
 
 /* Build tints, the same in both themes: `BaseLayout`'s boot stamps `data-env` on `<html>` (DD-138). */
-:root[data-env="development"] {
-	--cc-env: #8a55d6;
-}
-
 :root[data-env="local"] {
 	--cc-env: #2a72bd;
 }

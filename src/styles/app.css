@@ -456,8 +456,7 @@ a:any-link:hover {
    and About (`DisplaySettings`, `About`) draw their own rules, since an island or slot sits
    between the panel and them. */
 .row-panel,
-.set,
-.saved-lines {
+.set {
 	padding: 0 var(--cc-space-4);
 	background: var(--cc-surface);
 	border: var(--cc-border-width) solid var(--cc-border);
@@ -470,8 +469,7 @@ a:any-link:hover {
 }
 
 .row-panel > * + *,
-.set > * + *,
-.saved-lines > * + * {
+.set > * + * {
 	border-top: var(--cc-border-width) solid var(--cc-border);
 }
 
@@ -511,8 +509,7 @@ a:any-link:hover {
 
 /* After `.page .set-row`, which clears a button's own border, so the rule between rows holds. */
 .page .row-panel > * + *,
-.page .set > * + *,
-.page .saved-lines > * + * {
+.page .set > * + * {
 	border-top: var(--cc-border-width) solid var(--cc-border);
 }
 
@@ -1249,18 +1246,6 @@ a:any-link:hover {
 	box-shadow: var(--cc-shadow-lg);
 }
 
-.action-bar__actions {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: var(--cc-space-2);
-}
-
-/* biome-ignore lint/style/noDescendingSpecificity: layout only; `.page button:hover` stays before the button variants, which outrank it on hover. */
-.action-bar__actions button {
-	align-self: center;
-}
-
 /* From 900px the tab bar is gone, so the bar sits near the bottom edge. */
 @media (min-width: 900px) {
 	.action-bar {
@@ -1484,8 +1469,7 @@ a:any-link:hover {
 
 	/* In the panel the actions fill its width, one under the other. */
 	.list-layout__side > button,
-	.list-layout__side .list-share button,
-	.page [slot="side"] {
+	.list-layout__side .list-share button {
 		align-self: stretch;
 		justify-content: center;
 	}
@@ -1526,50 +1510,6 @@ a:any-link:hover {
 .list-layout .note {
 	font-size: var(--cc-text-sm);
 	color: var(--cc-text-muted);
-}
-
-/* The saved list: a green summary, one row per line, and the link to the moved lines' draft. */
-.list-layout .note[data-tone="ok"] {
-	padding: var(--cc-space-3) var(--cc-space-4);
-	color: var(--cc-text);
-	background: var(--cc-accent-surface);
-	border-radius: var(--cc-radius-sm);
-}
-
-.saved-lines {
-	margin: 0;
-	list-style: none;
-}
-
-.saved-lines li {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--cc-space-3);
-	padding-block: var(--cc-space-3);
-}
-
-.saved-lines .what {
-	display: grid;
-	min-width: 0;
-}
-
-.saved-lines .line-note {
-	color: var(--cc-text-muted);
-	overflow-wrap: anywhere;
-}
-
-.saved-lines .amount {
-	font-variant-numeric: tabular-nums;
-}
-
-.saved-lines .tag {
-	padding: var(--cc-space-1) var(--cc-space-2);
-	font-size: var(--cc-text-xs);
-	font-weight: 600;
-	color: var(--cc-text-muted);
-	background: var(--cc-surface-sunken);
-	border-radius: var(--cc-radius-pill);
 }
 
 /* Cards (prototype `vCards`, RD-22): the controls and the results in one column, under the

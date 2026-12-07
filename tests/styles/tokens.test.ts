@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises"
+import { glob, readFile } from "node:fs/promises"
 import { describe, expect, test } from "vitest"
 
 import { GROUP_COLORS } from "#lib/domain/group-color"
@@ -88,4 +88,12 @@ describe("group colour tokens", () => {
 			expect(contrast(soft, surface)).toBeLessThan(contrast(ground, surface))
 		}
 	})
+})
+
+test("every token in tokens.css is used somewhere", async () => {
+	let source = ""
+	for await (const path of glob("src/**/*.{css,astro,svelte,ts}")) source += await readFile(path, "utf8")
+	const names = new Set([...css.matchAll(/(--cc-[\w-]+)\s*:/g)].map((m) => m[1] as string))
+	const unused = [...names].filter((name) => !new RegExp(`var\\(${name}(?![\\w-])`).test(source))
+	expect(unused).toEqual([])
 })

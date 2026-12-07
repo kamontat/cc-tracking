@@ -78,7 +78,7 @@ test("both dark palettes in the tokens declare the same values", () => {
 })
 
 test("every build but production has a tint", () => {
-	for (const env of ["development", "local", "preview"]) {
+	for (const env of ["local", "preview"]) {
 		const found = names(blockAfter(`:root[data-env="${env}"]`))
 		expect(found).toContain("--cc-env")
 	}
@@ -129,4 +129,8 @@ test("the page ends with room for the tab bar on a phone, and no room for a floa
 	expect(foot).toContain("safe-area-inset-bottom")
 	expect(foot).not.toContain("--cc-bar-height")
 	expect(css).not.toMatch(/\.fab\b|--fab-|--cc-fab-/)
+})
+
+test("no tint for a build the boot never stamps", () => {
+	expect(() => blockAfter(':root[data-env="development"]')).toThrow()
 })

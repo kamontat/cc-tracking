@@ -81,4 +81,3 @@ export function cardOwnerLine(card: Card, groups: LimitGroup[], owners: readonly
 	const owner = cardOwnerOf(card, group)
 	return `${card.id}) ${card.name}${owner ? ` · ${ownerName(owner, owners)}` : ""}`
 }
-
