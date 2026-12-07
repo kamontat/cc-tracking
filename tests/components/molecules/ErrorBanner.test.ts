@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from "vitest"
 
 import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 
-/** A page's error, with a way to try again: the legacy cc-error-banner as a Svelte molecule. */
+/** A page's error, with a way to try again. */
 let mounted: ReturnType<typeof mount> | undefined
 
 afterEach(() => {
@@ -50,7 +50,7 @@ describe("ErrorBanner", () => {
 })
 
 describe("app.css", () => {
-	test("draws the banner as the danger panel the Lit one was", async () => {
+	test("draws the banner as a danger panel", async () => {
 		const css = (await readFile("src/styles/app.css", "utf8")).replace(/\/\*[\s\S]*?\*\//g, "")
 		const rule = css.match(/\n\.error-banner \{([^}]*)\}/)?.[1] ?? ""
 		expect(rule).toContain("background: var(--cc-danger-surface)")

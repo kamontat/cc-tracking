@@ -22,8 +22,7 @@ import {
 } from "./list-support"
 
 /**
- * The spender's reply to a waiting list, at `/transactions/lists/edit?list=` (RD-26). Ported
- * from the legacy `reply-page` tests; where those dispatched the reply element's event, these
+ * The spender's reply to a waiting list, at `/transactions/lists/edit?list=` (RD-26). The tests
  * answer the real form.
  */
 afterEach(cleanup)

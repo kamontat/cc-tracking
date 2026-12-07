@@ -172,7 +172,7 @@
 	}
 
 	/**
-	 * Listens on the box itself, as the Lit template did, rather than through Svelte's delegated
+	 * Listens on the box itself, rather than through Svelte's delegated
 	 * root listener, so an `input` that does not bubble still records what was typed.
 	 */
 	const typed = (index: number, field: "text" | "note") => (input: HTMLInputElement) => {
@@ -416,8 +416,8 @@
 	   card chip is its `.card-panel` and `.mini`, and the rows sit in its `.row-panel`, as on the
 	   builder (`ListAmounts`). What follows is what the reply adds on top. */
 
-	/* On a phone the step keeps listLayout's tighter gap; app.css's wider one is the review's and
-	   the saved list's. From 900px both share app.css's grid gap. */
+	/* On a phone the step's gap is tighter than app.css's `.list-layout`; from 900px it takes
+	   app.css's grid gap. */
 	@media (max-width: 899px) {
 		.list-layout {
 			gap: var(--cc-space-4);

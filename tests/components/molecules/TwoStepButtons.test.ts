@@ -8,9 +8,9 @@ import { setLocale } from "#lib/i18n/index"
 import { TwoStep } from "#lib/ui/two-step.svelte"
 
 /**
- * The buttons that ask twice before they write (UI-09, DD-110): *Delete* swaps for an asking
+ * The buttons that ask twice before they write (UI-09, DD-182): *Delete* swaps for an asking
  * *Delete* and *Cancel*, *Confirm* for *Save* and *Cancel*; only the second step calls back, and
- * focus follows each swap. Ported from the legacy `useTwoStep` tests in the row components.
+ * focus follows each swap.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

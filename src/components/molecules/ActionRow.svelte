@@ -41,7 +41,7 @@
 		parts?: RowPart[] | undefined
 		/** The one sentence; money figures strong, a late phrase red, the rest muted. */
 		say?: string | Say
-		/** The buttons, at the end of the opened row's foot (DD-110). */
+		/** The buttons, at the end of the opened row's foot (DD-164). */
 		actions?: Snippet
 	}
 

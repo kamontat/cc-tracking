@@ -30,8 +30,7 @@ import {
 /**
  * Writing a purchase list: the list, with each card's amounts in its add-a-card sheet, then
  * mark it sent (sharing it from the side panel, no review step) or keep it as a draft, at `/transactions/lists/new?cards=…` and
- * `/transactions/lists/edit?list=` (RD-26). Ported from the legacy `entry` tests; where those
- * dispatched the amounts element's events, these type into the real form.
+ * `/transactions/lists/edit?list=` (RD-26). The tests type into the real form.
  */
 afterEach(cleanup)
 
@@ -150,7 +149,7 @@ test("a new list opens with the picked cards and today", async () => {
 	expect(onList()).toEqual(["B", "A"])
 	expect($<HTMLInputElement>('[data-field="date"]')?.value).toBe("2026-10-31")
 	expect($("h1")?.textContent).toContain("New purchase list")
-	// There is no picker before the list any more (DD-195): Back goes to the Lists tab.
+	// No picker comes before the list (DD-195): Back goes to the Lists tab.
 	expect($('[data-action="back"]')?.getAttribute("href")).toBe("/transactions/lists")
 })
 

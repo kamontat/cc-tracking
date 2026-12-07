@@ -66,7 +66,7 @@ test("the column's place is tokens: under the header, above the page's foot, at 
 	expect(tokens).toMatch(
 		/--cc-detail-column-end:\s*calc\(\(100% - min\(100%, var\(--cc-page-width\)\)\) \/ 2 \+ var\(--cc-space-4\)\);/,
 	)
-	// Its height is no longer a guess at what sits above it (a tab bar did not count).
+	// No fixed height: the column is not sized by a guess at what sits above it.
 	expect(tokens).not.toMatch(/--cc-detail-column-height:/)
 })
 

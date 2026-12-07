@@ -19,7 +19,7 @@
 	import { toggled } from "#lib/ui/toggle"
 
 	/**
-	 * The filter sheet every list of cards shares (Cards, Home's _Owed_ and _Ready to use_, RD-29),
+	 * The filter sheet every list of cards shares (Cards and Home's _Ready to use_, RD-29),
 	 * under `heading`: on its *Filter* tab *Kept in* and *Account holder* (then `holders`' extra
 	 * chips, and the list's own sections, `filters`), on *Sort* the field and which way
 	 * (`SortChoices`), on *Group* place, account holder, limit group or none; then *Clear all* (back

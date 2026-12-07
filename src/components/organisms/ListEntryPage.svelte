@@ -45,8 +45,8 @@
 
 	/**
 	 * Writing a purchase list on one page (DD-221): the cards and their amounts, and beside them
-	 * the date, the share block (Copy text, Save image: the same table the review step used to
-	 * show, built from what is typed now), the total with _Mark as sent_, and _Save as draft_
+	 * the date, the share block (Copy text, Save image: the list's table, built from what is typed
+	 * now), the total with _Mark as sent_, and _Save as draft_
 	 * (amounts optional, DD-187). Saving on a day that already has a list of the same kind asks
 	 * first whether to merge into it. `new` starts from the address's `cards`
 	 * (`/transactions/lists/new?cards=…`, RD-26), or none, and keeps them there as cards are added
@@ -71,7 +71,7 @@
 		address?: AddressBar
 		/** Leaves after a write; `location.replace`, so Back does not reopen the list just written. */
 		navigate?: (url: string) => void
-		/** What this browser can do with the review's table. */
+		/** What this browser can do with the list's table (Copy text, Save image). */
 		share?: ShareApi
 		/** The id a new list is stored under. */
 		newId?: () => string
@@ -411,7 +411,7 @@
 	})
 
 	/**
-	 * Deletes the stored draft at once, with no second step (DD-74): it holds nothing that was
+	 * Deletes the stored draft, once the ⋯ menu has asked again (DD-74): it holds nothing that was
 	 * bought. A draft sent or saved since is refused, like a save.
 	 */
 	const deleteDraft = async () => {

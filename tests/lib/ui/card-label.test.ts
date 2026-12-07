@@ -15,7 +15,7 @@ import {
 	groupColor,
 } from "#lib/ui/card-label"
 
-/** The text forms of a card's name (UI-14, DD-98), shared by the Lit pages and the islands. */
+/** The text forms of a card's name (UI-14, DD-98), shared by every island. */
 afterEach(() => setLocale("en"))
 
 const card: Card = {

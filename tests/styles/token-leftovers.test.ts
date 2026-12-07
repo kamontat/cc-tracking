@@ -3,7 +3,6 @@ import { expect, test } from "vitest"
 
 /** UI-01: component CSS takes its values from tokens.css, not from literals. */
 
-// The Svelte components converted from the Lit ones this used to check take the same rule.
 test.each([
 	"src/components/organisms/CardsFilter.svelte",
 	"src/components/organisms/CardForm.svelte",

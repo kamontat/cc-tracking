@@ -6,8 +6,7 @@ import { getLocale, setLocale } from "#lib/i18n/index"
 
 /**
  * The reader's display choices (RD-19): language and colour theme, two settings rows each with
- * a segmented choice. Both live in this browser's storage, not the repository. Ported from the
- * legacy `cc-display-settings` tests, against the same markup in light DOM.
+ * a segmented choice. Both live in this browser's storage, not the repository.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

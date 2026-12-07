@@ -16,7 +16,7 @@ import {
 	whenWords,
 } from "#lib/ui/row-text"
 
-/** The opening row's words: pure, given the locale. Ported from the legacy `action-row` builders. */
+/** The opening row's words: pure, given the locale. */
 afterEach(() => setLocale("en"))
 
 const card = (id: string, name: string): Card => ({ id, name, last4: "1234", owner: "Ann" }) as unknown as Card

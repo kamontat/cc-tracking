@@ -10,7 +10,7 @@ import { setLocale } from "#lib/i18n/index"
 import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 
 /**
- * Shared by the list pages' island tests (ported from the legacy `routes/list/test-support`):
+ * Shared by the list pages' island tests:
  * a seeded repository, the page mounted with a fixed clock, and helpers that read what it draws.
  */
 

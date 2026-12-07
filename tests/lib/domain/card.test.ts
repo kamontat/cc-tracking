@@ -41,8 +41,7 @@ test("ticking a place lets every card kept there take purchases", () => {
 })
 
 test("the answer comes from the location, not from a flag left on the card", () => {
-	// `canPurchase` was a per-card field once. Stored cards still carry it; it must no longer
-	// decide anything.
+	// Stored cards may still carry a `canPurchase` field; it must decide nothing.
 	const stale = { ...card({ location: "bangkok" }), canPurchase: true }
 	expect(canPurchase(stale as Card, locations)).toBe(false)
 })

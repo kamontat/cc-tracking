@@ -14,7 +14,7 @@ import { createContainer, parseHtml } from "../../container"
 /**
  * Settings > About names the build the page is served from. Everything but the build time is
  * known when the page is built, so the rows are static; the time is read in the viewer's own
- * zone and language, so it is an island. Ported from the legacy `cc-about` tests.
+ * zone and language, so it is an island.
  */
 const SHA = "3270f3d9c1a4e8b2f6d0a7c5e9b1d3f2a4c6e8b0"
 

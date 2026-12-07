@@ -21,8 +21,8 @@ test("the header doesn't animate between pages", async () => {
 
 /**
  * A view transition captures each named element as its own box. The bottom bar is
- * `position: fixed`, so the `#tabbar` slot around it has no height: naming the slot held still
- * an empty box, and the bar faded out with the page. The fixed box carries the name itself.
+ * `position: fixed`, so the `#tabbar` slot around it has no height: naming the slot would hold
+ * still an empty box, and the bar would fade out with the page. The fixed box carries the name.
  */
 test("the bottom bar holds still between pages, not its empty slot", async () => {
 	const doc = parseHtml(await (await createContainer()).renderToString(TabBar, { props: { current: "home" } }))

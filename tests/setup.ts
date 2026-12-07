@@ -22,7 +22,7 @@ beforeEach(() => {
 
 /**
  * And after every test, the startup markers go: a page that seeds or migrates against the
- * shared store (a route's `bootstrap`, a reset) must not leave the next test a browser
+ * shared store (`openRepository`, a reset) must not leave the next test a browser
  * that reads as already seeded or migrated.
  */
 afterEach(() => {

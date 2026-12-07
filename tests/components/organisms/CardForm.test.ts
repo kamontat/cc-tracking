@@ -9,8 +9,8 @@ import { DEFAULT_OWNERS } from "#lib/domain/owner"
 import { setLocale } from "#lib/i18n/index"
 
 /**
- * The card form, as the card's panel shows it for a new card or an edit (RD-24). Ported from
- * the legacy `cc-card-form` tests; where those read the element's state, these read what it draws.
+ * The card form, as the card's panel shows it for a new card or an edit (RD-24). The tests read
+ * what it draws.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

@@ -45,9 +45,9 @@ test("src/pages has every page", () => {
 	])
 })
 
-// The card page, the card form's pages, the payment page and the old list pages retired with the
-// tabs and the detail panel (RD-23, RD-25, RD-26), and Locations and Owners became panels over
-// Settings (RD-17, RD-30): no file serves them and nothing redirects.
+// No page is built for what opens in a panel or lives under another tab: a card, its form, a
+// payment, the list pages (RD-23, RD-26), Backup, and Locations and Owners, which are panels over
+// Settings (RD-17, RD-30). Nothing redirects (DD-200).
 test("the retired addresses are not built", () => {
 	for (const gone of ["card.astro", "card", "pay.astro", "list", "list.astro", "backup.astro", "settings"]) {
 		expect(existsSync(`src/pages/${gone}`), gone).toBe(false)
@@ -86,7 +86,7 @@ test.each(layouts)("layout %s wraps BaseLayout", async (layout) => {
 })
 
 // Every page renders into <main> through AppLayout's `main` slot, with its own title key; no page
-// has a route script any more (the Lit routes are gone, DD-185).
+// has a route script (DD-185).
 test.each(pages)("%s renders its content in <main> and translates its title", async (page) => {
 	const text = await source(page)
 	expect(text).not.toContain("#legacy/")

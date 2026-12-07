@@ -11,7 +11,7 @@ import { setLocale } from "#lib/i18n/index"
 
 /**
  * The Transactions filter sheet: a draft of the filter and sort, counted live, that only the
- * apply button hands back. Ported from the legacy `cc-tx-filter` tests.
+ * apply button hands back.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

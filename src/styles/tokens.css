@@ -49,9 +49,8 @@
 	   `.site-header` when it parks. The header is one row on every width: 2 × var(--cc-space-3)
 	   padding + one line of body text (the brand; var(--cc-text-md) × var(--cc-leading), 24.75px,
 	   which the browser lays out unrounded) + the 2px rule, 50.75px in all. The tabs reach down
-	   into the padding and add nothing. Derived, not typed, so the two cannot drift by a pixel
-	   as a hand-measured 3.25rem (52px) did. Keep this in step if the header's padding or
-	   contents change. */
+	   into the padding and add nothing. Derived, not typed, so the two cannot drift by a pixel.
+	   Keep this in step if the header's padding or contents change. */
 	--cc-header-height: calc(2 * var(--cc-space-3) + var(--cc-text-md) * var(--cc-leading) + var(--cc-rule-width));
 
 	/* The sticky `.sub-header` under it, so a list page's sticky side panel parks below both:
@@ -429,7 +428,7 @@
 	--cc-focus-ring-inset: inset 0 0 0 3px rgb(116 201 161 / 0.45);
 }
 
-/* Build tints, the same in both themes: a non-production build stamps `data-env` on `<html>`. */
+/* Build tints, the same in both themes: `BaseLayout`'s boot stamps `data-env` on `<html>` (DD-138). */
 :root[data-env="development"] {
 	--cc-env: #8a55d6;
 }

@@ -22,7 +22,7 @@ const rule = (css: string, selector: string): Map<string, string> => {
 	throw new Error(`no rule for ${selector}`)
 }
 
-/** The panel and divider every row list draws (the Lit `rowPanel` they replaced drew the same). */
+/** The panel and divider every row list draws. */
 const PANEL = {
 	background: "var(--cc-surface)",
 	border: "var(--cc-border-width) solid var(--cc-border)",

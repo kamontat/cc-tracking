@@ -5,7 +5,7 @@ import { en } from "#lib/i18n/en"
 
 /**
  * Catches a user-visible sentence left hard-coded in a template. Not exhaustive — it looks
- * for the shape of English prose inside a Lit template — but it fails loudly on the most
+ * for the shape of English prose inside markup — but it fails loudly on the most
  * common way this regresses: someone adds a feature and forgets the catalog.
  *
  * Known blind spots, left as acceptable residual risk rather than chased here:
@@ -26,8 +26,8 @@ test("no component or route renders a hard-coded English sentence", async () => 
 	const offenders: string[] = []
 	let scanned = 0
 
-	// Every UI folder: the Lit legacy and the Astro tiers, layouts and pages that replace it.
-	for await (const path of glob("src/{legacy,components,layouts,pages}/**/*.{ts,astro,svelte}")) {
+	// Every UI folder: the component tiers, the layouts and the pages.
+	for await (const path of glob("src/{components,layouts,pages}/**/*.{ts,astro,svelte}")) {
 		scanned++
 		const source = await readFile(path, "utf8")
 		for (const [, text] of source.matchAll(/>\s*([A-Z][A-Za-z]+(?: [a-z]+){2,}[.?!]?)\s*</g)) {

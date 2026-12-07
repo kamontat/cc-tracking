@@ -13,7 +13,7 @@
 		/** A short muted line at the end of the title row: the dates the figures cover. */
 		aside?: string | undefined
 		figures: GlanceFigure[]
-		/** A test hook, kept from the panel this replaced. */
+		/** A test hook: `data-testid`. */
 		testid?: string | undefined
 	}
 

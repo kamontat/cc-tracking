@@ -12,7 +12,7 @@ import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 
 /**
  * *Clean old data* (RD-18) in a sheet: age chips recount, a note says what goes and what
- * stays, and a second ask guards the write. Ported from the legacy `cc-purge-sheet` tests.
+ * stays, and a second ask guards the write.
  */
 let mounted: ReturnType<typeof mount> | undefined
 

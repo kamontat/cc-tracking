@@ -65,7 +65,7 @@
 	{#if panels.length === 0}
 		<p class="empty">{empty}</p>
 	{:else}
-		<!-- Unkeyed, as the Lit list was: a group id is unique in the store, but nothing here relies on it. -->
+		<!-- Unkeyed: a group id is unique in the store, but nothing here relies on it. -->
 		{#each panels as panel}
 			{@const group = panel.group}
 			<button

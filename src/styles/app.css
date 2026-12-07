@@ -344,11 +344,8 @@ a:any-link:hover {
 }
 
 /*
- * The light-DOM mirror of `controls`' button rules in shared.ts, deliberately partial: it carries
- * only the variants the routes actually use (the base button, `data-variant="quiet"`, and
- * `data-variant="danger"` for the settings page's reset), not `white-space: nowrap` or
- * `:disabled`. `controls` is the full contract -- check there before assuming a variant is
- * unsupported.
+ * A page's buttons: the base (primary) button, `data-variant="quiet"` and `data-variant="danger"`,
+ * the only three variants.
  */
 /* The update bar sits outside `.page`, so it names its primary button here. */
 .page button,
@@ -411,8 +408,9 @@ a:any-link:hover {
 
 /*
  * Settings (prototype `vSettings`, RD-19): sections, each a heading over one `.set` panel of
- * rows, in one column on a phone and two from 900px -- Display, Locations and Backup in the
- * main column, Reset and About beside them -- unless an open panel leaves room for only one.
+ * rows, in one column on a phone and two from 900px -- Display, Locations and owners and Backup
+ * in the main column, Your data, Reset and About beside them -- unless an open panel leaves room
+ * for only one.
  */
 .settings-grid {
 	display: grid;
@@ -453,10 +451,10 @@ a:any-link:hover {
 	}
 }
 
-/* The one row panel of the light DOM, the twin of `rowPanel`'s `.panel` in shared.ts: rows
-   inside a rounded surface, a rule between each, no padding above the first or below the last.
-   Settings (`.set`) and a list's saved lines take it; Display and About (`DisplaySettings`,
-   `About`) draw their own rules, since an island or slot sits between the panel and them. */
+/* The one row panel: rows inside a rounded surface, a rule between each, no padding above the
+   first or below the last. Every row list takes it, and so do Settings' panels (`.set`); Display
+   and About (`DisplaySettings`, `About`) draw their own rules, since an island or slot sits
+   between the panel and them. */
 .row-panel,
 .set,
 .saved-lines {
@@ -733,7 +731,7 @@ a:any-link:hover {
 	background: var(--cc-border);
 }
 
-/* The light-DOM twin of `badge` in shared.ts. */
+/* A small muted tag beside a name (the card panel's badge). */
 .page .badge {
 	display: inline-block;
 	padding: 0 var(--cc-space-1);
@@ -747,7 +745,7 @@ a:any-link:hover {
 	border-radius: var(--cc-radius-sm);
 }
 
-/* The placeholder page: a muted line of readable width, and a link that is only as wide as its text. */
+/* A muted line of readable width, where a list has nothing to show. */
 .page .placeholder {
 	max-width: 36rem;
 	color: var(--cc-text-muted);
@@ -866,8 +864,8 @@ a:any-link:hover {
 }
 
 /*
- * A card's name on the light-DOM pages (card-label.ts, UI-14): the panel form's last-4 chip in
- * its group's pastel, a copy of `cardBits` in shared.ts; keep the two in step.
+ * A card's name in the panel form (card-label.ts, UI-14): the last-4 chip in its group's colour,
+ * then `id) name`.
  */
 .card-panel {
 	display: inline-flex;
@@ -1228,7 +1226,7 @@ a:any-link:hover {
 }
 
 /*
- * A list page's bar (the amounts step's and the reply's): what the list holds on the left, its
+ * A list page's bar (the builder's and the reply's): what the list holds on the left, its
  * actions on the right. It sticks to the bottom of the page as it scrolls, above the phone's tab
  * bar, across the page's full width.
  */
@@ -1271,9 +1269,8 @@ a:any-link:hover {
 }
 
 /*
- * A page's error with a way to try again (the `ErrorBanner` molecule): the danger panel the Lit
- * `cc-error-banner` draws in its shadow root, for light-DOM pages. Its quiet button takes
- * `.page button`'s look.
+ * A page's error with a way to try again (the `ErrorBanner` molecule): a danger panel. Its quiet
+ * button takes `.page button`'s look.
  */
 .error-banner {
 	display: flex;
@@ -1374,8 +1371,8 @@ a:any-link:hover {
 	border-radius: var(--cc-radius-sm);
 }
 
-/* A step inside one page (the review's back to the amounts) is a button: it keeps the link's
-   square, not a button's padding and border. */
+/* A back that steps within the page (`SubHeaderBar` given a function) is a button: it keeps the
+   link's square, not a button's padding and border. */
 .page .sub-header > button[data-action="back"] {
 	align-self: center;
 	padding: 0;
@@ -1419,7 +1416,7 @@ a:any-link:hover {
 	gap: var(--cc-space-2);
 }
 
-/* The review's share buttons side by side, and how the last one went. */
+/* The list's share buttons side by side; they and *Mark as sent* carry an icon. */
 .list-share {
 	flex-wrap: wrap;
 	gap: var(--cc-space-2);
@@ -1440,8 +1437,7 @@ a:any-link:hover {
 }
 
 /*
- * The purchase list's views (review, saved; amounts and reply draw the same in their shadow
- * roots, from `listLayout`). On a phone the side panel's pieces flow into the one column
+ * The purchase list's pages (the builder, `ListAmounts`, and the reply, `ListReply`). On a phone the side panel's pieces flow into the one column
  * (`display: contents`), a `data-place="start"` piece above the lines and the rest below. From
  * 900px the panel parks beside the lines, sticky under the sub-header.
  */
@@ -1486,8 +1482,7 @@ a:any-link:hover {
 		order: 0;
 	}
 
-	/* In the panel the actions fill its width, one under the other -- a page's own actions
-	   slotted into a list element's panel (Delete draft, Cancel list) too. */
+	/* In the panel the actions fill its width, one under the other. */
 	.list-layout__side > button,
 	.list-layout__side .list-share button,
 	.page [slot="side"] {

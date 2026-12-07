@@ -19,7 +19,7 @@ export type BuildEnvInput = {
  * The build stamps `astro.config.ts` puts in the environment, which Vite inlines into the bundle
  * as `import.meta.env.PUBLIC_*` (see `#lib/ui/build-info`).
  *
- * An value already in the environment wins over what git says: a CI job building from a
+ * A value already in the environment wins over what git says: a CI job building from a
  * detached or shallow checkout knows the commit it was triggered for, and git there may not.
  *
  * The environment is `local` unless a deploy workflow says otherwise. The branch from the

@@ -3,8 +3,7 @@ import { expect, test } from "vitest"
 
 /**
  * The purchase list pages' layout (`/transactions/lists/new`, `/transactions/lists/edit`): the
- * builder's and the reply's steps, their side panel and their bars. Moved from the old `/list/*`
- * pages' test when those pages retired (RD-26).
+ * builder's and the reply's steps, their side panel and their bars (RD-26).
  */
 /** The body of the first rule in `css` whose selector is exactly `selector`. */
 const ruleBody = (css: string, selector: string) => {
@@ -38,8 +37,8 @@ test("the side panel parks beside the lines from 900px", async () => {
 	expect(ruleBody(css, ".list-layout__side")).toContain("display: contents")
 })
 
-// On a phone the two steps keep the tighter gap they had in their shadow roots (`listLayout`'s
-// `--cc-space-4`); app.css's wider phone gap is the review's and the saved list's.
+// On a phone the two steps take the tighter `--cc-space-4` gap; app.css's wider phone gap is the
+// review's and the saved list's.
 test("the amounts and reply steps keep their tighter phone gap", async () => {
 	for (const island of ["ListAmounts", "ListReply"]) {
 		const source = await readFile(`src/components/organisms/${island}.svelte`, "utf8")
@@ -50,8 +49,8 @@ test("the amounts and reply steps keep their tighter phone gap", async () => {
 })
 
 // A Thai warning has long runs with no space; the one track it sits in must still shrink to its
-// box, or the box grows past a phone's edge: the add-a-card sheet's card (DD-195), where the
-// amounts step's warnings now are, and the reply's card sheet, which holds its orders.
+// box, or the box grows past a phone's edge: the add-a-card sheet's card (DD-195), which holds the
+// amounts step's warnings, and the reply's card sheet, which holds its orders.
 test("the track a warning sits in shrinks to its box", async () => {
 	for (const [island, selector] of [
 		["ListAmounts", "card-step"],

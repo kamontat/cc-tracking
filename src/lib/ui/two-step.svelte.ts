@@ -3,7 +3,7 @@ import type { CardPayment } from "#lib/domain/types"
 import { tick } from "svelte"
 
 /*
- * The buttons that ask twice before they write (UI-09, DD-110), shared by every list of rows
+ * The buttons that ask twice before they write (UI-09, DD-182), shared by every list of rows
  * that offers them (Needs you, the ledger, the Lists view). *Delete* on a payment swaps in place
  * for an asking *Delete* and *Cancel*; *Confirm* on a waiting list swaps for *Save* and *Cancel*.
  * Nothing is written until the second step. Focus follows each swap, so the keyboard never drops

@@ -33,7 +33,7 @@ Object.assign(
 // https://docs.astro.build/en/reference/configuration-reference/
 export default defineConfig({
 	output: "static",
-	// "file" writes about.astro to dist/about.html, served at /about by Cloudflare static assets.
+	// "file" writes cards/limits.astro to dist/cards/limits.html, served at /cards/limits by Cloudflare static assets.
 	build: { format: "file" },
 	trailingSlash: "never",
 	// Fetch a page as its link comes into view (the tab bar on every page), so a tap swaps in HTML

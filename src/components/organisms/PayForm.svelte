@@ -66,9 +66,9 @@
 	let date = $state<PlainDate>(untrack(() => startDate || today))
 	let note = $state(untrack(() => startNote))
 
-	// Each prop refills its own field only when its value changes, as Lit's `changedProperties`
-	// did: the page hands a fresh copy of the same values after every reload (a failed save's
-	// included), and that must keep what was typed.
+	// Each prop refills its own field only when its value changes: the page hands a fresh copy of
+	// the same values after every reload (a failed save's included), and that must keep what was
+	// typed.
 	let seenAmount = untrack(() => amount)
 	let seenDate = untrack(() => startDate)
 	let seenNote = untrack(() => startNote)

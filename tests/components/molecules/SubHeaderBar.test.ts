@@ -6,7 +6,7 @@ import { afterEach, expect, test } from "vitest"
 import SubHeaderBar from "#components/molecules/SubHeaderBar.svelte"
 import { setLocale } from "#lib/i18n/index"
 
-/** A sub page's heading for an island: the legacy `subHeader`'s markup, ported. */
+/** A sub page's heading for an island. */
 let mounted: ReturnType<typeof mount> | undefined
 
 afterEach(() => {

@@ -10,8 +10,7 @@
 	 * A sub page's compact heading (prototype `subHead`) for an island, whose title is the
 	 * reader's data (a card's name): a back control, the title over a muted `detail` line, and
 	 * `actions` (an Edit link, a More menu) at its end. A string `back` is a link to that address;
-	 * a function is a quiet button that runs it, for a step inside one page. The same markup as
-	 * the legacy `subHeader`, so app.css draws both alike.
+	 * a function is a quiet button that runs it, for a step inside one page. app.css draws it (`.sub-header`).
 	 */
 	interface Props {
 		title: string

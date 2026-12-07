@@ -72,7 +72,7 @@ export type Purchase = {
 
 export type PaymentStatus = "planned" | "paid"
 
-/** Money paid toward a card. `period` is set only on records converted from the old model. */
+/** Money paid toward a card. `period` is set only on records converted from per-statement payments. */
 export type CardPayment = {
 	id: string
 	cardId: string

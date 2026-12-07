@@ -110,7 +110,7 @@ test("leading leaves room for Thai", () => {
 	expect(value("--cc-font-sans")).toContain('"Noto Sans Thai"')
 })
 
-// The floating + New retired (RD-25): a phone's page clears the tab bar, a desktop's nothing more.
+// Nothing floats over a page (RD-25, DD-200): a phone's page clears the tab bar, a desktop's nothing more.
 test("the page ends with room for the tab bar on a phone, and no room for a floating button", async () => {
 	const css = await readFile("src/styles/app.css", "utf8")
 	const rule = (from: number) => {
