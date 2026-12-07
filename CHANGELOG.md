@@ -4,6 +4,19 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-08: The spender's reply shows each card's holder
+
+### Bug fixes
+
+- _Spender's reply_ now shows each card's holder in the small outlined tag after its name, as
+  the list you write and the list's panel already did. When the line is short, the number goes
+  first, then the name is cut with `…`; the holder tag stays.
+
+### Technical
+
+- `ListReply` names a row's card with `CardIdLabel` instead of plain `cardLine` text, and takes
+  `owners`, which `ListReplyPage` passes from the stored owners (UI-14).
+
 ## 2026-12-07: Copy a purchase list, take one back to draft, and send it from the page you write it on, a tidier guide to the app, and each card on a list shows its holder
 
 ### BREAKING CHANGES
