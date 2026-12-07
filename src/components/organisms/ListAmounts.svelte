@@ -34,9 +34,11 @@
 	 * The sheet lives in the page's address, so the page moves it: every change asks `onsheet`.
 	 *
 	 * The warnings inform and never block; only text that is not money does. Every change calls
-	 * `onentrychange` with the date and what was typed; Review calls `onreview`; *Save as draft*
-	 * calls `ondraft`, which needs no amount at all, only no text that is not money (DD-187). The
-	 * `side` snippet takes the page's own actions, after them (a draft's Delete draft).
+	 * `onentrychange` with the date and what was typed. There is no review step (DD-221): the side
+	 * panel holds the page's `share` block (Copy text, Save image, told whether the list can be
+	 * shared yet) above the bar, whose *Mark as sent* calls `onsend`; *Save as draft* calls
+	 * `ondraft`, which needs no amount at all, only no text that is not money (DD-187). The `side`
+	 * snippet takes the page's own actions, after them (the question before a merge).
 	 */
 	interface Props {
 		/** The list's cards, in order. */
@@ -70,11 +72,14 @@
 			entries: Record<string, string[]>
 			notes: Record<string, string[]>
 		}) => void
-		onreview: (detail: { date: PlainDate }) => void
+		/** *Mark as sent*, once every amount is money and one is more than 0. */
+		onsend: (detail: { date: PlainDate }) => void
 		/** *Save as draft*, shown only when given. */
 		ondraft?: (detail: { date: PlainDate }) => void
 		onremove: (cardId: string) => void
 		onadd: (cardId: string) => void
+		/** Before the bar: the page's share block, given whether the list can be sent (and so shared). */
+		share?: Snippet<[boolean]>
 		side?: Snippet
 	}
 
@@ -94,7 +99,8 @@
 		sheet,
 		onsheet,
 		onentrychange,
-		onreview,
+		onsend,
+		share,
 		ondraft,
 		onremove,
 		onadd,
@@ -311,7 +317,7 @@
 
 	const all = $derived(cards.flatMap((card) => amounts[card.id] ?? [0]))
 	const total = $derived(sum(all))
-	const canReview = $derived(all.some((a) => a !== null && a > 0) && all.every((a) => a !== null))
+	const canSend = $derived(all.some((a) => a !== null && a > 0) && all.every((a) => a !== null))
 	const canDraft = $derived(cards.length > 0 && all.every((a) => a !== null))
 
 	const warned = $derived(views.filter((v) => v.warn).length)
@@ -638,6 +644,7 @@
 				</div>
 			{/if}
 		</div>
+		{@render share?.(canSend)}
 		<div class="action-bar" row>
 			{#if summary}
 				<span class="summary warned">{summary}</span>
@@ -645,13 +652,8 @@
 				<span class="summary">{countText}</span>
 			{/if}
 			<b class="total">{formatAmount(total)}</b>
-			<button
-				type="button"
-				data-action="review"
-				disabled={!canReview}
-				onclick={() => onreview({ date: effectiveDate })}>
-				{tr("purchaseList.review")}
-				›
+			<button type="button" data-action="mark-sent" disabled={!canSend} onclick={() => onsend({ date: effectiveDate })}>
+				<SvgIcon name="send" />{tr("purchaseList.markSent")}
 			</button>
 		</div>
 		{#if ondraft}

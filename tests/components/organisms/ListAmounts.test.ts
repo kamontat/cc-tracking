@@ -95,6 +95,11 @@ const side = createRawSnippet(() => ({
 	render: () => `<button type="button" data-variant="danger" data-action="delete-draft">Delete draft</button>`,
 }))
 
+/** The page's share block: says whether the list can be shared now. */
+const share = createRawSnippet((ready: () => boolean) => ({
+	render: () => `<div class="list-share" data-ready="${ready()}"></div>`,
+}))
+
 const readyRow = (c: Card, r: GroupRoom): ReadyRow => ({
 	card: c,
 	room: r,
@@ -141,7 +146,7 @@ const show = async (props: Record<string, unknown> = {}, opts: { heldA?: number;
 	)
 	const state = values
 	const changes: EntryChange[] = []
-	const reviews: { date: string }[] = []
+	const sends: { date: string }[] = []
 	const removes: string[] = []
 	const adds: string[] = []
 	const sheets: ListSheet[] = []
@@ -190,8 +195,9 @@ const show = async (props: Record<string, unknown> = {}, opts: { heldA?: number;
 				state.set("sheet", next)
 			},
 			side,
+			share,
 			onentrychange: (detail: EntryChange) => changes.push(detail),
-			onreview: (detail: { date: string }) => reviews.push(detail),
+			onsend: (detail: { date: string }) => sends.push(detail),
 			// The page puts the card on, or takes it off, the list.
 			onremove: (cardId: string) => {
 				removes.push(cardId)
@@ -210,7 +216,7 @@ const show = async (props: Record<string, unknown> = {}, opts: { heldA?: number;
 	await settle()
 	return {
 		changes,
-		reviews,
+		sends,
 		removes,
 		adds,
 		sheets,
@@ -228,7 +234,7 @@ const row = (id: string) => root.querySelector(`.lines > button.line[data-card="
 /** The open sheet's card, or null. */
 const step = (id: string) => root.querySelector(`dialog .card-step[data-card="${id}"]`) as HTMLElement
 const dateInput = () => root.querySelector('[data-field="date"]') as HTMLInputElement
-const reviewButton = () => root.querySelector('[data-action="review"]') as HTMLButtonElement
+const sendButton = () => root.querySelector('[data-action="mark-sent"]') as HTMLButtonElement
 const footer = () => root.querySelector(".action-bar")
 
 const fill = async (input: HTMLInputElement, text: string) => {
@@ -352,26 +358,37 @@ test("the summary counts lines with warnings, and each row says how many", async
 	expect(flat(row("A").querySelector(".what small"))).toBe("2 warnings")
 })
 
-test("amounts that are not money stop review", async () => {
+test("amounts that are not money stop Mark as sent", async () => {
 	await show()
-	expect(reviewButton().disabled).toBe(true)
+	expect(sendButton().disabled).toBe(true)
 	await type("A", "12.345")
 	expect(flat(step("A"))).toContain("Enter the amount in baht, like 1234.56.")
 	expect(flat(step("A").querySelector(".after"))).toContain("—")
 	expect(flat(row("A").querySelector(".what small"))).toBe("not an amount")
 	expect(flat(footer())).not.toContain("NaN")
-	expect(reviewButton().disabled).toBe(true)
+	expect(sendButton().disabled).toBe(true)
 	await type("A", "")
-	expect(reviewButton().disabled).toBe(true)
+	expect(sendButton().disabled).toBe(true)
 	await type("A", "100")
-	expect(reviewButton().disabled).toBe(false)
+	expect(sendButton().disabled).toBe(false)
 })
 
-test("review sends the date", async () => {
-	const { reviews } = await show()
+test("Mark as sent sends the date", async () => {
+	const { sends } = await show()
 	await type("A", "100")
-	await click(reviewButton())
-	expect(reviews).toEqual([{ date: "2026-10-31" }])
+	await click(sendButton())
+	expect(sends).toEqual([{ date: "2026-10-31" }])
+})
+
+test("the page's share block sits before the bar, told whether the list can be shared", async () => {
+	await show()
+	const block = () => root.querySelector<HTMLElement>(".list-layout__side > .list-share")
+	expect(block()?.nextElementSibling?.classList.contains("action-bar")).toBe(true)
+	expect(block()?.dataset["ready"]).toBe("false")
+	expect(flat(sendButton())).toBe("Mark as sent")
+	// A raw snippet renders once, so the ready list is a fresh mount.
+	await show({ entries: { A: ["100"] } })
+	expect(block()?.dataset["ready"]).toBe("true")
 })
 
 test("a row opens its card's sheet, which takes it off the list or closes with Done", async () => {
@@ -550,7 +567,7 @@ test("a row names the card in the panel form, its total or that it has none yet"
 	expect(row("B").querySelector(".sum")?.hasAttribute("data-blank")).toBe(true)
 })
 
-test("the date, summary and Review sit in the side panel, the rows in the main column", async () => {
+test("the date, summary and Mark as sent sit in the side panel, the rows in the main column", async () => {
 	await show({ cards: [A, B] })
 	const main = root.querySelector(".list-layout > .list-layout__main")
 	const sidePanel = root.querySelector(".list-layout > .list-layout__side")
@@ -558,10 +575,10 @@ test("the date, summary and Review sit in the side panel, the rows in the main c
 	expect(main?.querySelector('[data-action="add-card"]')).toBeInstanceOf(HTMLElement)
 	expect(sidePanel?.querySelector('.when[data-place="start"] [data-field="date"]')).toBeInstanceOf(HTMLElement)
 	expect(sidePanel?.querySelector(".action-bar .total")).toBeInstanceOf(HTMLElement)
-	expect(sidePanel?.querySelector('[data-action="review"]')).toBeInstanceOf(HTMLElement)
+	expect(sidePanel?.querySelector('[data-action="mark-sent"]')).toBeInstanceOf(HTMLElement)
 })
 
-test("the side panel takes the page's own actions after Review", async () => {
+test("the side panel takes the page's own actions after Mark as sent", async () => {
 	await show()
 	const own = root.querySelector('.list-layout__side > [data-action="delete-draft"]')
 	expect(own).toBeInstanceOf(HTMLElement)
@@ -699,9 +716,9 @@ test("a card's orders are warned as one, with no Lower to", async () => {
 	expect(step("A").querySelectorAll('[data-warning="over-room"]')).toHaveLength(1)
 })
 
-test("an order that is not money stops review and says so under it", async () => {
+test("an order that is not money stops Mark as sent and says so under it", async () => {
 	await show({ entries: { A: ["100", "1.234"] } })
-	expect(reviewButton().disabled).toBe(true)
+	expect(sendButton().disabled).toBe(true)
 	const orders = (await opened("A")).querySelectorAll(".order")
 	expect(orders[0]?.querySelector(".error")).toBeNull()
 	expect(flat(orders[1]?.querySelector(".error"))).toBe("Enter the amount in baht, like 1234.56.")

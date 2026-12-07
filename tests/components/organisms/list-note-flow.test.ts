@@ -53,10 +53,10 @@ const restorable = (backup: BackupV4): string => {
 const entryPage = (repo: Repository, mode: "new" | "draft", search: string) =>
 	setupPage(ListEntryPage, { repo, search, props: { mode, newId: () => "l1", share: {} } })
 
-test("a line's note goes from Enter amounts through Review, the send and the reply into its purchase", async () => {
+test("a line's note goes from Enter amounts through the send and the reply into its purchase", async () => {
 	const repo = new InMemoryRepository()
 
-	// Enter amounts: a note under each amount, kept through Review and back and a language switch.
+	// Enter amounts: a note under each amount, kept through a language switch.
 	const entry = await entryPage(repo, "new", "?cards=A&cards=B")
 	await typeField("A", "amount", "125")
 	await typeField("A", "note", "  van fuel ")
@@ -66,11 +66,8 @@ test("a line's note goes from Enter amounts through Review, the send and the rep
 	await settle()
 	setLocale("en")
 	await settle()
-	await press('[data-action="review"]')
-	await click(entry.root, "back")
 	expect(await fieldsOf("A", "note")).toEqual(["  van fuel "])
 	await closeCard()
-	await press('[data-action="review"]')
 	await click(entry.root, "mark-sent")
 	expect((await stored(repo))[0]?.lines).toEqual([
 		{ cardId: "A", amount: 125_00, note: "van fuel" },
