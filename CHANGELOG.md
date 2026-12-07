@@ -4,6 +4,63 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-07: Copy a purchase list, take one back to draft, and send it from the page you write it on
+
+### BREAKING CHANGES
+
+- _Delete draft_ and _Cancel list_ are no longer buttons that act at once. They are in the list's
+  _More_ (`⋯`) menu and ask once more before they delete anything.
+
+### Features
+
+- _Duplicate_ copies any purchase list, a saved one too, into a new draft dated today with the
+  same cards, amounts and notes, and opens it so you can change it before sending.
+- _Move back to draft_ turns a list waiting for the spender back into a draft, so you can
+  correct it and mark it sent again.
+- A list's panel on _Lists_ and _Needs you_ has a _More_ (`⋯`) menu beside ×: _Duplicate_,
+  _Merge_ when another list of its kind shares its day, _Move back to draft_ on a waiting list,
+  and _Delete draft_ or _Cancel list_. The next step stays a button in the panel: a draft's
+  _Edit_, a waiting list's _Record reply_ and _Confirm_.
+- The draft page and _Spender's reply_ have the same _More_ menu at the top.
+
+### Improvements
+
+- Writing a list is one page now: no separate review step. _Copy text_, _Save image_ and
+  _Mark as sent_ sit beside the cards, next to the total, and share what you have typed so far.
+  They wait until every amount is a real amount, as _Mark as sent_ did.
+- A draft's _Continue_ is now called _Edit_.
+- _Add a card_ no longer shows cards that are already on the list; tap a card's row to change
+  it. With every ready card on the list, it says so.
+- On a phone, the bar at the bottom of a list shows its warnings on their own line, then the
+  total and _Mark as sent_ side by side.
+
+### Bug fixes
+
+- _Mark as sent_ is centred in the side panel on a wide screen, like _Save as draft_ below it.
+
+### Decisions
+
+- The review step was folded into the page you write the list on, with the share buttons in the
+  side panel, chosen from three mockups over a _Cards_ / _As sent_ switch or a live preview of
+  the table beside the cards.
+- A list moved back to draft on a day that already has a draft stays separate; its panel offers
+  _Merge_.
+- _Duplicate_ on the draft page copies the draft as last saved, not what you typed since.
+
+### Technical
+
+- `ListPanel` and the edit pages use `MoreMenu`; `duplicateStoredList`, `moveListToDraft` and
+  `cancelWaitingList` (`#lib/ui/row-actions`) over `duplicateList` and `backToDraft`
+  (`#lib/domain/purchase-list`) do the writes. Duplicate and Move back to draft leave for
+  `/transactions/lists/edit?list=<id>` (DD-220).
+- `ListEntryPage` loses its review view; `ListAmounts` takes a `share` snippet before the bar and
+  `onsend` in place of `onreview`. `ListTable`, `purchaseList.review` and
+  `purchaseList.reviewTitle` are gone (DD-221).
+- `ListCardPicker` filters out `onList` cards; `purchaseList.onList` and
+  `purchaseList.onListAmount` give way to `purchaseList.pick.allOnList` (DD-222).
+- On a phone the builder's `.action-bar` is a two-column grid with `.summary` across both.
+- DD-74 is amended; `ENDPOINTS.md` says where the new actions lead.
+
 ## 2026-12-02: Owed says in Thai how many days you have to pay on, a purchase list is รายการรูดบัตร in Thai, and the app runs on updated tools
 
 ### Improvements
