@@ -358,7 +358,7 @@ export const th: Catalog = {
 	"card.purchase.deleteAsk": "ลบ {amount}?",
 	"card.purchase.keep": "เก็บไว้",
 
-	"statements.empty": "ยังไม่มีใบแจ้งยอด รายการซื้อมาจากรายการรูดบัตรที่หน้าหลัก",
+	"statements.empty": "ยังไม่มีใบแจ้งยอด รายการซื้อมาจากแท็บรายการรูดบัตรในรายการเคลื่อนไหว",
 	"statements.header": "สรุปยอด {close} · ครบกำหนด {due}",
 	"statements.paid": "ชำระครบแล้ว",
 	"statements.paidTag": "ชำระแล้ว",

@@ -307,7 +307,7 @@ test("folding a statement drops its half-done delete", async () => {
 
 test("no statements says where purchases come from", async () => {
 	const { root } = await show({ statements: [] })
-	expect(text(root)).toBe("No statements yet. Purchases come from purchase lists on Home.")
+	expect(text(root)).toBe("No statements yet. Purchases come from the Lists tab in Transactions.")
 	expect(root.querySelector("p.empty")).not.toBeNull()
 })
 
