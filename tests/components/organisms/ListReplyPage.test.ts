@@ -98,7 +98,8 @@ test("a sent list opens the reply", async () => {
 		"B",
 		"C",
 	])
-	expect(root.querySelector('.line[data-card="C"] .card-label')?.textContent).toBe("C) C card")
+	expect(root.querySelector('.line[data-card="C"] .card-label__fit')?.textContent).toBe("C) C card")
+	expect(root.querySelector('.line[data-card="C"] .card-label__holder')?.textContent).toBe("KC")
 	const h1 = root.querySelector("h1")
 	expect(titleOf(h1)).toBe("Spender's reply")
 	expect(h1?.querySelector("small")?.textContent).toBe("List for Fri, 30 Oct")

@@ -1,10 +1,11 @@
 <script lang="ts">
 	import type { Snippet } from "svelte"
-	import type { Card, LimitGroup, ListLine, PurchaseList } from "#lib/domain/types"
+	import type { Card, LimitGroup, ListLine, OwnerRecord, PurchaseList } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 
 	import { onMount, tick, untrack } from "svelte"
 
+	import CardIdLabel from "#components/atoms/CardIdLabel.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import Sheet from "#components/molecules/Sheet.svelte"
 	import { addDays, headerDate } from "#lib/domain/date"
@@ -29,6 +30,8 @@
 		cards: Card[]
 		/** The stored limit groups, in order: a card's chip takes its group's colour. */
 		groups: LimitGroup[]
+		/** The stored owners, to name a holder by its record (RD-30). */
+		owners?: readonly OwnerRecord[]
 		/** The card whose sheet is open, or null. */
 		sheet: string | null
 		/** Asks the page to open, move or close the sheet. */
@@ -38,7 +41,7 @@
 		onsavereply: (detail: { lines: ListLine[]; moveUnmade: boolean }) => void
 	}
 
-	const { list, cards, groups, sheet, onsheet, side, onsavereply }: Props = $props()
+	const { list, cards, groups, owners = [], sheet, onsheet, side, onsavereply }: Props = $props()
 
 	/** One line's answer: unanswered, made or not, the real amount and the note as typed. */
 	type Answer = { made: boolean | undefined; text: string; note: string }
@@ -365,7 +368,7 @@
 					onclick={() => onsheet(view.cardId)}>
 					{@render chip(view.cardId, view.card)}
 					<span class="what">
-						<b class="card-label">{panelLabel(view.cardId)}</b>
+						<CardIdLabel id={view.cardId} card={view.card} {groups} {owners} />
 						<small data-tone={view.bad ? "warn" : undefined}>{view.detail}</small>
 					</span>
 					<b class="sum" data-pending={view.pending ? "" : undefined} data-unmade={view.unmade ? "" : undefined}>
@@ -493,7 +496,8 @@
 		line-height: 1.35;
 	}
 
-	.what b {
+	.what b,
+	.what :global(.card-label) {
 		font-weight: 650;
 	}
 

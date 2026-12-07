@@ -1,4 +1,4 @@
-import type { Card, LimitGroup, ListLine, PurchaseList } from "#lib/domain/types"
+import type { Card, LimitGroup, ListLine, OwnerRecord, PurchaseList } from "#lib/domain/types"
 
 import { createRawSnippet, flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
@@ -71,6 +71,9 @@ const show = async (list: PurchaseList = w1, extra: Record<string, unknown> = {}
 			},
 			get groups() {
 				return values.get("groups") as LimitGroup[]
+			},
+			get owners() {
+				return values.get("owners") as OwnerRecord[] | undefined
 			},
 			get sheet() {
 				return values.get("sheet") as string | null
@@ -390,15 +393,26 @@ test("a fresh copy of the same list keeps the answers; a different list starts a
 
 test("a row and its sheet are headed by the card in the panel form", async () => {
 	await show(w1, { groups: [{ id: "g1", name: "KBank", limit: 100_000_00, color: "teal" }] })
-	expect(flat(row("A")?.querySelector(".card-label"))).toBe("A) Card A")
+	expect(flat(row("A")?.querySelector(".card-label__fit"))).toBe("A) Card A")
+	expect(row("A")?.querySelector(".card-label__holder")).toBeNull()
 	expect(flat(row("A")?.querySelector(".mini"))).toBe("1111")
 	expect(row("A")?.querySelector(".mini")?.hasAttribute("data-g")).toBe(false)
 	// C is no longer stored: its id stays, with a dash for the name.
-	expect(flat(row("C")?.querySelector(".card-label"))).toBe("C) —")
+	expect(flat(row("C")?.querySelector(".card-label__fit"))).toBe("C) —")
 	expect(row("C")?.querySelector(".mini")?.getAttribute("aria-hidden")).toBe("true")
 	expect(row("A")?.querySelector(".mini")?.hasAttribute("aria-hidden")).toBe(false)
 	await open("A")
 	expect(flat(root.querySelector("dialog h2 .words"))).toBe("A) Card A")
+})
+
+test("a row names the card's holder in a pill after its name, by the stored owner's name", async () => {
+	await show(w1, {
+		cards: [{ ...card("A"), limitGroupId: "g1" }, card("B")],
+		groups: [{ id: "g1", name: "KBank", limit: 100_000_00, owner: "KC" }],
+		owners: [{ id: "KC", name: "Kamon" }],
+	})
+	expect(flat(row("A")?.querySelector(".card-label__holder"))).toBe("Kamon")
+	expect(row("B")?.querySelector(".card-label__holder")).toBeNull()
 })
 
 test("the card chip wears its group's colour", async () => {
