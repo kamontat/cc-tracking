@@ -52,8 +52,8 @@ It lays out, in `<body>`:
   navigation) and the header tabs;
 - `<main id="page">` with `page` plus the page's `mainClass` (`page--narrow`), holding the
   page's `main` slot (its island);
-- the `TabBar` organism (`#tabbar`): the bottom tabs (nothing floats beside them: the
-  *+ New* menu retired, PRD DD-200);
+- the `TabBar` organism (`#tabbar`): the bottom tabs (nothing floats beside them, PRD
+  DD-200);
 - the default `<slot />`, after the tab bar, for anything a page needs outside `<main>`.
 
 The header and the bottom bar's `nav` (`Tabs`) carry `transition:animate="none"`: on a
