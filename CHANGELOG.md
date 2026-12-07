@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-07: Copy a purchase list, take one back to draft, and send it from the page you write it on, and a tidier guide to the app
+## 2026-12-07: Copy a purchase list, take one back to draft, and send it from the page you write it on, a tidier guide to the app, and each card on a list shows its holder
 
 ### BREAKING CHANGES
 
@@ -33,12 +33,17 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   it. With every ready card on the list, it says so.
 - On a phone, the bar at the bottom of a list shows its warnings on their own line, then the
   total and _Mark as sent_ side by side.
+- Each card on a purchase list, on the page you write it on and in the list's panel, reads
+  `46) CardX Hybrid` with its holder in a small outlined tag after the name. When the line is
+  short, the number goes first, then the name is cut with `…`; the holder tag stays.
 
 ### Bug fixes
 
 - _Mark as sent_ is centred in the side panel on a wide screen, like _Save as draft_ below it.
 - A card with no statements yet says purchases come from the _Lists_ tab in _Transactions_,
   not from Home.
+- Hovering a card with warnings on a list now lights the whole row, edge to edge, and the
+  keyboard focus outline shows on it again.
 
 ### Decisions
 
@@ -48,6 +53,9 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - A list moved back to draft on a day that already has a draft stays separate; its panel offers
   _Merge_.
 - _Duplicate_ on the draft page copies the draft as last saved, not what you typed since.
+- The holder sits in a tag after the card's name, chosen over putting it inside the card's
+  small last-4 badge, which cut real names like `สมชาย` to a letter or two, and over the
+  line under the name.
 
 ### Technical
 
@@ -74,6 +82,12 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   `--cc-total-min`, the urgency aliases, the `development` tint, `.saved-lines`,
   `.action-bar__actions`, `[slot="side"]`); new tests fail on an unused token, class or slot.
 - `cardRowTitle` and the Thai catalog's owner-review flags are removed.
+- `CardIdLabel` (atom) draws a list card as `cardIdParts` (`id)` and name) and a `cardHolder`
+  pill; a reverse-wrapping one-line flex box clips the id onto a hidden second line, with no
+  script (UI-14). Used by `ListAmounts` and `ListPanel`.
+- A list row's `box-shadow` is built from `--line-bar`, `--line-ring` and `--line-ground`, so
+  the warning bar no longer replaces the hover ground or the focus ring
+  (`tests/styles/list-lines.test.ts`).
 
 ## 2026-12-02: Owed says in Thai how many days you have to pay on, a purchase list is รายการรูดบัตร in Thai, and the app runs on updated tools
 
