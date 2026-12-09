@@ -1,6 +1,5 @@
 [tools]
 claude         = "2.1.332"
-opencode       = "2.4.3"
 playwright-cli = "0.1.25"
 
 [tool_alias]
