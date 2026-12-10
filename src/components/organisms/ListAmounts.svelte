@@ -15,7 +15,7 @@
 	import UsageChart from "#components/molecules/UsageChart.svelte"
 	import ListCardPicker from "#components/organisms/ListCardPicker.svelte"
 	import { datePassed, lineWarnings } from "#lib/domain/amount-warnings"
-	import { dayMonth, displayDate, isValidDate } from "#lib/domain/date"
+	import { dayMonth, displayDate, headerDate, isValidDate } from "#lib/domain/date"
 	import { draftLines, lineAmount, roomAfter } from "#lib/domain/list-entry"
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { cardUsage } from "#lib/domain/usage"
@@ -219,6 +219,15 @@
 	const setDate = (text: string) => {
 		dateText = text
 		changed()
+	}
+
+	/** The date box is drawn over the chip, unseen: a click anywhere on it opens the browser's picker. */
+	const openPicker = (input: HTMLInputElement) => {
+		try {
+			input.showPicker?.()
+		} catch {
+			// A browser that refuses (no user gesture, or no picker) still has the box itself.
+		}
 	}
 
 	const known = $derived(allCards.length > 0 ? allCards : cards)
@@ -596,77 +605,83 @@
 
 <div class="list-layout">
 	<div class="list-layout__main">
-		{#if cards.length === 0}
-			<button type="button" class="empty-add" data-action="add-card" onclick={() => onsheet({ kind: "pick" })}>
-				<b>+ {tr("purchaseList.addCard")}</b>
-				<small class="empty">{tr("purchaseList.noCards")}</small>
-			</button>
-		{:else}
-			<div class="row-panel lines">
-				{#each views as view (view.card.id)}
-					{@const card = view.card}
-					<button
-						type="button"
-						class="line"
-						data-card={card.id}
-						data-warn={view.warn ? "" : undefined}
-						data-action="open-card"
-						onclick={() => onsheet({ kind: "card", cardId: card.id })}>
-						{@render chip(card)}
-						<span class="what">
-							<CardIdLabel id={card.id} {card} {groups} {owners} />
-							<small data-tone={view.warn ? "warn" : undefined}>{detail(view)}</small>
-						</span>
-						<b class="sum" data-blank={view.total > 0 ? undefined : ""}>
-							{view.total > 0 ? formatAmount(view.total) : tr("purchaseList.row.noAmount")}
-						</b>
-						<SvgIcon name="chevron" />
-					</button>
-				{/each}
+		<div class="row-panel lines receipt">
+			<div class="when">
+				<label class="when-row" row>
+					<span class="when-label">{tr("purchaseList.date")}</span>
+					<span class="date-chip">
+						<SvgIcon name="calendar" />
+						<span class="date-text">{headerDate(effectiveDate, lang, true)}</span>
+						<input
+							type="date"
+							data-field="date"
+							aria-label={tr("purchaseList.date")}
+							value={dateText}
+							oninput={(e) => setDate(e.currentTarget.value)}
+							onclick={(e) => openPicker(e.currentTarget)}>
+					</span>
+				</label>
+				{#if passed}
+					<div class="note" data-warning="date-passed">
+						<span>{tr("purchaseList.warn.datePassed")}</span>
+						<button type="button" data-variant="quiet" data-action="to-today" onclick={() => setDate(today)}>
+							{tr("purchaseList.warn.toToday")}
+						</button>
+					</div>
+				{/if}
 			</div>
+			{#each views as view (view.card.id)}
+				{@const card = view.card}
+				<button
+					type="button"
+					class="line"
+					data-card={card.id}
+					data-warn={view.warn ? "" : undefined}
+					data-action="open-card"
+					onclick={() => onsheet({ kind: "card", cardId: card.id })}>
+					{@render chip(card)}
+					<span class="what">
+						<CardIdLabel id={card.id} {card} {groups} {owners} />
+						<small data-tone={view.warn ? "warn" : undefined}>{detail(view)}</small>
+					</span>
+					<b class="sum" data-blank={view.total > 0 ? undefined : ""}>
+						{view.total > 0 ? formatAmount(view.total) : tr("purchaseList.row.noAmount")}
+					</b>
+					<SvgIcon name="chevron" />
+				</button>
+			{/each}
 			<button type="button" class="add-row add-card" data-action="add-card" onclick={() => onsheet({ kind: "pick" })}>
 				<span class="add-mark"><SvgIcon name="plus" /></span>
-				<b class="what">{tr("purchaseList.addCard")}</b>
+				<span class="what">
+					<b>{tr("purchaseList.addCard")}</b>
+					{#if cards.length === 0}
+						<small>{tr("purchaseList.noCards")}</small>
+					{/if}
+				</span>
 			</button>
-		{/if}
+			<div class="receipt-foot" row>
+				<span class="foot-words" data-warned={summary ? "" : undefined}>{summary || countText}</span>
+				<b class="foot-total">{formatAmount(total)}</b>
+			</div>
+		</div>
 	</div>
 	<div class="list-layout__side">
-		<div class="when" data-place="start">
-			<label>
-				{tr("purchaseList.date")}
-				<input type="date" data-field="date" value={dateText} oninput={(e) => setDate(e.currentTarget.value)}>
-			</label>
-			{#if passed}
-				<div class="note" data-warning="date-passed">
-					<span>{tr("purchaseList.warn.datePassed")}</span>
-					<button type="button" data-variant="quiet" data-action="to-today" onclick={() => setDate(today)}>
-						{tr("purchaseList.warn.toToday")}
-					</button>
-				</div>
-			{/if}
-		</div>
 		{@render share?.(canSend)}
-		<div class="action-bar" row>
-			{#if summary}
-				<span class="summary warned">{summary}</span>
-			{:else}
-				<span class="summary">{countText}</span>
+		<div class="action-bar" data-bar="saves" row>
+			{#if ondraft}
+				<button
+					type="button"
+					data-variant="quiet"
+					data-action="save-draft"
+					disabled={!canDraft}
+					onclick={() => ondraft({ date: effectiveDate })}>
+					{tr("purchaseList.saveDraft")}
+				</button>
 			{/if}
-			<b class="total">{formatAmount(total)}</b>
 			<button type="button" data-action="mark-sent" disabled={!canSend} onclick={() => onsend({ date: effectiveDate })}>
 				<SvgIcon name="send" />{tr("purchaseList.markSent")}
 			</button>
 		</div>
-		{#if ondraft}
-			<button
-				type="button"
-				data-variant="quiet"
-				data-action="save-draft"
-				disabled={!canDraft}
-				onclick={() => ondraft({ date: effectiveDate })}>
-				{tr("purchaseList.saveDraft")}
-			</button>
-		{/if}
 		{@render side?.()}
 	</div>
 </div>
@@ -704,6 +719,96 @@
 		}
 	}
 
+	/* The receipt: the date, the rows, + Add a card and the total, one panel with a line
+	   between each (app.css's `.row-panel`). */
+	.receipt {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* The date line: its label at the start, the day in words on a sunken chip at the end. The
+	   browser's date box lies over the chip, unseen, so a tap anywhere on it picks a day. */
+	.when {
+		display: grid;
+		gap: var(--cc-space-2);
+		padding-block: var(--cc-space-3);
+	}
+
+	/* A row, not app.css's stacked label. */
+	.when .when-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cc-space-3);
+		font-size: var(--cc-text-sm);
+		color: var(--cc-text-muted);
+	}
+
+	.date-chip {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--cc-space-1);
+		padding: var(--cc-space-1) var(--cc-space-2);
+		font-size: var(--cc-text-sm);
+		font-weight: 600;
+		color: var(--cc-text);
+		white-space: nowrap;
+		background: var(--cc-surface-sunken);
+		border-radius: var(--cc-radius-xs);
+	}
+
+	.date-chip:hover {
+		background: var(--cc-accent-surface);
+	}
+
+	.date-chip:focus-within {
+		box-shadow: var(--cc-focus-ring-inset);
+	}
+
+	.date-chip :global(.icon) {
+		inline-size: var(--cc-text-sm);
+		block-size: var(--cc-text-sm);
+		color: var(--cc-accent);
+	}
+
+	.date-chip input {
+		position: absolute;
+		inset: 0;
+		inline-size: 100%;
+		block-size: 100%;
+		margin: 0;
+		padding: 0;
+		cursor: pointer;
+		opacity: 0;
+		border: 0;
+	}
+
+	/* The receipt's last line: the count (or what is wrong) and the total, large. */
+	.receipt-foot {
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--cc-space-3);
+		padding-block: var(--cc-space-3) var(--cc-space-4);
+	}
+
+	.foot-words {
+		font-size: var(--cc-text-sm);
+		color: var(--cc-text-muted);
+	}
+
+	.foot-words[data-warned] {
+		font-weight: 600;
+		color: var(--cc-warning);
+	}
+
+	.foot-total {
+		font-size: var(--cc-text-xl);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
 	/* The list: one row panel, a row per card that opens its sheet. */
 	.lines {
 		display: flex;
@@ -736,6 +841,11 @@
 		box-shadow: var(--line-bar), var(--line-ring), var(--line-ground);
 	}
 
+	/* After the reset above, so the line between rows holds. */
+	.lines > * + button.line {
+		border-top: var(--cc-border-width) solid var(--cc-border);
+	}
+
 	/* Hover is a quiet ground carried across the panel's side padding (DD-105, DD-109). */
 	.lines > button.line:hover {
 		background: var(--cc-surface-sunken);
@@ -751,11 +861,6 @@
 	.lines > button.line[data-warn] {
 		--line-bar: inset var(--cc-rule-width) 0 0 var(--cc-warning);
 		padding-inline-start: var(--cc-space-2);
-	}
-
-	/* After the reset above, so the line between rows holds. */
-	.lines > button.line + button.line {
-		border-top: var(--cc-border-width) solid var(--cc-border);
 	}
 
 	.what {
@@ -829,22 +934,25 @@
 		block-size: var(--cc-icon-size-sm);
 	}
 
-	/* + Add a card is the list's next row: the row panel's side padding and corners, the plus in
-	   a box the chip's size, and a card row's height (its padding, its two lines, the panel's
-	   borders), so the two line up. */
+	/* + Add a card is the receipt's next row: the plus in a box the chip's size, then the words,
+	   at a card row's height so the two line up. */
 	.add-card {
 		gap: var(--cc-space-3);
-		min-block-size: calc(
-			2 *
-			var(--cc-border-width) +
-			2 *
-			var(--cc-space-3) +
-			(var(--cc-text-md) + var(--cc-text-xs)) *
-			1.35
-		);
-		padding: var(--cc-space-3) var(--cc-space-4);
+		min-block-size: calc(2 * var(--cc-space-3) + (var(--cc-text-md) + var(--cc-text-xs)) * 1.35);
+		padding: var(--cc-space-3) 0;
 		font-size: var(--cc-text-md);
-		border-radius: var(--cc-radius-md);
+		white-space: normal;
+		border: 0;
+		border-block-start: var(--cc-border-width) solid var(--cc-border);
+		border-radius: 0;
+	}
+
+	.add-card:hover {
+		background: transparent;
+	}
+
+	.add-card small {
+		font-weight: 400;
 	}
 
 	.add-mark {
@@ -857,33 +965,13 @@
 		border-radius: var(--cc-radius-xs);
 	}
 
+	.add-card:hover .add-mark {
+		background: var(--cc-accent);
+		color: var(--cc-accent-text);
+	}
+
 	.add-card b {
 		font-weight: 650;
-	}
-
-	/* An empty list is one large target to add the first card. */
-	.empty-add {
-		display: grid;
-		gap: var(--cc-space-1);
-		align-self: stretch;
-		padding: var(--cc-space-5) var(--cc-space-4);
-		font-size: var(--cc-text-md);
-		color: var(--cc-text);
-		text-align: center;
-		white-space: normal;
-		cursor: pointer;
-		background: transparent;
-		border: calc(var(--cc-border-width) * 1.5) dashed var(--cc-border);
-		border-radius: var(--cc-radius-md);
-	}
-
-	.empty-add:hover {
-		background: var(--cc-surface-sunken);
-	}
-
-	.empty {
-		font-size: var(--cc-text-sm);
-		color: var(--cc-text-muted);
 	}
 
 	/* One card in the sheet: its name, its use, its orders, and the buttons at the foot. */
@@ -1017,10 +1105,6 @@
 
 	.step-actions button[data-variant="danger"] {
 		flex: 0 0 auto;
-	}
-
-	.when {
-		gap: var(--cc-space-3);
 	}
 
 	button[data-action="save-draft"]:disabled {

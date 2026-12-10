@@ -14,15 +14,16 @@
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
+	import Sheet from "#components/molecules/Sheet.svelte"
 	import SubHeaderBar from "#components/molecules/SubHeaderBar.svelte"
 	import ListAmounts from "#components/organisms/ListAmounts.svelte"
 	import ListElsewhere from "#components/organisms/ListElsewhere.svelte"
 	import { displayDate, headerDate, isValidDate, today } from "#lib/domain/date"
 	import { isReady, readyRows, roomFor } from "#lib/domain/home"
 	import { composeList, keptLines, lineAmount, listLines } from "#lib/domain/list-entry"
-	import { formatAmountInput } from "#lib/domain/money"
+	import { formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { plannedOf } from "#lib/domain/pay"
-	import { mergeLists } from "#lib/domain/purchase-list"
+	import { mergeCandidates, mergeLists } from "#lib/domain/purchase-list"
 	import { messageOf } from "#lib/i18n/error"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { browserBar } from "#lib/ui/address-bar"
@@ -39,7 +40,7 @@
 	import { browserShare, countWords, imageName, shareTable, shareText } from "#lib/ui/list-share"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
-	import { deleteDraftList, duplicateStoredList, storedDraft } from "#lib/ui/row-actions"
+	import { deleteDraftList, duplicateStoredList, mergeSameDayLists, storedDraft } from "#lib/ui/row-actions"
 	import { openRepository } from "#lib/ui/startup"
 	import { LISTS_ADDRESS } from "#lib/ui/tx-query"
 
@@ -126,7 +127,12 @@
 	let notes = $state.raw<Record<string, string[]>>({})
 	let status = $state.raw<ShareStatus | null>(null)
 	// A save waiting on its answer: the day already has `count` lists of the kind it would be.
-	let asking = $state.raw<{ list: { date: PlainDate; lines: ListLine[] }; send: boolean; count: number } | null>(null)
+	let asking = $state.raw<{
+		list: { date: PlainDate; lines: ListLine[] }
+		send: boolean
+		count: number
+		others: PurchaseList[]
+	} | null>(null)
 	let askRoot = $state<HTMLElement | undefined>()
 	let startupFailure = $state<(() => string) | null>(null)
 	let painted = $state(0)
@@ -362,9 +368,9 @@
 		const store = repo
 		if (!store || !data) return
 		if (merge === undefined) {
-			const count = sameDay(data.lists, list.date, send).length
-			if (count > 0) {
-				asking = { list, send, count }
+			const others = sameDay(data.lists, list.date, send)
+			if (others.length > 0) {
+				asking = { list, send, count: others.length, others }
 				await tick()
 				askRoot?.querySelector<HTMLElement>('[data-action="merge"]')?.focus()
 				return
@@ -400,6 +406,19 @@
 			merge ? "purchaseList.error.merge" : "purchaseList.error.save",
 		)
 		if (saved) navigate(after(landed))
+	}
+
+	/** The merge sheet's heading: the day that already has lists of this kind. */
+	const askHeading = $derived.by(() => {
+		void lang
+		return asking ? t("purchaseList.merge.heading", { date: displayDate(asking.list.date, getLocale()) }) : ""
+	})
+
+	/** A same-day list in the merge sheet: how many cards it holds. */
+	const otherCards = (other: PurchaseList) => {
+		void lang
+		const count = new Set(other.lines.map((line) => line.cardId)).size
+		return count === 1 ? t("counts.cards.one") : t("counts.cards.many", { count })
 	}
 
 	const askText = $derived.by(() => {
@@ -438,11 +457,44 @@
 		if (copy) navigate(listEditAddress(copy))
 	}
 
+	/**
+	 * _Merge_ (DD-220): the stored draft takes in the other drafts of its day, as the list panel's
+	 * does, then this page opens again on it. What was typed since it was stored is not part of it.
+	 */
+	const mergeStored = async () => {
+		const id = editingId
+		const store = repo
+		if (!id || !store) return
+		let merged = false
+		await page.guard(async () => {
+			await mergeSameDayLists(store, id)
+			merged = true
+		}, "purchaseList.error.merge")
+		if (merged) navigate(listEditAddress(id))
+	}
+
+	/** How many other drafts share the stored draft's day. */
+	const others = $derived.by(() => {
+		const stored = data?.lists.find((l) => l.id === editingId)
+		return stored && data ? mergeCandidates(stored, data.lists).length : 0
+	})
+
 	/** A draft's ⋯ menu in the sub-header. */
 	const menuItems = $derived.by((): MoreItem[] => {
 		void lang
+		const merge: MoreItem[] =
+			others > 0
+				? [
+						{
+							action: "merge",
+							label: others === 1 ? t("row.merge.one") : t("row.merge.many", { count: others }),
+							onselect: () => void mergeStored(),
+						},
+					]
+				: []
 		return [
 			{ action: "duplicate", label: t("row.duplicate"), onselect: () => void duplicate() },
+			...merge,
 			{
 				action: "delete-draft",
 				label: t("purchaseList.deleteDraft"),
@@ -502,24 +554,35 @@
 
 {#snippet mergeAsk()}
 	{#if asking}
-		<div class="merge-ask" data-merge-ask bind:this={askRoot}>
-			<p>{askText}</p>
-			<button type="button" data-action="merge" onclick={() => asking && save(asking.list, asking.send, true)}>
-				{tr("purchaseList.merge")}
-			</button>
-			<button
-				type="button"
-				data-variant="quiet"
-				data-action="keep-separate"
-				onclick={() => asking && save(asking.list, asking.send, false)}>
-				{tr("purchaseList.keepSeparate")}
-			</button>
-		</div>
+		<Sheet heading={askHeading} onclose={() => (asking = null)}>
+			<div class="merge-ask" data-merge-ask bind:this={askRoot}>
+				<p>{askText}</p>
+				<ul class="row-panel merge-lists">
+					{#each asking.others as other (other.id)}
+						<li row>
+							<span>{otherCards(other)}</span>
+							<b>{formatAmount(other.lines.reduce((sum, line) => sum + line.amount, 0))}</b>
+						</li>
+					{/each}
+				</ul>
+				<button type="button" data-action="merge" onclick={() => asking && save(asking.list, asking.send, true)}>
+					{tr("purchaseList.merge")}
+				</button>
+				<button
+					type="button"
+					data-variant="quiet"
+					data-action="keep-separate"
+					onclick={() => asking && save(asking.list, asking.send, false)}>
+					{tr("purchaseList.keepSeparate")}
+				</button>
+			</div>
+		</Sheet>
 	{/if}
 {/snippet}
 
 {#snippet sendBlock(ready: boolean)}
 	<div class="list-send">
+		<h2>{tr("purchaseList.sendTitle")}</h2>
 		{#if share.copy || share.saveImage}
 			<div class="list-share">
 				{#if share.copy}
@@ -608,13 +671,47 @@
 		}
 	}
 
-	/* The question before a save that could merge: its words, then Merge and Keep separate. */
+	/* The share block's name: the step it is, small, as a section's label. */
+	.list-send h2 {
+		margin: 0;
+		font-size: var(--cc-text-sm);
+		font-weight: 600;
+		color: var(--cc-text-muted);
+	}
+
+	/* The question before a save that could merge: its words, the lists it would merge, then
+	   Merge and Keep separate, each the sheet's width. */
 	.merge-ask {
 		display: grid;
-		gap: var(--cc-space-2);
-		padding: var(--cc-space-3);
+		gap: var(--cc-space-3);
+	}
+
+	.merge-ask p {
+		margin: 0;
+		color: var(--cc-text-muted);
+	}
+
+	.merge-lists {
+		margin: 0;
+		list-style: none;
+	}
+
+	.merge-lists li {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--cc-space-3);
+		padding-block: var(--cc-space-2);
 		font-size: var(--cc-text-sm);
-		background: var(--cc-surface-sunken);
-		border-radius: var(--cc-radius-sm);
+	}
+
+	.merge-lists b {
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	.merge-ask button {
+		justify-content: center;
+		padding-block: var(--cc-space-3);
 	}
 </style>

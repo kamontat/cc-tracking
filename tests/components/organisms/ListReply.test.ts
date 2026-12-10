@@ -1,5 +1,6 @@
 import type { Card, LimitGroup, ListLine, OwnerRecord, PurchaseList } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { createRawSnippet, flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
 import { afterEach, expect, test } from "vitest"
@@ -97,14 +98,19 @@ const show = async (list: PurchaseList = w1, extra: Record<string, unknown> = {}
 
 const root = document.body
 const flat = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, " ").trim() ?? ""
-const row = (id: string) => root.querySelector(`.lines > button.line[data-card="${id}"]`) as HTMLButtonElement | null
-const rows = () => [...root.querySelectorAll(".lines > button.line")].map((el) => el.getAttribute("data-card"))
+const row = (id: string) => root.querySelector<HTMLElement>(`.lines > .line[data-card="${id}"]`)
+const rows = () => [...root.querySelectorAll(".lines > .line[data-card]")].map((el) => el.getAttribute("data-card"))
+/** The part of a row that opens its card's sheet. */
+const opener = (id: string) => row(id)?.querySelector<HTMLButtonElement>('button[data-action="open-card"]') ?? null
+/** A row's own Made or Not made, answering every order of its card at once. */
+const quick = (id: string, which: "made" | "not-made") =>
+	row(id)?.querySelector<HTMLButtonElement>(`.quick button[data-answer="${which}"]`) ?? null
 const sheetOf = (id: string) => root.querySelector<HTMLElement>(`dialog .card-step[data-card="${id}"]`)
 
 /** Opens a card's sheet from its row, unless it is open already. */
 const open = async (id: string) => {
 	if (!sheetOf(id)) {
-		const target = row(id)
+		const target = opener(id)
 		if (!target) throw new Error(`no row for ${id}`)
 		target.click()
 		await settle()
@@ -151,10 +157,12 @@ const typeInto = async (input: HTMLInputElement | null, text: string) => {
 
 test("the list is a row per card in one row panel, and no sheet is open at first", async () => {
 	await show()
-	expect(flat(root.querySelector(".list-layout__main p.note"))).toBe(
-		"Open each card to record whether it was made. Change the amount if the real one differs.",
+	const head = root.querySelector(".list-layout__main .row-panel.lines > .reply-head")
+	expect(flat(head?.querySelector(".progress-words"))).toBe("0 of 3 answered")
+	expect(flat(head?.querySelector(".note"))).toBe(
+		"Mark each card made or not. Tap a card to change the amount or add a note.",
 	)
-	expect(root.querySelector(".list-layout__main .row-panel.lines")).toBeInstanceOf(HTMLElement)
+	expect(head?.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("0")
 	expect(rows()).toEqual(["A", "B", "C"])
 	expect(root.querySelector("dialog")).toBeNull()
 	expect(flat(row("A")?.querySelector(".what small"))).toBe("Not answered")
@@ -164,7 +172,7 @@ test("the list is a row per card in one row panel, and no sheet is open at first
 
 test("a row opens its card's sheet, and Done closes it", async () => {
 	await show()
-	row("B")?.click()
+	opener("B")?.click()
 	await settle()
 	expect(sheetOf("B")).toBeInstanceOf(HTMLElement)
 	// The compact sheet: the payment sheet's width, not the builder's wide one.
@@ -189,6 +197,13 @@ test("the sheet steps to the card before or after", async () => {
 	expect(sheetOf("B")).toBeInstanceOf(HTMLElement)
 })
 
+test("the sheet's heading names the card's holder after its words", async () => {
+	await show(w1, { cards: [{ ...card("A"), supplementary: true, owner: "RI" }, card("B")] })
+	const heading = (await open("A")).closest("dialog")?.querySelector("h2")
+	expect(flat(heading?.querySelector(".holder"))).toBe("RI")
+	expect(heading?.lastElementChild?.classList.contains("holder")).toBe(true)
+})
+
 test("a card alone on the list has no place to step to", async () => {
 	await show({ ...w1, lines: [{ cardId: "A", amount: 100 }] })
 	expect((await open("A")).querySelector(".position")).toBeNull()
@@ -210,11 +225,16 @@ test("save waits for every answer", async () => {
 	expect(root.querySelector(".action-bar .summary")?.classList.contains("warned")).toBe(true)
 })
 
-test("Made and Not made are one toggle: quiet buttons with an icon each, the pressed one marked", async () => {
+test("Made and Not made are the row's small toggle: quiet icon buttons named by aria-label, the pressed one marked", async () => {
 	await show()
 	const made = await answerButton("A", "made")
 	const notMade = await answerButton("A", "not-made")
-	expect(made.closest("fieldset.pair.toggle")).toBeInstanceOf(HTMLElement)
+	expect(made.closest("fieldset.pair.toggle.small")).toBeInstanceOf(HTMLElement)
+	// It heads the order, beside what the order is.
+	expect(made.closest(".order-top")).toBeInstanceOf(HTMLElement)
+	// Worded as well as drawn, so the sheet's toggle stands out from the row's.
+	expect(flat(made)).toBe("Made")
+	expect(flat(notMade)).toBe("Not made")
 	expect(made.getAttribute("data-variant")).toBe("quiet")
 	expect(notMade.getAttribute("data-variant")).toBe("quiet")
 	expect(made.querySelector("svg.icon")).toBeInstanceOf(SVGElement)
@@ -225,17 +245,27 @@ test("Made and Not made are one toggle: quiet buttons with an icon each, the pre
 	expect((await answerButton("A", "not-made")).getAttribute("data-variant")).toBe("quiet")
 })
 
-test("the planned and real figures sit side by side, the real one the box to type in once made", async () => {
+test("the amount paid fills the order, the plan under it says how it compares", async () => {
 	await show()
-	const figure = async (name: string) => flat((await orderOf("A")).querySelector(`.figures [data-figure="${name}"]`))
-	expect(await figure("planned")).toBe("Planned ฿12,500.00")
-	expect(await figure("real")).toBe("Real amount —")
+	const order = () => orderOf("A")
+	const real = async () => (await order()).querySelector<HTMLElement>('[data-figure="real"]')
+	const under = async () => flat((await order()).querySelector(".under"))
+	// One order: the line above the amount names it.
+	expect(flat((await order()).querySelector(".order-top .amount-label"))).toBe("Amount paid")
+	// Not answered: the plan, dimmed, nothing to type yet.
+	expect(flat(await real())).toBe("฿12,500.00")
+	expect((await real())?.hasAttribute("data-unmade")).toBe(false)
+	expect(await under()).toBe("Original ฿12,500.00 Not answered")
 	await answer("A", "not-made")
-	expect(await figure("real")).toBe("Real amount Not made")
+	expect((await real())?.hasAttribute("data-unmade")).toBe(true)
+	expect((await real())?.querySelector("s")).toBeInstanceOf(HTMLElement)
+	expect(await under()).toBe("Original ฿12,500.00 Not made · nothing is recorded")
 	await answer("A", "made")
-	expect((await orderOf("A")).querySelector('.figures [data-figure="real"] [data-field="actual"]')).toBeInstanceOf(
-		HTMLInputElement,
-	)
+	const input = (await real())?.querySelector<HTMLInputElement>('[data-field="actual"]')
+	expect(input).toBeInstanceOf(HTMLInputElement)
+	expect(input?.getAttribute("aria-label")).toBe("Amount paid")
+	expect(await under()).toBe("Original ฿12,500.00 As planned")
+	expect((await order()).querySelector(".under .badge")).toBeInstanceOf(HTMLElement)
 })
 
 test("a real amount off the plan offers the planned one back", async () => {
@@ -244,7 +274,12 @@ test("a real amount off the plan offers the planned one back", async () => {
 	expect((await orderOf("A")).querySelector('[data-action="use-planned"]')).toBeNull()
 	await typeInto(await actual("A"), "13000")
 	const use = (await orderOf("A")).querySelector<HTMLButtonElement>('[data-action="use-planned"]')
-	expect(flat(use)).toBe("Use planned ฿12,500.00")
+	expect(flat(use)).toBe("Use")
+	expect(use?.closest(".under")).toBeInstanceOf(HTMLElement)
+	// A link on the plan's line, not a button's box beside it.
+	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListReply.svelte`, "utf8")
+	expect(source).toMatch(/\.plan\s*\{[^}]*align-items: baseline/)
+	expect(source).toMatch(/\.plan button\s*\{[^}]*min-block-size: 0/)
 	expect(use?.getAttribute("data-variant")).toBe("quiet")
 	use?.click()
 	await settle()
@@ -423,15 +458,63 @@ test("the card chip wears its group's colour", async () => {
 	expect(row("A")?.querySelector(".mini")?.getAttribute("data-g")).toBe("teal")
 })
 
-test("the move checkbox and Save sit in the side panel, the rows in the main column", async () => {
+test("the move checkbox closes the receipt; Save sits in the side panel", async () => {
 	await show()
 	await answer("B", "not-made")
 	await done()
 	const main = root.querySelector(".list-layout > .list-layout__main")
 	const side = root.querySelector(".list-layout > .list-layout__side")
-	expect(main?.querySelectorAll("button.line")).toHaveLength(3)
-	expect(side?.querySelector('[data-field="move"]')).toBeInstanceOf(HTMLElement)
+	expect(main?.querySelectorAll(".line[data-card]")).toHaveLength(3)
+	expect(main?.querySelector('.row-panel.lines > .move:last-child [data-field="move"]')).toBe(move())
 	expect(side?.querySelector('.action-bar [data-action="save-reply"]')).toBeInstanceOf(HTMLElement)
+})
+
+test("a row's toggle is the small one, its sum on the line of the row's words", async () => {
+	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListReply.svelte`, "utf8")
+	// Two rows on the row: the name beside the toggle, the words beside the sum (checked by eye).
+	expect(source).toMatch(/\.lines > \.line\s*\{[^}]*grid-template-areas:\s*"open toggle"\s*"open sum"/)
+	expect(source).toMatch(/\.toggle\.quick button\s*\{[^}]*padding: 0 var\(--cc-space-2\)/)
+	// The sheet's toggle: worded, between the row's and a full control in size.
+	expect(source).toMatch(/\.toggle\.small button\s*\{[^}]*font-size: var\(--cc-text-sm\)/)
+	expect(source).not.toMatch(/\.toggle\.small button\s*\{[^}]*--cc-control-size/)
+})
+
+test("a row answers its card at once: Made marks every order made, Not made every one not", async () => {
+	const { seen } = await show({
+		...w1,
+		lines: [
+			{ cardId: "B", amount: 1_000_00 },
+			{ cardId: "A", amount: 500_00 },
+			{ cardId: "B", amount: 2_000_00 },
+		],
+	})
+	expect(quick("B", "made")?.getAttribute("aria-label")).toBe("Made: Card B")
+	expect(quick("B", "not-made")?.getAttribute("aria-label")).toBe("Not made: Card B")
+	expect(quick("B", "made")?.getAttribute("aria-pressed")).toBe("false")
+	quick("B", "made")?.click()
+	await settle()
+	// Answering on the row opens no sheet.
+	expect(root.querySelector("dialog")).toBeNull()
+	expect(quick("B", "made")?.getAttribute("aria-pressed")).toBe("true")
+	expect(flat(row("B")?.querySelector(".what small"))).toBe("2 orders · Made")
+	expect(flat(row("B")?.querySelector(".sum"))).toBe("฿3,000.00")
+	expect(flat(root.querySelector(".progress-words"))).toBe("2 of 3 answered")
+	quick("A", "not-made")?.click()
+	await settle()
+	expect(quick("A", "not-made")?.getAttribute("aria-pressed")).toBe("true")
+	expect(row("A")?.querySelector('[role="progressbar"]')).toBeNull()
+	expect(root.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("3")
+	// One order changed in the sheet leaves the row answered neither way.
+	await answer("B", "not-made", 1)
+	await done()
+	expect(quick("B", "made")?.getAttribute("aria-pressed")).toBe("false")
+	expect(quick("B", "not-made")?.getAttribute("aria-pressed")).toBe("false")
+	saveButton().click()
+	expect(seen.at(-1)?.lines).toEqual([
+		{ cardId: "B", amount: 1_000_00, made: true },
+		{ cardId: "A", amount: 500_00, made: false },
+		{ cardId: "B", amount: 2_000_00, made: false },
+	])
 })
 
 test("the side panel takes the page's own actions after Save", async () => {
@@ -497,8 +580,8 @@ test("a card's orders share its row and its sheet, each answered on its own", as
 	const sheet = await open("B")
 	expect([...sheet.querySelectorAll(".order-head")].map(flat)).toEqual(["Order 1", "Order 2"])
 	expect([...sheet.querySelectorAll('[data-figure="planned"]')].map(flat)).toEqual([
-		"Planned ฿1,000.00",
-		"Planned ฿2,000.00",
+		"Original ฿1,000.00",
+		"Original ฿2,000.00",
 	])
 	await answer("B", "not-made", 0)
 	await done()

@@ -1337,6 +1337,28 @@ a:any-link:hover {
 	}
 }
 
+/* The builder's bar holds only its two saves (the total is the receipt's): on a phone one row,
+   Mark as sent taking the width Save as draft leaves; from 900px Mark as sent over Save as draft. */
+.list-layout .action-bar[data-bar="saves"] {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: var(--cc-space-2);
+	padding: var(--cc-space-2);
+}
+
+.page .list-layout .action-bar[data-bar="saves"] [data-action="mark-sent"] {
+	flex: 1 1 auto;
+	justify-content: center;
+}
+
+@media (min-width: 900px) {
+	.list-layout__side .action-bar[data-bar="saves"] {
+		flex-direction: column-reverse;
+		align-items: stretch;
+		padding: 0;
+	}
+}
+
 /*
  * A page's error with a way to try again (the `ErrorBanner` molecule): a danger panel. Its quiet
  * button takes `.page button`'s look.

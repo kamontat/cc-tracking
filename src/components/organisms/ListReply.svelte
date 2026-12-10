@@ -12,7 +12,7 @@
 	import { lineAmount, withNote } from "#lib/domain/list-entry"
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardLine, cardName, groupColor } from "#lib/ui/card-label"
+	import { cardHolder, cardLine, cardName, groupColor } from "#lib/ui/card-label"
 
 	/**
 	 * The spender's reply to a sent list, drawn as the builder is (DD-195): a row per card in one
@@ -128,6 +128,8 @@
 		if (noted.length > 0) parts.push(noted.join(", "))
 		const pending = done < indexes.length
 		const unmade = !pending && made.length === 0
+		// The row's own toggle: pressed only when every order is answered the same way.
+		const state = !pending && made.length === indexes.length ? "made" : unmade ? "not-made" : null
 		return {
 			cardId,
 			indexes,
@@ -135,6 +137,7 @@
 			pending,
 			unmade,
 			bad,
+			state,
 			// What was made once every order is answered; until then, or when nothing was, the plan.
 			sum: pending || unmade ? planned : madeTotal,
 			detail: parts.join(" · "),
@@ -169,6 +172,12 @@
 	}
 
 	/** A card's `id) name`, re-read when the language changes (a missing card's dash is translated). */
+	/** The open card's holder, named in the sheet's heading after the card (RD-30). */
+	const sheetHolder = $derived.by(() => {
+		const card = sheet ? byId.get(sheet) : undefined
+		return card ? cardHolder(card, groups, owners) : null
+	})
+
 	const panelLabel = (id: string) => {
 		void lang
 		return cardLine(id, byId.get(id), { short: true })
@@ -192,6 +201,11 @@
 		await tick()
 		const order = list.lines.slice(0, index).filter((l) => l.cardId === list.lines[index]?.cardId).length
 		stepRoot?.querySelector<HTMLInputElement>(`[data-order="${order}"] [data-field="actual"]`)?.focus()
+	}
+
+	/** A row's own Made or Not made: every order of its card answered at once, the sheet left shut. */
+	const answerCard = (indexes: number[], made: boolean) => {
+		answers = answers.map((answer, i) => (indexes.includes(i) ? { ...answer, made } : answer))
 	}
 
 	/** Plays the sheet's exit, then closes it; at once with no sheet. */
@@ -274,67 +288,77 @@
 			{@const amount = real(index)}
 			{@const diff = amount === null ? 0 : amount - planned}
 			<div class="order" data-order={order}>
-				{#if many}
-					<div class="order-head">{tr("purchaseList.order", { n: order + 1 })}</div>
-				{/if}
-				<fieldset class="pair toggle" aria-label={tr("reply.wasMade")}>
-					<button
-						type="button"
-						data-variant="quiet"
-						data-answer="made"
-						aria-pressed={answer.made === true ? "true" : "false"}
-						onclick={() => answerMade(index)}>
-						<SvgIcon name="check" />{tr("reply.made")}
-					</button>
-					<button
-						type="button"
-						data-variant="quiet"
-						data-answer="not-made"
-						aria-pressed={answer.made === false ? "true" : "false"}
-						onclick={() => setAnswer(index, { made: false })}>
-						<SvgIcon name="close" />{tr("reply.notMade")}
-					</button>
-				</fieldset>
-				<div class="figures">
-					<div data-figure="planned">
-						<small>{tr("reply.figure.planned")}</small>
-						<b>{formatAmount(planned)}</b>
-					</div>
-					{#if answer.made === true}
-						<label data-figure="real">
-							<small>{tr("reply.actual")}</small>
-							<span class="amount-box amount-in" data-bad={amount === null ? "" : undefined}>
-								<span aria-hidden="true">฿</span>
-								<input
-									inputmode="decimal"
-									enterkeyhint="done"
-									data-field="actual"
-									value={answer.text}
-									{@attach typed(index, "text")}
-									onkeydown={onEnter}>
-							</span>
-						</label>
+				<div class="order-top" row>
+					{#if many}
+						<span class="order-head">{tr("purchaseList.order", { n: order + 1 })}</span>
 					{:else}
-						<div data-figure="real" data-answer={answer.made === false ? "not-made" : undefined}>
-							<small>{tr("reply.actual")}</small>
-							<b>{answer.made === false ? tr("reply.notMade") : "—"}</b>
-						</div>
+						<span class="amount-label">{tr("reply.actual")}</span>
 					{/if}
-				</div>
-				{#if answer.made === true && amount === null}
-					<p class="error">{tr("quickAdd.error.badAmount")}</p>
-				{:else if answer.made === true && diff !== 0}
-					<div class="off-plan" row>
-						<p class="diff">{diffText(diff)}</p>
+					<fieldset class="pair toggle small" aria-label={tr("reply.wasMade")}>
 						<button
 							type="button"
 							data-variant="quiet"
-							data-action="use-planned"
-							onclick={() => setAnswer(index, { text: formatAmountInput(planned) })}>
-							{tr("reply.usePlanned", { amount: formatAmount(planned) })}
+							data-answer="made"
+							aria-pressed={answer.made === true ? "true" : "false"}
+							onclick={() => answerMade(index)}>
+							<SvgIcon name="check" />{tr("reply.made")}
 						</button>
+						<button
+							type="button"
+							data-variant="quiet"
+							data-answer="not-made"
+							aria-pressed={answer.made === false ? "true" : "false"}
+							onclick={() => setAnswer(index, { made: false })}>
+							<SvgIcon name="close" />{tr("reply.notMade")}
+						</button>
+					</fieldset>
+				</div>
+				{#if answer.made === true}
+					<label class="amount-box amount-in" data-figure="real" data-bad={amount === null ? "" : undefined}>
+						<span aria-hidden="true">฿</span>
+						<input
+							inputmode="decimal"
+							enterkeyhint="done"
+							data-field="actual"
+							aria-label={tr("reply.actual")}
+							value={answer.text}
+							{@attach typed(index, "text")}
+							onkeydown={onEnter}>
+					</label>
+				{:else}
+					<div class="amount-big" data-figure="real" data-unmade={answer.made === false ? "" : undefined}>
+						{#if answer.made === false}
+							<s>{formatAmount(planned)}</s>
+						{:else}
+							<b>{formatAmount(planned)}</b>
+						{/if}
 					</div>
 				{/if}
+				<div class="under" row>
+					<span class="plan">
+						<span data-figure="planned">{tr("reply.figure.planned")} {formatAmount(planned)}</span>
+						{#if answer.made === true && amount !== null && diff !== 0}
+							<button
+								type="button"
+								data-variant="quiet"
+								data-action="use-planned"
+								onclick={() => setAnswer(index, { text: formatAmountInput(planned) })}>
+								{tr("reply.usePlanned")}
+							</button>
+						{/if}
+					</span>
+					{#if answer.made === true && amount === null}
+						<p class="error">{tr("quickAdd.error.badAmount")}</p>
+					{:else if answer.made === true && diff !== 0}
+						<p class="badge diff">{diffText(diff)}</p>
+					{:else if answer.made === true}
+						<span class="badge">{tr("reply.asPlanned")}</span>
+					{:else if answer.made === false}
+						<span class="state">{tr("reply.notMadeNote")}</span>
+					{:else}
+						<span class="state">{tr("reply.row.unanswered")}</span>
+					{/if}
+				</div>
 				<label class="line-note">
 					{tr("purchaseList.noteLabel")}
 					<input
@@ -356,42 +380,72 @@
 
 <div class="list-layout list-reply">
 	<div class="list-layout__main">
-		<p class="note">{tr("reply.hint")}</p>
 		<div class="row-panel lines">
+			<div class="reply-head">
+				<b class="progress-words">{tr("reply.progress", { answered, count: list.lines.length })}</b>
+				<div
+					class="progress"
+					role="progressbar"
+					aria-label={tr("reply.progress", { answered, count: list.lines.length })}
+					aria-valuemin="0"
+					aria-valuemax={list.lines.length}
+					aria-valuenow={answered}>
+					<i style:inline-size="{list.lines.length === 0 ? 0 : (answered / list.lines.length) * 100}%"></i>
+				</div>
+				<p class="note">{tr("reply.hint")}</p>
+			</div>
 			{#each views as view (view.cardId)}
-				<button
-					type="button"
-					class="line"
-					data-card={view.cardId}
-					data-warn={view.bad ? "" : undefined}
-					data-action="open-card"
-					onclick={() => onsheet(view.cardId)}>
-					{@render chip(view.cardId, view.card)}
-					<span class="what">
-						<CardIdLabel id={view.cardId} card={view.card} {groups} {owners} />
-						<small data-tone={view.bad ? "warn" : undefined}>{view.detail}</small>
+				{@const name = cardName(view.cardId, view.card)}
+				<div class="line" data-card={view.cardId} data-warn={view.bad ? "" : undefined}>
+					<button type="button" class="open" data-action="open-card" onclick={() => onsheet(view.cardId)}>
+						{@render chip(view.cardId, view.card)}
+						<span class="what">
+							<CardIdLabel id={view.cardId} card={view.card} {groups} {owners} />
+							<small data-tone={view.bad ? "warn" : undefined}>{view.detail}</small>
+						</span>
+					</button>
+					<span class="answer">
+						<fieldset class="toggle quick" aria-label={tr("reply.wasMade")}>
+							<button
+								type="button"
+								data-variant="quiet"
+								data-answer="made"
+								aria-label={tr("reply.madeFor", { card: name })}
+								aria-pressed={view.state === "made" ? "true" : "false"}
+								onclick={() => answerCard(view.indexes, true)}>
+								<SvgIcon name="check" />
+							</button>
+							<button
+								type="button"
+								data-variant="quiet"
+								data-answer="not-made"
+								aria-label={tr("reply.notMadeFor", { card: name })}
+								aria-pressed={view.state === "not-made" ? "true" : "false"}
+								onclick={() => answerCard(view.indexes, false)}>
+								<SvgIcon name="close" />
+							</button>
+						</fieldset>
+						<b class="sum" data-pending={view.pending ? "" : undefined} data-unmade={view.unmade ? "" : undefined}>
+							{formatAmount(view.sum)}
+						</b>
 					</span>
-					<b class="sum" data-pending={view.pending ? "" : undefined} data-unmade={view.unmade ? "" : undefined}>
-						{formatAmount(view.sum)}
-					</b>
-					<SvgIcon name="chevron" />
-				</button>
+				</div>
 			{/each}
+			{#if unmade.length > 0}
+				<label class="move">
+					<input
+						type="checkbox"
+						data-field="move"
+						checked={moveUnmade}
+						onchange={(e) => {
+							moveUnmade = e.currentTarget.checked
+						}}>
+					{moveText}
+				</label>
+			{/if}
 		</div>
 	</div>
 	<div class="list-layout__side">
-		{#if unmade.length > 0}
-			<label class="move">
-				<input
-					type="checkbox"
-					data-field="move"
-					checked={moveUnmade}
-					onchange={(e) => {
-						moveUnmade = e.currentTarget.checked
-					}}>
-				{moveText}
-			</label>
-		{/if}
 		<div class="action-bar" row>
 			<span class="summary" class:warned={!allAnswered}>{summary}</span>
 			<b class="total">{formatAmount(total)}</b>
@@ -409,6 +463,11 @@
 			<span class="mini" data-g={groupColor(sheetView.card, groups) ?? undefined} aria-hidden="true"
 				>{sheetView.card?.last4 ?? ""}</span
 			>
+		{/snippet}
+		{#snippet trail()}
+			{#if sheetHolder}
+				<span class="holder">{sheetHolder}</span>
+			{/if}
 		{/snippet}
 		{@render cardStep(sheetView)}
 	</Sheet>
@@ -431,28 +490,66 @@
 		margin: 0;
 	}
 
-	.list-layout__main > .note {
-		padding: var(--cc-space-3) var(--cc-space-4);
-		font-size: var(--cc-text-sm);
-		color: var(--cc-text);
-		background: var(--cc-surface-sunken);
-		border-radius: var(--cc-radius-sm);
+	/* The receipt's head: how many lines are answered, a bar of it, and what to do. */
+	.reply-head {
+		display: grid;
+		gap: var(--cc-space-2);
+		padding-block: var(--cc-space-3);
 	}
 
-	/* The list: one row panel, a row per card that opens its sheet. */
+	.progress {
+		block-size: var(--cc-space-2);
+		overflow: hidden;
+		background: var(--cc-surface-sunken);
+		border-radius: var(--cc-radius-pill);
+	}
+
+	.progress i {
+		display: block;
+		block-size: 100%;
+		background: var(--cc-accent);
+		border-radius: inherit;
+		transition: inline-size 0.2s ease;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.progress i {
+			transition: none;
+		}
+	}
+
+	.reply-head .note {
+		font-size: var(--cc-text-sm);
+		color: var(--cc-text-muted);
+	}
+
+	/* The list: one row panel, a row per card. The card's chip and words open its sheet; its own
+	   Made / Not made and what it adds up to sit at the end. */
 	.lines {
 		display: flex;
 		flex-direction: column;
 		overflow: clip;
 	}
 
-	.lines > button.line {
+	/* Two lines beside the card's words: its toggle by the name, its sum by the muted line. */
+	.lines > .line {
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto auto;
+		grid-template-areas:
+			"open toggle"
+			"open sum";
+		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
-		align-self: stretch;
-		gap: var(--cc-space-3);
+		gap: 0 var(--cc-space-3);
 		padding: var(--cc-space-3) 0;
+	}
+
+	.line > .open {
+		grid-area: open;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: var(--cc-space-3);
+		padding: 0;
 		font-size: var(--cc-text-md);
 		font-weight: 400;
 		line-height: var(--cc-leading);
@@ -465,27 +562,26 @@
 		border-radius: 0;
 	}
 
-	/* Hover is a quiet ground carried across the panel's side padding (DD-105, DD-109). */
-	.lines > button.line:hover {
+	/* Hover is a quiet ground across the row and the panel's side padding (DD-105, DD-109). */
+	.lines > .line:has(> .open:hover) {
 		background: var(--cc-surface-sunken);
 		box-shadow:
 			calc(var(--cc-space-4) * -1) 0 0 var(--cc-surface-sunken),
 			var(--cc-space-4) 0 0 var(--cc-surface-sunken);
 	}
 
-	.lines > button.line:focus-visible {
+	.line > .open:focus-visible {
 		box-shadow: var(--cc-focus-ring-inset);
 	}
 
 	/* A row with a real amount that is not money: an amber bar at its start, beside the words (UI-07). */
-	.lines > button.line[data-warn] {
+	.lines > .line[data-warn] {
 		box-shadow: inset var(--cc-rule-width) 0 0 var(--cc-warning);
 		padding-inline-start: var(--cc-space-2);
 	}
 
-	/* After the reset above, so the line between rows holds. */
-	.lines > button.line + button.line {
-		border-top: var(--cc-border-width) solid var(--cc-border);
+	.answer {
+		display: contents;
 	}
 
 	.what {
@@ -529,12 +625,13 @@
 		text-decoration: line-through;
 	}
 
-	/* The row's chevron points the way it opens: to the side, into the sheet. */
-	.line :global(.icon) {
-		inline-size: var(--cc-icon-size-sm);
-		block-size: var(--cc-icon-size-sm);
-		color: var(--cc-text-muted);
-		transform: rotate(-90deg);
+	/* The sum on the muted line's line: its size and height. */
+	.answer .sum {
+		grid-area: sum;
+		justify-self: end;
+		align-self: start;
+		font-size: var(--cc-text-xs);
+		line-height: 1.35;
 	}
 
 	/* One card in the sheet: where it is on the list, its orders, and Done at the foot. One track
@@ -634,68 +731,79 @@
 		border-color: var(--cc-danger);
 	}
 
-	/* Planned beside the real amount: a caption over a box each, of one height. The real one is
-	   app.css's amount field once made, and a box of its width before, so nothing moves when the
-	   order is answered; the planned one is as wide as its figure. A planned figure too wide for
-	   both on one line puts the real one under it. */
-	.figures {
-		display: flex;
-		flex-direction: row;
-		flex-wrap: wrap;
-		gap: var(--cc-space-2);
-	}
-
-	.figures > * {
-		display: flex;
-		flex-direction: column;
-		gap: var(--cc-space-1);
-		min-inline-size: 0;
-	}
-
-	.figures small {
-		font-size: var(--cc-text-xs);
-		color: var(--cc-text-muted);
-	}
-
-	.figures b {
-		display: flex;
-		align-items: center;
-		block-size: calc(var(--cc-amount-height) + 2 * var(--cc-border-width));
-		padding: 0 var(--cc-space-3);
-		font-size: var(--cc-text-xl);
-		line-height: 1;
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-		color: var(--cc-text-muted);
-		background: var(--cc-surface-sunken);
-		border: var(--cc-border-width) solid transparent;
-		border-radius: var(--cc-radius-sm);
-	}
-
-	.figures [data-figure="real"] b {
-		min-inline-size: calc(var(--cc-amount-width) + 3 * var(--cc-space-3));
-	}
-
-	.figures [data-answer="not-made"] b {
-		color: var(--cc-danger);
-	}
-
-	.off-plan {
-		flex-wrap: wrap;
+	/* What the order is (or _Amount paid_) with its small toggle, then the amount the width of the
+	   sheet, then the plan and how the amount compares on one line under it (option A). */
+	.order-top {
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--cc-space-2);
 	}
 
-	.off-plan button {
-		padding: var(--cc-space-1) var(--cc-space-2);
-		font-size: var(--cc-text-xs);
+	.amount-label {
+		font-size: var(--cc-text-sm);
+		color: var(--cc-text-muted);
 	}
 
-	.diff {
+	.amount-big {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		block-size: calc(var(--cc-amount-height) + 2 * var(--cc-border-width));
+		padding: 0 var(--cc-space-3);
+		font-size: var(--cc-text-xl);
+		font-variant-numeric: tabular-nums;
+		color: var(--cc-text-muted);
+		background: var(--cc-surface-sunken);
+		border: var(--cc-border-width) solid var(--cc-border);
+		border-radius: var(--cc-radius-sm);
+	}
+
+	.amount-big[data-unmade] {
+		font-weight: 600;
+	}
+
+	.under {
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cc-space-1) var(--cc-space-2);
+		font-size: var(--cc-text-sm);
+		color: var(--cc-text-muted);
+	}
+
+	.plan {
+		display: inline-flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--cc-space-2);
+	}
+
+	/* A link on the plan's line: no button box, so its words sit on the plan's baseline. */
+	.plan button {
+		min-block-size: 0;
+		block-size: auto;
+		padding: 0;
 		font-size: var(--cc-text-sm);
 		font-weight: 600;
+		line-height: inherit;
+		color: var(--cc-accent);
+		background: none;
+		border: 0;
+	}
+
+	.badge {
+		padding: calc(var(--cc-space-1) / 2) var(--cc-space-2);
+		font-size: var(--cc-text-xs);
+		font-weight: 600;
+		color: var(--cc-accent);
+		background: var(--cc-accent-surface);
+		border-radius: var(--cc-radius-pill);
+	}
+
+	.badge.diff {
 		color: var(--cc-warning);
+		background: var(--cc-warning-surface);
 	}
 
 	.error {
@@ -727,11 +835,12 @@
 		padding-block: var(--cc-space-2);
 	}
 
-	/* The move checkbox sits beside its words, not above them. */
+	/* The move checkbox closes the receipt, beside its words, not above them. */
 	.move {
 		flex-direction: row;
 		align-items: center;
 		gap: var(--cc-space-2);
+		padding-block: var(--cc-space-3);
 		font-size: var(--cc-text-sm);
 		color: var(--cc-text);
 	}
@@ -749,5 +858,79 @@
 	.steps button:disabled {
 		cursor: default;
 		opacity: 0.4;
+	}
+
+	/* The row's toggle: the sheet's, small, with icons only, as tall as the name's line. */
+	.toggle.quick {
+		grid-area: toggle;
+		justify-self: end;
+		align-self: end;
+		gap: 0;
+		padding: calc(var(--cc-space-1) / 2);
+		border-radius: var(--cc-radius-pill);
+	}
+
+	.toggle.quick button {
+		block-size: calc(var(--cc-text-md) * 1.35);
+		padding: 0 var(--cc-space-2);
+		border-radius: var(--cc-radius-pill);
+	}
+
+	.toggle.quick button :global(.icon) {
+		inline-size: var(--cc-text-sm);
+		block-size: var(--cc-text-sm);
+	}
+
+	/* The sheet's toggle: worded, a control's height, and the picked half filled solid, so the
+	   answer reads at a glance. */
+	.toggle.small {
+		gap: calc(var(--cc-space-1) / 2);
+		padding: calc(var(--cc-space-1) / 2);
+		border-radius: var(--cc-radius-pill);
+	}
+
+	.toggle.small button {
+		block-size: calc(var(--cc-text-sm) * 2);
+		padding: 0 var(--cc-space-2);
+		font-size: var(--cc-text-sm);
+		font-weight: 600;
+		border-radius: var(--cc-radius-pill);
+	}
+
+	.toggle.small button :global(.icon) {
+		inline-size: var(--cc-text-sm);
+		block-size: var(--cc-text-sm);
+	}
+
+	.toggle.small button[data-answer="made"][aria-pressed="true"] {
+		color: var(--cc-accent-text);
+		background: var(--cc-accent);
+		border-color: var(--cc-accent);
+	}
+
+	.toggle.small button[data-answer="not-made"][aria-pressed="true"] {
+		color: var(--cc-accent-text);
+		background: var(--cc-danger);
+		border-color: var(--cc-danger);
+	}
+
+	/* The open card's holder beside its name in the sheet's heading. */
+	.holder {
+		flex: none;
+		padding: 0 var(--cc-space-2);
+		font-size: var(--cc-text-xs);
+		font-weight: 600;
+		color: var(--cc-text-muted);
+		border: var(--cc-border-width) solid var(--cc-border);
+		border-radius: var(--cc-radius-pill);
+	}
+
+	/* Made: the amount field the sheet's width, its figure taking what the ฿ leaves. */
+	.order > [data-figure="real"] {
+		inline-size: 100%;
+	}
+
+	.order > [data-figure="real"] input {
+		flex: 1 1 auto;
 	}
 </style>

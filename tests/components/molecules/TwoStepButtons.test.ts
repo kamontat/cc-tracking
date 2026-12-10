@@ -78,6 +78,7 @@ test("a waiting list's Confirm swaps for Save and Cancel; only Save calls back",
 	await tick()
 	expect(confirmed).toBe(0)
 	expect(button("save-list")?.getAttribute("aria-label")).toBe("Save it as made?")
+	expect(button("save-list")?.textContent?.trim()).toBe("Save 1 purchase")
 	expect(document.activeElement).toBe(button("save-list"))
 	button("cancel-confirm")?.click()
 	flushSync()

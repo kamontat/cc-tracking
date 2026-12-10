@@ -697,7 +697,6 @@
 							{#if current.status === "draft"}
 								{#if sendAsk}
 									<div class="send-ask">
-										<p>{sendText}</p>
 										{#if sendAsk === "merge"}
 											<button
 												type="button"
@@ -732,6 +731,7 @@
 											onclick={() => cancelSend(current)}>
 											{tr("common.cancel")}
 										</button>
+										<p>{sendText}</p>
 									</div>
 								{:else}
 									<button
@@ -743,14 +743,26 @@
 										{tr("purchaseList.markSent")}
 									</button>
 									<a class="btn" data-variant="quiet" data-action="edit" href={listEditAddress(current.id)}
-										>{tr("common.edit")}</a
+										>{tr("purchaseList.editList")}</a
 									>
 								{/if}
 							{:else}
-								<a class="btn" data-action="record-reply" href={listEditAddress(current.id)}>{tr("row.recordReply")}</a>
 								<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
+								<!-- While All bought asks, only its Save and Cancel show. -->
+								{#if steps.list !== current.id}
+									<a class="btn" data-variant="quiet" data-action="record-reply" href={listEditAddress(current.id)}
+										>{tr("row.recordReply")}</a
+									>
+								{/if}
 							{/if}
 						</div>
+						{#if current.status === "sent" && steps.list === current.id}
+							<p class="list-ask">
+								{current.lines.length === 1
+									? tr("row.confirmAsk.one")
+									: tr("row.confirmAsk.many", { count: current.lines.length })}
+							</p>
+						{/if}
 						{#if current.status === "draft" && !canSend}
 							<p class="send-hint">{tr("purchaseList.sendNeedsAmount")}</p>
 						{/if}
@@ -903,6 +915,12 @@
 		display: block;
 		block-size: 0;
 		overflow: hidden;
+	}
+
+	/* What All bought asks, under its Save and Cancel, as the draft's question is. */
+	.list-ask {
+		margin: 0;
+		font-weight: 600;
 	}
 
 	.send-hint {

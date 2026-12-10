@@ -44,9 +44,9 @@
 {#if props.kind === "list"}
 	{@const { steps, list, onconfirm } = props}
 	{#if steps.list !== list.id}
+		<!-- Confirm is the list's primary step (DD-164): most lists come back as planned. -->
 		<button
 			type="button"
-			data-variant="quiet"
 			data-action="confirm-list"
 			data-for={list.id}
 			onclick={() =>
@@ -79,7 +79,7 @@
 					)
 					onconfirm()
 				}}>
-				{tr("row.save")}
+				{list.lines.length === 1 ? tr("reply.save.one") : tr("reply.save.many", { count: list.lines.length })}
 			</button><button
 				type="button"
 				data-variant="quiet"

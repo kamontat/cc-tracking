@@ -97,3 +97,14 @@ test("the builder's and the reply's bars share one look, in app.css", async () =
 		expect(style, island).not.toMatch(/\.action-bar|\.summary|\.total\b/)
 	}
 })
+
+test("the builder's bar holds its two saves: one row on a phone, Mark as sent first in the panel", async () => {
+	const css = await readFile("src/styles/app.css", "utf8")
+	expect(ruleBody(css, '.list-layout .action-bar[data-bar="saves"]')).toContain("flex-wrap: nowrap")
+	expect(ruleBody(css, '.page .list-layout .action-bar[data-bar="saves"] [data-action="mark-sent"]')).toContain(
+		"flex: 1 1 auto",
+	)
+	expect(css).toMatch(
+		/@media \(min-width: 900px\) \{\s*\.list-layout__side \.action-bar\[data-bar="saves"\] \{[^}]*flex-direction: column-reverse/,
+	)
+})
