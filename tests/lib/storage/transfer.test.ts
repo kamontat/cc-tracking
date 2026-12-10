@@ -4,7 +4,7 @@ import { MessageError } from "#lib/i18n/error"
 import { sampleCard, sampleLimitGroup, sampleLocation, samplePurchase } from "#lib/storage/contract"
 import { InMemoryRepository } from "#lib/storage/repository"
 import { limitGroupProblem } from "#lib/storage/transfer"
-import { exportBackupV4, importBackupV4 as importBackup, parseAnyBackup as parseBackup } from "#lib/storage/transfer-v4"
+import { exportBackup, importBackup, parseAnyBackup as parseBackup } from "#lib/storage/transfer-backup"
 
 /** A version 3 file's contents, the oldest shape the validators here still read. */
 const v3 = (patch: Record<string, unknown> = {}): string =>
@@ -45,7 +45,7 @@ const populated = async () => {
 
 describe("parseBackup", () => {
 	test("accepts a backup this app wrote", async () => {
-		const text = JSON.stringify(await exportBackupV4(await populated(), new Date()))
+		const text = JSON.stringify(await exportBackup(await populated(), new Date()))
 		expect(parseBackup(text).cards).toHaveLength(2)
 	})
 
@@ -56,13 +56,13 @@ describe("parseBackup", () => {
 	})
 
 	test("rejects a future backup version", () => {
-		const failure = captureThrow(() => parseBackup(v3({ version: 5 })))
+		const failure = captureThrow(() => parseBackup(v3({ version: 6 })))
 		expect(failure).toBeInstanceOf(MessageError)
 		expect((failure as MessageError).key).toBe("backup.version")
 		expect((failure as MessageError).params).toEqual({
-			found: "5",
+			found: "6",
 			oldest: 3,
-			newest: 4,
+			newest: 5,
 		})
 	})
 
@@ -85,7 +85,7 @@ describe("parseBackup", () => {
 		expect((failure as MessageError).params).toEqual({
 			found: String(version),
 			oldest: 3,
-			newest: 4,
+			newest: 5,
 		})
 	})
 
@@ -138,12 +138,12 @@ describe("parseBackup", () => {
 		expect((failure as MessageError).params).toEqual({
 			found: '"3"',
 			oldest: 3,
-			newest: 4,
+			newest: 5,
 		})
 	})
 
 	test("a valid backup still round-trips", async () => {
-		const backup = await exportBackupV4(await populated(), new Date())
+		const backup = await exportBackup(await populated(), new Date())
 		const parsed = parseBackup(JSON.stringify(backup))
 
 		expect(parsed.cards.map((c) => c.id)).toEqual(["k1", "s1"])

@@ -45,6 +45,17 @@ describe("purchase list", () => {
 		expect(listTotal(list({ status: "saved" }))).toBe(21_640)
 	})
 
+	test("total of a saved list leaves out a line whose purchase is gone", () => {
+		const l = list({
+			status: "saved",
+			lines: [
+				{ cardId: "a", amount: 100, made: true },
+				{ cardId: "b", amount: 200, made: true, actual: 150, gone: true },
+			],
+		})
+		expect(listTotal(l)).toBe(100)
+	})
+
 	test("refuses to save until every line is answered", () => {
 		const l = list({ lines: [{ cardId: "a", amount: 1 }] })
 		expect(allAnswered(l)).toBe(false)
@@ -62,10 +73,33 @@ describe("purchase list", () => {
 				amount: 21_640,
 				note: "",
 				addedAt: now,
+				listId: "l1",
 			},
 		])
 		expect(r.saved.status).toBe("saved")
 		expect(r.saved.savedAt).toBe(now)
+	})
+
+	test("a saved line points at its purchase and keeps no amount of its own", () => {
+		let n = 0
+		const l = list({
+			lines: [
+				{ cardId: "a", amount: 100, made: true, actual: 90 },
+				{ cardId: "b", amount: 200, made: false },
+				{ cardId: "c", amount: 300, made: true },
+			],
+		})
+		const r = saveReply(l, { ...opts, newId: () => `l1-${n++}` })
+		if (!r.ok) throw new Error("expected ok")
+		expect(r.purchases.map((p) => [p.id, p.listId])).toEqual([
+			["l1-0", "l1"],
+			["l1-1", "l1"],
+		])
+		expect(r.saved.lines).toEqual([
+			{ cardId: "a", amount: 100, made: true, purchaseId: "l1-0" },
+			{ cardId: "b", amount: 200, made: false },
+			{ cardId: "c", amount: 300, made: true, purchaseId: "l1-1" },
+		])
 	})
 
 	test("not-made lines move to a draft for the next day", () => {

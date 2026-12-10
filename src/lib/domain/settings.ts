@@ -4,6 +4,11 @@ import { type Location, toLocation } from "#lib/domain/location"
 export type Settings = {
 	/** The places whose cards a new purchase may be entered against. */
 	purchaseLocations: Location[]
+	/**
+	 * Lets a saved list and the purchases it made be edited and deleted (DD-224); stored only when
+	 * on. A reset turns it off.
+	 */
+	developerMode?: true
 }
 
 /** Krabi only. */
@@ -26,9 +31,12 @@ export const defaultSettings = (): Settings => ({
  */
 export function toSettings(value: unknown): Settings {
 	if (typeof value !== "object" || value === null) return defaultSettings()
+	const developer =
+		(value as { developerMode?: unknown }).developerMode === true ? { developerMode: true as const } : {}
 	const stored = (value as { purchaseLocations?: unknown }).purchaseLocations
-	if (!Array.isArray(stored)) return defaultSettings()
+	if (!Array.isArray(stored)) return { ...defaultSettings(), ...developer }
 	return {
 		purchaseLocations: stored.map(toLocation).filter((location): location is Location => location !== null),
+		...developer,
 	}
 }

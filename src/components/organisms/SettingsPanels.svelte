@@ -3,7 +3,7 @@
 	import type { LocationRecord, OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
-	import type { V4Counts } from "#lib/storage/transfer-v4"
+	import type { BackupCounts } from "#lib/storage/transfer-backup"
 	import type { AddressBar } from "#lib/ui/address-bar"
 	import type { PurgedDetail } from "#lib/ui/purge"
 	import type { RestoredDetail } from "#lib/ui/restore"
@@ -23,7 +23,7 @@
 	import { forceRefresh } from "#lib/offline/register"
 	import { SEED_KEY, seedLocations } from "#lib/storage/seed-locations"
 	import { OWNERS_SEED_KEY, seedOwners } from "#lib/storage/seed-owners"
-	import { countRecordsV4, exportBackupV4 } from "#lib/storage/transfer-v4"
+	import { countRecords, exportBackup } from "#lib/storage/transfer-backup"
 	import { browserBar } from "#lib/ui/address-bar"
 	import {
 		type DataSummary,
@@ -143,12 +143,12 @@
 	let copied = $state(false)
 	// Counts and names rather than sentences, so each message follows a language switch.
 	let imported = $state<RestoredDetail | null>(null)
-	let resetCounts = $state<V4Counts | null>(null)
+	let resetCounts = $state<BackupCounts | null>(null)
 	let resetDone = $state(false)
 	let purged = $state<PurgedDetail | null>(null)
 
 	const countData = async (store: Repository) => {
-		data = summariseData(await exportBackupV4(store, new Date()), storedBytes(storage))
+		data = summariseData(await exportBackup(store, new Date()), storedBytes(storage))
 	}
 
 	const page = createPageState({
@@ -192,7 +192,7 @@
 		copied = false
 		return guard(async (store) => {
 			// Compact, unlike the file: pasted text is carried around, not read, so skip the indent.
-			await navigator.clipboard.writeText(JSON.stringify(await exportBackupV4(store, new Date())))
+			await navigator.clipboard.writeText(JSON.stringify(await exportBackup(store, new Date())))
 			copied = true
 		}, "backup.error.copy")
 	}
@@ -226,7 +226,7 @@
 		resetDone = false
 		purged = null
 		return guard(async (store) => {
-			resetCounts = await countRecordsV4(store)
+			resetCounts = await countRecords(store)
 		}, "reset.error")
 	}
 
@@ -269,7 +269,7 @@
 	})
 
 	/** What *Delete all data* would delete, kind by kind, following a language switch. */
-	const askText = (counts: V4Counts) => {
+	const askText = (counts: BackupCounts) => {
 		void lang
 		return t("reset.ask", { counts: countsText(counts) })
 	}

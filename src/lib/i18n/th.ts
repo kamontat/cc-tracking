@@ -576,6 +576,8 @@ export const th: Catalog = {
 	"backup.problem.badDueOffset": "มีจำนวนวันถึงกำหนดที่ไม่อยู่ระหว่าง 1 ถึง 60",
 	"backup.problem.badPaymentStatus": "มีสถานะที่ไม่ใช่วางแผนไว้หรือชำระแล้ว",
 	"backup.problem.badNote": "มีหมายเหตุที่ไม่ใช่ข้อความ",
+	"backup.problem.badListId": "ระบุรายการรูดบัตรที่มาด้วยค่าที่ไม่ใช่ข้อความ",
+	"backup.problem.badPurchaseId": "มีรายการที่ระบุรายการซื้อด้วยค่าที่ไม่ใช่ข้อความ",
 	"backup.problem.badListStatus": "มีสถานะที่ไม่ใช่ร่าง ส่งแล้ว หรือบันทึกแล้ว",
 	"backup.problem.badTakesPurchases": "มี takesPurchases ที่ไม่ใช่ true หรือ false",
 

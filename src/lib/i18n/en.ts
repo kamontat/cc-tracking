@@ -573,6 +573,8 @@ export const en = {
 	"backup.problem.badDueOffset": "has days until due outside 1 to 60",
 	"backup.problem.badPaymentStatus": "has a status that is not planned or paid",
 	"backup.problem.badNote": "has a note that is not text",
+	"backup.problem.badListId": "names the list it came from with something that is not text",
+	"backup.problem.badPurchaseId": "has a line naming its purchase with something that is not text",
 	"backup.problem.badListStatus": "has a status that is not draft, sent, or saved",
 	"backup.problem.badTakesPurchases": "has a takesPurchases that is not true or false",
 

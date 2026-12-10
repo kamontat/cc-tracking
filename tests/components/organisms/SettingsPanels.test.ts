@@ -11,7 +11,7 @@ import { memoryStorage } from "#lib/storage/contract"
 import { LocalStorageRepository } from "#lib/storage/local"
 import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 import { SEED_KEY } from "#lib/storage/seed-locations"
-import { exportBackupV4, parseAnyBackup } from "#lib/storage/transfer-v4"
+import { exportBackup, parseAnyBackup } from "#lib/storage/transfer-backup"
 import { fakeHistory } from "../../lib/ui/fake-history"
 
 /**
@@ -458,7 +458,7 @@ const oneCardBackup = async () => {
 	await source.saveLimitGroup({ id: "pool", name: "KBank account", limit: 1 })
 	await source.saveCard(sampleCard)
 	await source.savePurchase({ id: "p1", cardId: "k1", date: "2026-09-05", amount: 10_000, note: "fuel" })
-	return JSON.stringify(await exportBackupV4(source, new Date()))
+	return JSON.stringify(await exportBackup(source, new Date()))
 }
 
 test("the Restore row opens the restore sheet, and closing it forgets its steps", async () => {
@@ -544,7 +544,7 @@ test.each([1, 2])("a version %i file is refused as unsupported, and nothing is w
 	)
 
 	expect(flat(restoreSheet(root)?.querySelector('[role="alert"]'))).toContain(
-		`This backup is version ${version}, but this app reads versions 3–4.`,
+		`This backup is version ${version}, but this app reads versions 3–5.`,
 	)
 	expect(await repo.listCards()).toEqual([])
 	expect(await repo.listCardPayments("k1")).toEqual([])

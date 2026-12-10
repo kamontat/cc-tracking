@@ -1,4 +1,4 @@
-import type { BackupV4 } from "#lib/storage/transfer-v4"
+import type { Backup } from "#lib/storage/transfer-backup"
 
 import { describe, expect, test } from "vitest"
 
@@ -12,13 +12,13 @@ import { canDeleteLocation } from "#lib/domain/locations"
 import { canDeleteOwner } from "#lib/domain/owner"
 import { plannedHorizon } from "#lib/domain/pay"
 import { planPurge, purgeCutoff } from "#lib/domain/purge"
-import { parseAnyBackup } from "#lib/storage/transfer-v4"
+import { parseAnyBackup } from "#lib/storage/transfer-backup"
 import { buildMockBackup } from "../../scripts/mock-data"
 
 // Month ends, a leap day, a year turn and a mid-month day: every scenario must hold on any of them.
 const DAYS = ["2026-11-14", "2026-01-01", "2028-02-29", "2026-03-31", "2026-12-28", "2027-07-01"]
 
-const view = (backup: BackupV4, today: string) => {
+const view = (backup: Backup, today: string) => {
 	const ledgers = ledgersFor(backup.cards, backup.purchases, backup.payments, backup.statementDates, today)
 	const data = { cards: backup.cards, groups: backup.limitGroups, ledgers, lists: backup.lists }
 	const card = (id: string) => {

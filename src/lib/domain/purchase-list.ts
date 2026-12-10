@@ -2,10 +2,16 @@ import type { ListLine, PlainDate, Purchase, PurchaseList } from "#lib/domain/ty
 
 import { addDays } from "#lib/domain/date"
 
-/** Planned amounts; a saved list sums the real amount of its made lines. */
+/** Whether a saved list's line counts: made, and its purchase not deleted. */
+export const bought = (line: ListLine): boolean => line.made === true && !line.gone
+
+/**
+ * Planned amounts; a saved list sums the real amount of its made lines, leaving out a line whose
+ * purchase was deleted (read it through `liveLists` first).
+ */
 export function listTotal(list: PurchaseList): number {
 	if (list.status === "saved") {
-		return list.lines.reduce((sum, line) => (line.made ? sum + (line.actual ?? line.amount) : sum), 0)
+		return list.lines.reduce((sum, line) => (bought(line) ? sum + (line.actual ?? line.amount) : sum), 0)
 	}
 	return list.lines.reduce((sum, line) => sum + line.amount, 0)
 }
@@ -32,16 +38,23 @@ export function saveReply(
 	| { ok: false; reason: "unanswered" } {
 	if (!allAnswered(list)) return { ok: false, reason: "unanswered" }
 
-	const purchases: Purchase[] = list.lines
-		.filter((line) => line.made)
-		.map((line) => ({
+	// The purchase holds what was spent; its saved line only points at it (DD-225).
+	const purchases: Purchase[] = []
+	const savedLines: ListLine[] = list.lines.map((line) => {
+		if (!line.made) return line
+		const purchase: Purchase = {
 			id: opts.newId(),
 			cardId: line.cardId,
 			date: list.date,
 			amount: line.actual ?? line.amount,
 			note: line.note ?? "",
 			addedAt: opts.now,
-		}))
+			listId: list.id,
+		}
+		purchases.push(purchase)
+		const { actual: _actual, ...rest } = line
+		return { ...rest, purchaseId: purchase.id }
+	})
 
 	const unmade: ListLine[] = list.lines
 		.filter((line) => !line.made)
@@ -65,6 +78,7 @@ export function saveReply(
 
 	const saved: PurchaseList = {
 		...list,
+		lines: savedLines,
 		status: "saved",
 		savedAt: opts.now,
 		...(draft ? { movedTo: draft.id } : {}),

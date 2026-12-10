@@ -12,7 +12,7 @@ import { memoryStorage } from "#lib/storage/contract"
 import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 import { seedLocations } from "#lib/storage/seed-locations"
 import { seedOwners } from "#lib/storage/seed-owners"
-import { exportBackupV4, type V4Counts } from "#lib/storage/transfer-v4"
+import { type BackupCounts, exportBackup } from "#lib/storage/transfer-backup"
 
 /**
  * *Restore a copy*, clipboard first, in a sheet: an empty browser takes the copy at once, one
@@ -67,7 +67,7 @@ const oneCardBackup = async (): Promise<string> => {
 	await source.saveLimitGroup({ id: "scb", name: "SCB account", limit: 1 })
 	await source.saveCard({ ...sampleCard, id: "s1", name: "SCB", limitGroupId: "scb" })
 	await source.savePurchase({ id: "s1", cardId: "s1", date: "2026-09-05", amount: 10_000, note: "fuel" })
-	return JSON.stringify(await exportBackupV4(source, new Date()))
+	return JSON.stringify(await exportBackup(source, new Date()))
 }
 
 /** Swaps in a stub `navigator.clipboard` (or none) for the length of `run`. */
@@ -132,7 +132,7 @@ const chooseFile = async (root: HTMLElement, file: File) => {
 	await settle()
 }
 
-const oneCardCounts: V4Counts = { cards: 1, purchases: 1, payments: 0, limitGroups: 1, lists: 0 }
+const oneCardCounts: BackupCounts = { cards: 1, purchases: 1, payments: 0, limitGroups: 1, lists: 0 }
 
 test("sits in a sheet headed Restore a copy, opening on the clipboard, a file and paste by hand", async () => {
 	await withClipboard({ readText: async () => "" }, async () => {
@@ -239,7 +239,7 @@ test("into a new browser, the copy's renames and ticks replace the seeded starti
 	await source.saveLocation({ id: "phichit", name: "Phichit", takesPurchases: true })
 	await source.saveLimitGroup({ id: "pool", name: "KBank account", limit: 1 })
 	await source.saveCard({ ...sampleCard, location: "krabi" })
-	const text = JSON.stringify(await exportBackupV4(source, new Date()))
+	const text = JSON.stringify(await exportBackup(source, new Date()))
 	await withClipboard({ readText: async () => text }, async () => {
 		const { repo, storage } = await freshBrowser()
 		const sheet = await show(repo, storage)
@@ -456,7 +456,7 @@ test("into a new browser, the copy's owners replace the seeded ones, and its gro
 	await source.saveOwner({ id: "pim", name: "Pim" })
 	await source.saveLimitGroup({ id: "pool", name: "KBank account", limit: 1, owner: "pim" })
 	await source.saveCard(sampleCard)
-	const text = JSON.stringify(await exportBackupV4(source, new Date()))
+	const text = JSON.stringify(await exportBackup(source, new Date()))
 	await withClipboard({ readText: async () => text }, async () => {
 		const { repo, storage } = await freshBrowser()
 		await seedOwners(repo, storage)

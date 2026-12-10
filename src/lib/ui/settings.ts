@@ -4,7 +4,7 @@ import type { Repository } from "#lib/storage/repository"
 import { sortOwners } from "#lib/domain/owner"
 import { purchasePlaces } from "#lib/i18n/format"
 import { t } from "#lib/i18n/index"
-import { exportBackupV4 } from "#lib/storage/transfer-v4"
+import { exportBackup } from "#lib/storage/transfer-backup"
 
 /** The name a backup file saved at `now` gets: the UTC date it was exported on. */
 export const backupFilename = (now: Date): string => `cc-tracking-${now.toISOString().slice(0, 10)}.json`
@@ -18,7 +18,7 @@ export async function prepareBackupFile(
 	repo: Repository,
 	now: Date = new Date(),
 ): Promise<{ filename: string; text: string }> {
-	const backup = await exportBackupV4(repo, now)
+	const backup = await exportBackup(repo, now)
 	return {
 		text: JSON.stringify(backup, null, 2),
 		filename: backupFilename(new Date(backup.exportedAt)),

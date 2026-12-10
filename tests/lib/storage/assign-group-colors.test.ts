@@ -4,16 +4,16 @@ import { assignGroupColors, GROUP_COLORS_MIGRATION_KEY, migrateGroupColors } fro
 import { memoryStorage, sampleLimitGroup } from "#lib/storage/contract"
 import { InMemoryRepository } from "#lib/storage/repository"
 import {
-	type BackupV4,
-	exportBackupV4,
-	importBackupV4,
+	type Backup,
+	exportBackup,
+	importBackup,
 	parseAnyBackup,
-	replaceWithBackupV4,
-} from "#lib/storage/transfer-v4"
+	replaceWithBackup,
+} from "#lib/storage/transfer-backup"
 
 const NOW = new Date("2026-11-03T00:00:00.000Z")
 
-const backupOf = (limitGroups: unknown[]): BackupV4 =>
+const backupOf = (limitGroups: unknown[]): Backup =>
 	parseAnyBackup(
 		JSON.stringify({
 			version: 3,
@@ -65,7 +65,7 @@ describe("restoring colours", () => {
 		const repo = new InMemoryRepository()
 		await repo.saveLimitGroup(sampleLimitGroup({ id: "g1", color: "teal" }))
 		await repo.saveLimitGroup(sampleLimitGroup({ id: "g2", color: "plum" }))
-		await importBackupV4(repo, backupOf([group("g1"), group("g2", "nope"), group("g3")]))
+		await importBackup(repo, backupOf([group("g1"), group("g2", "nope"), group("g3")]))
 		const after = await colours(repo)
 		expect(after["g1"]).toBe("teal")
 		expect(after["g2"]).toBe("plum")
@@ -87,7 +87,7 @@ describe("restoring colours", () => {
 			logged.push(args)
 		}
 		try {
-			await importBackupV4(new Flaky(), backupOf([group("g1")]))
+			await importBackup(new Flaky(), backupOf([group("g1")]))
 		} finally {
 			console.error = original
 		}
@@ -97,18 +97,18 @@ describe("restoring colours", () => {
 	test("a colour in the file wins on Merge and on Replace", async () => {
 		const merged = new InMemoryRepository()
 		await merged.saveLimitGroup(sampleLimitGroup({ id: "g1", color: "teal" }))
-		await importBackupV4(merged, backupOf([group("g1", "rose")]))
+		await importBackup(merged, backupOf([group("g1", "rose")]))
 		expect((await colours(merged))["g1"]).toBe("rose")
 
 		const replaced = new InMemoryRepository()
-		await replaceWithBackupV4(replaced, backupOf([group("g1", "rose")]))
+		await replaceWithBackup(replaced, backupOf([group("g1", "rose")]))
 		expect((await colours(replaced))["g1"]).toBe("rose")
 	})
 
 	test("Replace colours a colourless file in order and leaves nothing for the marker", async () => {
 		const repo = new InMemoryRepository()
 		const storage = memoryStorage()
-		await replaceWithBackupV4(repo, backupOf([group("g1"), group("g2"), group("g3"), group("g4")]))
+		await replaceWithBackup(repo, backupOf([group("g1"), group("g2"), group("g3"), group("g4")]))
 		const after = await colours(repo)
 		expect(["g1", "g2", "g3", "g4"].map((id) => after[id])).toEqual(["blue", "green", "purple", "orange"])
 		expect(await migrateGroupColors(repo, storage)).toBe(0)
@@ -117,7 +117,7 @@ describe("restoring colours", () => {
 	test("the export writes the stored colour", async () => {
 		const repo = new InMemoryRepository()
 		await repo.saveLimitGroup(sampleLimitGroup({ id: "g1", color: "plum" }))
-		const exported = await exportBackupV4(repo, NOW)
+		const exported = await exportBackup(repo, NOW)
 		expect(exported.limitGroups[0]?.color).toBe("plum")
 	})
 })

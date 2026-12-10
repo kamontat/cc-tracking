@@ -1,5 +1,5 @@
 import type { Card } from "#lib/domain/types"
-import type { BackupV4 } from "#lib/storage/transfer-v4"
+import type { Backup } from "#lib/storage/transfer-backup"
 
 import { afterEach, expect, test } from "vitest"
 
@@ -28,8 +28,8 @@ const card = (id: string, archived = false): Card => ({
 	limitGroupId: "pool",
 })
 
-const empty: BackupV4 = {
-	version: 4,
+const empty: Backup = {
+	version: 5,
 	exportedAt: "2026-11-14T00:00:00.000Z",
 	limitGroups: [],
 	cards: [],
@@ -41,7 +41,7 @@ const empty: BackupV4 = {
 	owners: [],
 }
 
-const full: BackupV4 = {
+const full: Backup = {
 	...empty,
 	limitGroups: [{ id: "pool", name: "Pool", limit: 100 }],
 	cards: [card("k1"), card("k2"), card("k3", true)],
@@ -104,7 +104,7 @@ test("formats a size in bytes, kilobytes or megabytes", () => {
 	expect(formatBytes(5 * 1024 * 1024 + 300_000)).toBe("5.3 MB")
 })
 
-const rowsOf = (backup: BackupV4, bytes: number) =>
+const rowsOf = (backup: Backup, bytes: number) =>
 	summaryRows(summariseData(backup, bytes)).map(({ row, label, value, sub }) => [row, label, value, sub])
 
 test("draws a row per kind, with its count and the detail under it", () => {
