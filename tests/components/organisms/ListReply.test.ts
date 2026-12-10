@@ -218,11 +218,16 @@ test("save waits for every answer", async () => {
 	expect(root.querySelector(".action-bar .summary")?.classList.contains("warned")).toBe(true)
 })
 
-test("Made and Not made are one toggle: quiet buttons with an icon each, the pressed one marked", async () => {
+test("Made and Not made are the row's small toggle: quiet icon buttons named by aria-label, the pressed one marked", async () => {
 	await show()
 	const made = await answerButton("A", "made")
 	const notMade = await answerButton("A", "not-made")
-	expect(made.closest("fieldset.pair.toggle")).toBeInstanceOf(HTMLElement)
+	expect(made.closest("fieldset.pair.toggle.small")).toBeInstanceOf(HTMLElement)
+	// It heads the order, beside what the order is.
+	expect(made.closest(".order-top")).toBeInstanceOf(HTMLElement)
+	expect(flat(made)).toBe("")
+	expect(made.getAttribute("aria-label")).toBe("Made")
+	expect(notMade.getAttribute("aria-label")).toBe("Not made")
 	expect(made.getAttribute("data-variant")).toBe("quiet")
 	expect(notMade.getAttribute("data-variant")).toBe("quiet")
 	expect(made.querySelector("svg.icon")).toBeInstanceOf(SVGElement)
@@ -233,17 +238,27 @@ test("Made and Not made are one toggle: quiet buttons with an icon each, the pre
 	expect((await answerButton("A", "not-made")).getAttribute("data-variant")).toBe("quiet")
 })
 
-test("the planned and real figures sit side by side, the real one the box to type in once made", async () => {
+test("the amount paid fills the order, the plan under it says how it compares", async () => {
 	await show()
-	const figure = async (name: string) => flat((await orderOf("A")).querySelector(`.figures [data-figure="${name}"]`))
-	expect(await figure("planned")).toBe("Planned ฿12,500.00")
-	expect(await figure("real")).toBe("Real amount —")
+	const order = () => orderOf("A")
+	const real = async () => (await order()).querySelector<HTMLElement>('[data-figure="real"]')
+	const under = async () => flat((await order()).querySelector(".under"))
+	// One order: the line above the amount names it.
+	expect(flat((await order()).querySelector(".order-top .amount-label"))).toBe("Amount paid")
+	// Not answered: the plan, dimmed, nothing to type yet.
+	expect(flat(await real())).toBe("฿12,500.00")
+	expect((await real())?.hasAttribute("data-unmade")).toBe(false)
+	expect(await under()).toBe("Planned ฿12,500.00 Not answered")
 	await answer("A", "not-made")
-	expect(await figure("real")).toBe("Real amount Not made")
+	expect((await real())?.hasAttribute("data-unmade")).toBe(true)
+	expect((await real())?.querySelector("s")).toBeInstanceOf(HTMLElement)
+	expect(await under()).toBe("Planned ฿12,500.00 Not made · nothing is recorded")
 	await answer("A", "made")
-	expect((await orderOf("A")).querySelector('.figures [data-figure="real"] [data-field="actual"]')).toBeInstanceOf(
-		HTMLInputElement,
-	)
+	const input = (await real())?.querySelector<HTMLInputElement>('[data-field="actual"]')
+	expect(input).toBeInstanceOf(HTMLInputElement)
+	expect(input?.getAttribute("aria-label")).toBe("Amount paid")
+	expect(await under()).toBe("Planned ฿12,500.00 As planned")
+	expect((await order()).querySelector(".under .badge")).toBeInstanceOf(HTMLElement)
 })
 
 test("a real amount off the plan offers the planned one back", async () => {
@@ -252,7 +267,8 @@ test("a real amount off the plan offers the planned one back", async () => {
 	expect((await orderOf("A")).querySelector('[data-action="use-planned"]')).toBeNull()
 	await typeInto(await actual("A"), "13000")
 	const use = (await orderOf("A")).querySelector<HTMLButtonElement>('[data-action="use-planned"]')
-	expect(flat(use)).toBe("Use planned ฿12,500.00")
+	expect(flat(use)).toBe("Use planned")
+	expect(use?.closest(".under")).toBeInstanceOf(HTMLElement)
 	expect(use?.getAttribute("data-variant")).toBe("quiet")
 	use?.click()
 	await settle()
@@ -379,7 +395,7 @@ test("answers survive a language switch", async () => {
 	expect((await answerButton("B", "not-made")).getAttribute("aria-pressed")).toBe("true")
 	expect((await answerButton("A", "made")).getAttribute("aria-pressed")).toBe("true")
 	expect((await actual("A"))?.value).toBe("13000")
-	expect(flat(await answerButton("A", "made"))).toBe("ซื้อแล้ว")
+	expect((await answerButton("A", "made")).getAttribute("aria-label")).toBe("ซื้อแล้ว")
 	expect((await answerButton("C", "made")).getAttribute("aria-pressed")).toBe("false")
 })
 
@@ -446,7 +462,7 @@ test("a row's toggle is the small one, its sum on the line of the row's words", 
 	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListReply.svelte`, "utf8")
 	// Two rows on the row: the name beside the toggle, the words beside the sum (checked by eye).
 	expect(source).toMatch(/\.lines > \.line\s*\{[^}]*grid-template-areas:\s*"open toggle"\s*"open sum"/)
-	expect(source).toMatch(/\.toggle\.quick button\s*\{[^}]*padding: 0 var\(--cc-space-2\)/)
+	expect(source).toMatch(/\.toggle\.small button\s*\{[^}]*padding: 0 var\(--cc-space-2\)/)
 })
 
 test("a row answers its card at once: Made marks every order made, Not made every one not", async () => {

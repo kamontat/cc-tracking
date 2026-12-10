@@ -282,67 +282,79 @@
 			{@const amount = real(index)}
 			{@const diff = amount === null ? 0 : amount - planned}
 			<div class="order" data-order={order}>
-				{#if many}
-					<div class="order-head">{tr("purchaseList.order", { n: order + 1 })}</div>
-				{/if}
-				<fieldset class="pair toggle" aria-label={tr("reply.wasMade")}>
-					<button
-						type="button"
-						data-variant="quiet"
-						data-answer="made"
-						aria-pressed={answer.made === true ? "true" : "false"}
-						onclick={() => answerMade(index)}>
-						<SvgIcon name="check" />{tr("reply.made")}
-					</button>
-					<button
-						type="button"
-						data-variant="quiet"
-						data-answer="not-made"
-						aria-pressed={answer.made === false ? "true" : "false"}
-						onclick={() => setAnswer(index, { made: false })}>
-						<SvgIcon name="close" />{tr("reply.notMade")}
-					</button>
-				</fieldset>
-				<div class="figures">
-					<div data-figure="planned">
-						<small>{tr("reply.figure.planned")}</small>
-						<b>{formatAmount(planned)}</b>
-					</div>
-					{#if answer.made === true}
-						<label data-figure="real">
-							<small>{tr("reply.actual")}</small>
-							<span class="amount-box amount-in" data-bad={amount === null ? "" : undefined}>
-								<span aria-hidden="true">฿</span>
-								<input
-									inputmode="decimal"
-									enterkeyhint="done"
-									data-field="actual"
-									value={answer.text}
-									{@attach typed(index, "text")}
-									onkeydown={onEnter}>
-							</span>
-						</label>
+				<div class="order-top" row>
+					{#if many}
+						<span class="order-head">{tr("purchaseList.order", { n: order + 1 })}</span>
 					{:else}
-						<div data-figure="real" data-answer={answer.made === false ? "not-made" : undefined}>
-							<small>{tr("reply.actual")}</small>
-							<b>{answer.made === false ? tr("reply.notMade") : "—"}</b>
-						</div>
+						<span class="amount-label">{tr("reply.actual")}</span>
 					{/if}
-				</div>
-				{#if answer.made === true && amount === null}
-					<p class="error">{tr("quickAdd.error.badAmount")}</p>
-				{:else if answer.made === true && diff !== 0}
-					<div class="off-plan" row>
-						<p class="diff">{diffText(diff)}</p>
+					<fieldset class="pair toggle small" aria-label={tr("reply.wasMade")}>
 						<button
 							type="button"
 							data-variant="quiet"
-							data-action="use-planned"
-							onclick={() => setAnswer(index, { text: formatAmountInput(planned) })}>
-							{tr("reply.usePlanned", { amount: formatAmount(planned) })}
+							data-answer="made"
+							aria-label={tr("reply.made")}
+							aria-pressed={answer.made === true ? "true" : "false"}
+							onclick={() => answerMade(index)}>
+							<SvgIcon name="check" />
 						</button>
+						<button
+							type="button"
+							data-variant="quiet"
+							data-answer="not-made"
+							aria-label={tr("reply.notMade")}
+							aria-pressed={answer.made === false ? "true" : "false"}
+							onclick={() => setAnswer(index, { made: false })}>
+							<SvgIcon name="close" />
+						</button>
+					</fieldset>
+				</div>
+				{#if answer.made === true}
+					<label class="amount-box amount-in" data-figure="real" data-bad={amount === null ? "" : undefined}>
+						<span aria-hidden="true">฿</span>
+						<input
+							inputmode="decimal"
+							enterkeyhint="done"
+							data-field="actual"
+							aria-label={tr("reply.actual")}
+							value={answer.text}
+							{@attach typed(index, "text")}
+							onkeydown={onEnter}>
+					</label>
+				{:else}
+					<div class="amount-big" data-figure="real" data-unmade={answer.made === false ? "" : undefined}>
+						{#if answer.made === false}
+							<s>{formatAmount(planned)}</s>
+						{:else}
+							<b>{formatAmount(planned)}</b>
+						{/if}
 					</div>
 				{/if}
+				<div class="under" row>
+					<span class="plan">
+						<span data-figure="planned">{tr("reply.figure.planned")} {formatAmount(planned)}</span>
+						{#if answer.made === true && amount !== null && diff !== 0}
+							<button
+								type="button"
+								data-variant="quiet"
+								data-action="use-planned"
+								onclick={() => setAnswer(index, { text: formatAmountInput(planned) })}>
+								{tr("reply.usePlanned")}
+							</button>
+						{/if}
+					</span>
+					{#if answer.made === true && amount === null}
+						<p class="error">{tr("quickAdd.error.badAmount")}</p>
+					{:else if answer.made === true && diff !== 0}
+						<p class="badge diff">{diffText(diff)}</p>
+					{:else if answer.made === true}
+						<span class="badge">{tr("reply.asPlanned")}</span>
+					{:else if answer.made === false}
+						<span class="state">{tr("reply.notMadeNote")}</span>
+					{:else}
+						<span class="state">{tr("reply.row.unanswered")}</span>
+					{/if}
+				</div>
 				<label class="line-note">
 					{tr("purchaseList.noteLabel")}
 					<input
@@ -710,68 +722,73 @@
 		border-color: var(--cc-danger);
 	}
 
-	/* Planned beside the real amount: a caption over a box each, of one height. The real one is
-	   app.css's amount field once made, and a box of its width before, so nothing moves when the
-	   order is answered; the planned one is as wide as its figure. A planned figure too wide for
-	   both on one line puts the real one under it. */
-	.figures {
-		display: flex;
-		flex-direction: row;
-		flex-wrap: wrap;
-		gap: var(--cc-space-2);
-	}
-
-	.figures > * {
-		display: flex;
-		flex-direction: column;
-		gap: var(--cc-space-1);
-		min-inline-size: 0;
-	}
-
-	.figures small {
-		font-size: var(--cc-text-xs);
-		color: var(--cc-text-muted);
-	}
-
-	.figures b {
-		display: flex;
-		align-items: center;
-		block-size: calc(var(--cc-amount-height) + 2 * var(--cc-border-width));
-		padding: 0 var(--cc-space-3);
-		font-size: var(--cc-text-xl);
-		line-height: 1;
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-		color: var(--cc-text-muted);
-		background: var(--cc-surface-sunken);
-		border: var(--cc-border-width) solid transparent;
-		border-radius: var(--cc-radius-sm);
-	}
-
-	.figures [data-figure="real"] b {
-		min-inline-size: calc(var(--cc-amount-width) + 3 * var(--cc-space-3));
-	}
-
-	.figures [data-answer="not-made"] b {
-		color: var(--cc-danger);
-	}
-
-	.off-plan {
-		flex-wrap: wrap;
+	/* What the order is (or _Amount paid_) with its small toggle, then the amount the width of the
+	   sheet, then the plan and how the amount compares on one line under it (option A). */
+	.order-top {
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--cc-space-2);
 	}
 
-	.off-plan button {
-		padding: var(--cc-space-1) var(--cc-space-2);
-		font-size: var(--cc-text-xs);
+	.amount-label {
+		font-size: var(--cc-text-sm);
+		color: var(--cc-text-muted);
 	}
 
-	.diff {
-		font-size: var(--cc-text-sm);
+	.amount-big {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		block-size: calc(var(--cc-amount-height) + 2 * var(--cc-border-width));
+		padding: 0 var(--cc-space-3);
+		font-size: var(--cc-text-xl);
+		font-variant-numeric: tabular-nums;
+		color: var(--cc-text-muted);
+		background: var(--cc-surface-sunken);
+		border: var(--cc-border-width) solid var(--cc-border);
+		border-radius: var(--cc-radius-sm);
+	}
+
+	.amount-big[data-unmade] {
 		font-weight: 600;
+	}
+
+	.under {
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cc-space-1) var(--cc-space-2);
+		font-size: var(--cc-text-sm);
+		color: var(--cc-text-muted);
+	}
+
+	.plan {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cc-space-2);
+	}
+
+	.plan button {
+		padding: 0;
+		font-size: var(--cc-text-sm);
+		color: var(--cc-accent);
+		background: none;
+		border: 0;
+	}
+
+	.badge {
+		padding: calc(var(--cc-space-1) / 2) var(--cc-space-2);
+		font-size: var(--cc-text-xs);
+		font-weight: 600;
+		color: var(--cc-accent);
+		background: var(--cc-accent-surface);
+		border-radius: var(--cc-radius-pill);
+	}
+
+	.badge.diff {
 		color: var(--cc-warning);
+		background: var(--cc-warning-surface);
 	}
 
 	.error {
@@ -838,14 +855,31 @@
 		border-radius: var(--cc-radius-pill);
 	}
 
-	.toggle.quick button {
+	.toggle.small {
+		gap: 0;
+		padding: calc(var(--cc-space-1) / 2);
+		border-radius: var(--cc-radius-pill);
+	}
+
+	.toggle.quick button,
+	.toggle.small button {
 		block-size: calc(var(--cc-text-md) * 1.35);
 		padding: 0 var(--cc-space-2);
 		border-radius: var(--cc-radius-pill);
 	}
 
-	.toggle.quick button :global(.icon) {
+	.toggle.quick button :global(.icon),
+	.toggle.small button :global(.icon) {
 		inline-size: var(--cc-text-sm);
 		block-size: var(--cc-text-sm);
+	}
+
+	/* Made: the amount field the sheet's width, its figure taking what the ฿ leaves. */
+	.order > [data-figure="real"] {
+		inline-size: 100%;
+	}
+
+	.order > [data-figure="real"] input {
+		flex: 1 1 auto;
 	}
 </style>
