@@ -762,14 +762,11 @@ test("on a phone the bar puts the summary on its own line, then the total and Ma
 		"total",
 		"mark-sent",
 	])
-	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListAmounts.svelte`, "utf8")
-	const phone = source.match(/@media \(max-width: 899px\) \{([\s\S]*?)\n\t\}/)?.[1] ?? ""
-	expect(phone).toMatch(/\.action-bar\s*\{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) auto/)
-	expect(phone).toMatch(/\.summary\s*\{[^}]*grid-column: 1 \/ -1/)
+	// The bar's phone layout is app.css's, shared with the reply (tests/styles/list-layout.test.ts).
 })
 
 test("in the side panel Mark as sent centres its icon and words, as Save as draft does", async () => {
-	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListAmounts.svelte`, "utf8")
+	const source = await readFile(`${import.meta.dirname}/../../../src/styles/app.css`, "utf8")
 	// The button is a flex box (icon, then words), so text-align alone leaves them at its start.
 	expect(source).toMatch(/\.list-layout__side \.action-bar button\s*\{[^}]*justify-content: center/)
 })

@@ -415,7 +415,7 @@
 {/if}
 
 <style>
-	/* The layout, the side panel and the bar are app.css's `.list-layout` and `.action-bar`; the
+	/* The layout, the side panel and the bar (with its summary, total and button) are app.css's; the
 	   card chip is its `.card-panel` and `.mini`, and the rows sit in its `.row-panel`, as on the
 	   builder (`ListAmounts`). What follows is what the reply adds on top. */
 
@@ -740,16 +740,6 @@
 		inline-size: auto;
 	}
 
-	.action-bar button {
-		align-self: center;
-		white-space: nowrap;
-	}
-
-	.action-bar button:disabled {
-		cursor: default;
-		opacity: 0.55;
-	}
-
 	/* Button states come after every plain `button` rule above. */
 	.toggle button:hover {
 		color: var(--cc-text);
@@ -759,39 +749,5 @@
 	.steps button:disabled {
 		cursor: default;
 		opacity: 0.4;
-	}
-
-	.summary {
-		font-size: var(--cc-text-sm);
-		color: var(--cc-text-muted);
-	}
-
-	.summary.warned {
-		font-weight: 600;
-		color: var(--cc-warning);
-	}
-
-	.total {
-		font-size: var(--cc-text-lg);
-		font-variant-numeric: tabular-nums;
-	}
-
-	@media (min-width: 900px) {
-		/* In the side panel the bar is a plain column, Save filling its width. */
-		.list-layout__side .action-bar {
-			position: static;
-			flex-direction: column;
-			align-items: stretch;
-			gap: var(--cc-space-3);
-			padding: 0;
-			background: none;
-			border: 0;
-			box-shadow: none;
-		}
-
-		.list-layout__side .action-bar button {
-			align-self: stretch;
-			text-align: center;
-		}
 	}
 </style>
