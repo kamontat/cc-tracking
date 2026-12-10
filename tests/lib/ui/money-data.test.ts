@@ -75,3 +75,30 @@ test("lists, locations and archived cards come back", async () => {
 	expect(data.cards.map((c) => c.id).sort()).toEqual(["A", "Z"])
 	expect(data.ledgers.has("Z")).toBe(true)
 })
+
+test("a saved list reads through its purchases: an edited amount shows, a deleted one is gone", async () => {
+	const repo = new InMemoryRepository()
+	await repo.saveCard(card("A"))
+	await repo.savePurchase({ ...purchase, id: "l1-0", amount: 900, listId: "l1" })
+	await repo.savePurchaseList({
+		id: "l1",
+		date: "2026-09-10",
+		status: "saved",
+		lines: [
+			{ cardId: "A", amount: 1_000, made: true, purchaseId: "l1-0" },
+			{ cardId: "A", amount: 2_000, made: true, purchaseId: "l1-1", actual: 2_100 },
+		],
+	})
+	const [list] = (await loadMoneyData(repo, TODAY)).lists
+	expect(list?.lines.map((line) => [line.actual, line.gone])).toEqual([
+		[900, undefined],
+		[2_100, true],
+	])
+})
+
+test("developer mode comes from the settings, off by default", async () => {
+	const repo = new InMemoryRepository()
+	expect((await loadMoneyData(repo, TODAY)).developerMode).toBe(false)
+	await repo.saveSettings({ purchaseLocations: [], developerMode: true })
+	expect((await loadMoneyData(repo, TODAY)).developerMode).toBe(true)
+})

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
-	import type { BackupV4, V4Counts } from "#lib/storage/transfer-v4"
+	import type { Backup, BackupCounts } from "#lib/storage/transfer-backup"
 	import type { RestoredDetail, RestoreStep } from "#lib/ui/restore"
 
 	import { onMount } from "svelte"
@@ -9,19 +9,20 @@
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import Sheet from "#components/molecules/Sheet.svelte"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
+	import { linkSavedLists } from "#lib/storage/link-saved-lists"
 	import { migrateLocations } from "#lib/storage/migrate-locations"
 	import { migrateOwners } from "#lib/storage/migrate-owners"
 	import { seedLocations } from "#lib/storage/seed-locations"
 	import { seedOwners } from "#lib/storage/seed-owners"
 	import {
 		backupCounts,
-		countRecordsV4,
-		importBackupV4,
+		countRecords,
+		importBackup,
 		onlySeededDefaults,
 		onlySeededOwners,
 		parseAnyBackup,
-		replaceWithBackupV4,
-	} from "#lib/storage/transfer-v4"
+		replaceWithBackup,
+	} from "#lib/storage/transfer-backup"
 	import { countsText } from "#lib/ui/record-counts"
 	import {
 		canReadClipboard,
@@ -59,7 +60,7 @@
 	const { repo, storage = globalThis.localStorage, onrestored, onclose }: Props = $props()
 
 	/** A parsed copy waiting on the merge-or-replace answer. No `file` means it was pasted. */
-	type Pending = { file: string | undefined; backup: BackupV4; existing: V4Counts; incoming: V4Counts }
+	type Pending = { file: string | undefined; backup: Backup; existing: BackupCounts; incoming: BackupCounts }
 
 	/** The reader's language; reading it makes a translation follow a switch. */
 	let lang = $state(getLocale())
@@ -67,7 +68,7 @@
 		void lang
 		return t(key, params)
 	}
-	const counts = (value: V4Counts) => {
+	const counts = (value: BackupCounts) => {
 		void lang
 		return countsText(value)
 	}
@@ -121,14 +122,15 @@
 	 */
 	const finish = async (
 		file: string | undefined,
-		backup: BackupV4,
-		write: (repo: Repository, backup: BackupV4) => Promise<void>,
+		backup: Backup,
+		write: (repo: Repository, backup: Backup) => Promise<void>,
 	) => {
 		await write(repo, backup)
 		await seedLocations(repo, storage)
 		await migrateLocations(repo, storage)
 		await seedOwners(repo, storage)
 		await migrateOwners(repo)
+		await linkSavedLists(repo)
 		const restored = backupCounts(backup)
 		const detail: RestoredDetail = file === undefined ? restored : { file, ...restored }
 		leaving = true
@@ -140,13 +142,13 @@
 	/** Parses `text`, then restores it at once into an empty browser or asks first otherwise. */
 	const start = async (file: string | undefined, source: string) => {
 		const backup = parseAnyBackup(source)
-		const existing = await countRecordsV4(repo)
+		const existing = await countRecords(repo)
 		const empty =
 			Object.values(existing).every((count) => count === 0) &&
 			onlySeededDefaults(await repo.listLocations()) &&
 			onlySeededOwners(await repo.listOwners())
 		if (empty) {
-			await finish(file, backup, (store, copy) => importBackupV4(store, copy, { overSeeded: true }))
+			await finish(file, backup, (store, copy) => importBackup(store, copy, { overSeeded: true }))
 		} else {
 			pending = { file, backup, existing, incoming: backupCounts(backup) }
 			step = "question"
@@ -197,7 +199,7 @@
 		if (!waiting) return
 		return run(() =>
 			finish(waiting.file, waiting.backup, (store, backup) =>
-				replace ? replaceWithBackupV4(store, backup) : importBackupV4(store, backup),
+				replace ? replaceWithBackup(store, backup) : importBackup(store, backup),
 			),
 		)
 	}

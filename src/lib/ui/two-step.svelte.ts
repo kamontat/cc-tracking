@@ -10,11 +10,11 @@ import { tick } from "svelte"
  * to the page. `TwoStepButtons` draws the buttons from this state.
  */
 
-/** A payment's key: its id repeats across cards (`PaymentRef` is `{ cardId, id }`). */
-export const planKey = (payment: CardPayment): string => `${payment.cardId}:${payment.id}`
+/** A payment's or purchase's key: its id repeats across cards (`PaymentRef` is `{ cardId, id }`). */
+export const planKey = (record: Pick<CardPayment, "cardId" | "id">): string => `${record.cardId}:${record.id}`
 
 export class TwoStep {
-	/** The payment (`planKey`) whose *Delete* asks its second step. */
+	/** The payment (`planKey`), or purchase (`buy:` and its `planKey`), whose *Delete* asks its second step. */
 	plan = $state<string | null>(null)
 	/** The waiting list whose *Confirm* asks its second step. */
 	list = $state<string | null>(null)

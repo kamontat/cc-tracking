@@ -17,15 +17,15 @@ import { InMemoryRepository } from "#lib/storage/repository"
 import { seedLocations } from "#lib/storage/seed-locations"
 import { seedOwners } from "#lib/storage/seed-owners"
 import {
-	BACKUP_V4,
-	countRecordsV4,
-	exportBackupV4,
-	importBackupV4,
+	BACKUP_VERSION,
+	countRecords,
+	exportBackup,
+	importBackup,
 	onlySeededDefaults,
 	onlySeededOwners,
 	parseAnyBackup,
-	replaceWithBackupV4,
-} from "#lib/storage/transfer-v4"
+	replaceWithBackup,
+} from "#lib/storage/transfer-backup"
 
 /** A limit group saved before the owner field existed. */
 const ownerless = (): LimitGroup => {
@@ -74,9 +74,9 @@ const cycleCard = (cycle: unknown) => v3({ cards: [sampleCard({ cycle: cycle as 
 describe("backup version 3", () => {
 	test("round trip keeps every record", async () => {
 		const repo = new InMemoryRepository()
-		await importBackupV4(repo, parseAnyBackup(v3()))
-		const out = await exportBackupV4(repo, NOW)
-		expect(out.version).toBe(BACKUP_V4)
+		await importBackup(repo, parseAnyBackup(v3()))
+		const out = await exportBackup(repo, NOW)
+		expect(out.version).toBe(BACKUP_VERSION)
 		expect(out.exportedAt).toBe(NOW.toISOString())
 		expect(out.limitGroups).toEqual([sampleLimitGroup({ color: "blue" })])
 		expect(out.cards).toEqual([sampleCard()])
@@ -87,23 +87,23 @@ describe("backup version 3", () => {
 		expect(out.locations).toEqual([sampleLocation()])
 
 		const again = new InMemoryRepository()
-		await importBackupV4(again, parseAnyBackup(JSON.stringify(out)))
-		expect(await exportBackupV4(again, NOW)).toEqual(out)
+		await importBackup(again, parseAnyBackup(JSON.stringify(out)))
+		expect(await exportBackup(again, NOW)).toEqual(out)
 	})
 
 	test("a payment's note survives export and import; a payment without one stays without", async () => {
 		const noted = sampleCardPayment({ id: "n1", note: "From savings" })
 		const plain = sampleCardPayment({ id: "n2" })
 		const repo = new InMemoryRepository()
-		await importBackupV4(repo, parseAnyBackup(v3({ payments: [noted, plain] })))
-		const out = await exportBackupV4(repo, NOW)
+		await importBackup(repo, parseAnyBackup(v3({ payments: [noted, plain] })))
+		const out = await exportBackup(repo, NOW)
 		const byId = new Map(out.payments.map((p) => [p.id, p]))
 		expect(byId.get("n1")?.note).toBe("From savings")
 		expect(byId.get("n2")).toBeDefined()
 		expect(byId.get("n2")).not.toHaveProperty("note")
 		const again = new InMemoryRepository()
-		await importBackupV4(again, parseAnyBackup(JSON.stringify(out)))
-		expect(await exportBackupV4(again, NOW)).toEqual(out)
+		await importBackup(again, parseAnyBackup(JSON.stringify(out)))
+		expect(await exportBackup(again, NOW)).toEqual(out)
 	})
 
 	test("notes are trimmed on import, and a blank note is dropped (DC-07)", () => {
@@ -136,7 +136,7 @@ describe("backup version 3", () => {
 		await repo.saveSettings({ purchaseLocations: ["bangkok"] })
 		await repo.saveLocation(sampleLocation({ id: "krabi", name: "Ao Nang", takesPurchases: true }))
 		await repo.saveLocation(sampleLocation({ id: "bangkok", name: "Bangkok", takesPurchases: false }))
-		const out = await exportBackupV4(repo, NOW)
+		const out = await exportBackup(repo, NOW)
 		expect(out.locations).toEqual(await repo.listLocations())
 		expect(out.locations.find((l) => l.id === "krabi")).toEqual({
 			id: "krabi",
@@ -148,7 +148,7 @@ describe("backup version 3", () => {
 	test("export writes the starting locations, ticked from the settings, while none are stored", async () => {
 		const repo = new InMemoryRepository()
 		await repo.saveSettings({ purchaseLocations: ["bangkok"] })
-		expect((await exportBackupV4(repo, NOW)).locations).toEqual([
+		expect((await exportBackup(repo, NOW)).locations).toEqual([
 			{ id: "bangkok", name: "Bangkok", takesPurchases: true },
 			{ id: "phichit", name: "Phichit", takesPurchases: false },
 			{ id: "krabi", name: "Krabi", takesPurchases: false },
@@ -159,7 +159,7 @@ describe("backup version 3", () => {
 		const repo = new InMemoryRepository()
 		await repo.saveLimitGroup(sampleLimitGroup())
 		await repo.saveCard(sampleCard({ location: "krabi" }))
-		const text = JSON.stringify(await exportBackupV4(repo, NOW))
+		const text = JSON.stringify(await exportBackup(repo, NOW))
 		expect(parseAnyBackup(text).cards).toEqual(await repo.listCards())
 	})
 
@@ -171,7 +171,7 @@ describe("backup version 3", () => {
 			takesPurchases: true,
 		})
 		await repo.saveLocation(stored)
-		await importBackupV4(
+		await importBackup(
 			repo,
 			parseAnyBackup(
 				v3({
@@ -215,7 +215,7 @@ describe("backup version 3", () => {
 			sampleLocation({ id: "phichit", name: "Phichit", takesPurchases: true }),
 			sampleLocation({ id: "chiang-mai", name: "Chiang Mai" }),
 		]
-		await importBackupV4(repo, parseAnyBackup(v3({ locations: fromFile })), {
+		await importBackup(repo, parseAnyBackup(v3({ locations: fromFile })), {
 			overSeeded: true,
 		})
 		const stored = await repo.listLocations()
@@ -235,7 +235,7 @@ describe("backup version 3", () => {
 			}),
 		)
 		backup.cards.push(sampleCard({ id: "scb", location: "bangkok" }))
-		await importBackupV4(repo, backup, { overSeeded: true })
+		await importBackup(repo, backup, { overSeeded: true })
 		expect((await repo.listLocations()).map((r) => [r.id, r.name])).toEqual(
 			expect.arrayContaining([
 				["krabi", "Ao Nang"],
@@ -249,7 +249,7 @@ describe("backup version 3", () => {
 		const repo = new InMemoryRepository()
 		const stored = sampleLocation({ name: "Ao Nang" })
 		await repo.saveLocation(stored)
-		await importBackupV4(repo, parseAnyBackup(v3({ locations: [sampleLocation({ takesPurchases: false })] })), {
+		await importBackup(repo, parseAnyBackup(v3({ locations: [sampleLocation({ takesPurchases: false })] })), {
 			overSeeded: true,
 		})
 		expect(await repo.listLocations()).toEqual([stored])
@@ -263,7 +263,7 @@ describe("backup version 3", () => {
 			name: "Phuket",
 			takesPurchases: false,
 		})
-		await importBackupV4(repo, parseAnyBackup(v3({ locations: [sampleLocation(), phuket] })))
+		await importBackup(repo, parseAnyBackup(v3({ locations: [sampleLocation(), phuket] })))
 		expect(await repo.listLocations()).toEqual([sampleLocation(), phuket])
 	})
 
@@ -275,14 +275,14 @@ describe("backup version 3", () => {
 			name: "Krabi",
 			takesPurchases: false,
 		})
-		await replaceWithBackupV4(repo, parseAnyBackup(v3({ locations: [fromFile] })))
+		await replaceWithBackup(repo, parseAnyBackup(v3({ locations: [fromFile] })))
 		expect(await repo.listLocations()).toEqual([fromFile])
 	})
 
 	test("importing a file leaves settings alone", async () => {
 		const repo = new InMemoryRepository()
 		await repo.saveSettings({ purchaseLocations: ["bangkok"] })
-		await importBackupV4(
+		await importBackup(
 			repo,
 			parseAnyBackup(
 				v3({
@@ -302,7 +302,7 @@ describe("backup version 3", () => {
 		const repo = new InMemoryRepository()
 		await repo.saveCard(sampleCard())
 		await repo.saveCardPayment(sampleCardPayment({ id: "m:k1:2026-09:1", period: "2026-09" }))
-		await importBackupV4(
+		await importBackup(
 			repo,
 			parseAnyBackup(
 				v3({
@@ -355,8 +355,8 @@ describe("backup version 3", () => {
 
 	test("counts include lists", async () => {
 		const repo = new InMemoryRepository()
-		await importBackupV4(repo, parseAnyBackup(v3()))
-		expect(await countRecordsV4(repo)).toEqual({
+		await importBackup(repo, parseAnyBackup(v3()))
+		expect(await countRecords(repo)).toEqual({
 			cards: 1,
 			purchases: 1,
 			payments: 1,
@@ -368,7 +368,7 @@ describe("backup version 3", () => {
 	test("a version 1 or 2 file is rejected as unsupported", () => {
 		rejects(JSON.stringify({ version: 1 }), "backup.version")
 		rejects(v3({ version: 2 }), "backup.version")
-		rejects(v3({ version: 5 }), "backup.version")
+		rejects(v3({ version: 6 }), "backup.version")
 	})
 
 	test("an unreadable file is rejected", () => {
@@ -482,8 +482,8 @@ describe("backup version 3", () => {
 		const text = v3({
 			lists: [samplePurchaseList({ status: "done" as never })],
 		})
-		expect(() => importBackupV4(repo, parseAnyBackup(text))).toThrow(MessageError)
-		const out = await exportBackupV4(repo, NOW)
+		expect(() => importBackup(repo, parseAnyBackup(text))).toThrow(MessageError)
+		const out = await exportBackup(repo, NOW)
 		expect(out.cards).toEqual([])
 		expect(await repo.listLocations()).toEqual([])
 		expect(out.limitGroups).toEqual([])
@@ -496,17 +496,17 @@ describe("backup version 4", () => {
 	const problemOf = (text: string): unknown =>
 		Reflect.get((captureThrow(() => parseAnyBackup(text)) as MessageError).params ?? {}, "problem")
 
-	test("export writes version 4 with the owner records as stored", async () => {
+	test("export writes version 5 with the owner records as stored", async () => {
 		const repo = new InMemoryRepository()
 		await repo.saveOwner({ id: "KC", name: "Kamontat" })
 		await repo.saveOwner(pim)
-		const out = await exportBackupV4(repo, NOW)
-		expect(out.version).toBe(4)
+		const out = await exportBackup(repo, NOW)
+		expect(out.version).toBe(5)
 		expect(out.owners).toEqual([{ id: "KC", name: "Kamontat" }, pim])
 	})
 
 	test("export writes the starting owners while none are stored", async () => {
-		expect((await exportBackupV4(new InMemoryRepository(), NOW)).owners).toEqual([
+		expect((await exportBackup(new InMemoryRepository(), NOW)).owners).toEqual([
 			{ id: "KC", name: "KC" },
 			{ id: "NT", name: "NT" },
 			{ id: "RI", name: "RI" },
@@ -520,13 +520,13 @@ describe("backup version 4", () => {
 			cards: [sampleCard({ supplementary: true, owner: "KC" })],
 		})
 		const repo = new InMemoryRepository()
-		await importBackupV4(repo, parseAnyBackup(text))
-		const out = await exportBackupV4(repo, NOW)
+		await importBackup(repo, parseAnyBackup(text))
+		const out = await exportBackup(repo, NOW)
 		expect(out.owners).toEqual([kc, pim])
 		expect(out.limitGroups[0]?.owner).toBe("pim")
 		const again = new InMemoryRepository()
-		await importBackupV4(again, parseAnyBackup(JSON.stringify(out)))
-		expect(await exportBackupV4(again, NOW)).toEqual(out)
+		await importBackup(again, parseAnyBackup(JSON.stringify(out)))
+		expect(await exportBackup(again, NOW)).toEqual(out)
 	})
 
 	test("a version 3 file carries the starting owners", () => {
@@ -568,7 +568,7 @@ describe("backup version 4", () => {
 	test("merge keeps a stored owner over the file's record with the same id, and adds the rest", async () => {
 		const repo = new InMemoryRepository()
 		await repo.saveOwner({ id: "KC", name: "Kamontat" })
-		await importBackupV4(repo, parseAnyBackup(v4({ owners: [kc, pim] })))
+		await importBackup(repo, parseAnyBackup(v4({ owners: [kc, pim] })))
 		expect(await repo.listOwners()).toEqual([{ id: "KC", name: "Kamontat" }, pim])
 	})
 
@@ -582,7 +582,7 @@ describe("backup version 4", () => {
 	test("over only seeded owners, the file's owners win and an unused starting owner it lacks goes", async () => {
 		const repo = new InMemoryRepository()
 		await seedOwners(repo, { getItem: () => null, setItem: () => {} })
-		await importBackupV4(repo, parseAnyBackup(v4({ owners: [{ id: "KC", name: "Kamontat" }, pim] })), {
+		await importBackup(repo, parseAnyBackup(v4({ owners: [{ id: "KC", name: "Kamontat" }, pim] })), {
 			overSeeded: true,
 		})
 		expect(await repo.listOwners()).toEqual([{ id: "KC", name: "Kamontat" }, pim])
@@ -592,14 +592,54 @@ describe("backup version 4", () => {
 		const repo = new InMemoryRepository()
 		await repo.saveOwner({ id: "KC", name: "Kamontat" })
 		await repo.saveOwner(sampleOwner({ id: "zed", name: "Zed" }))
-		await replaceWithBackupV4(repo, parseAnyBackup(v4({ owners: [kc, pim] })))
+		await replaceWithBackup(repo, parseAnyBackup(v4({ owners: [kc, pim] })))
 		expect(await repo.listOwners()).toEqual([kc, pim])
 	})
 
 	test("replace with a version 3 file gives the starting owners", async () => {
 		const repo = new InMemoryRepository()
 		await repo.saveOwner(pim)
-		await replaceWithBackupV4(repo, parseAnyBackup(v3()))
+		await replaceWithBackup(repo, parseAnyBackup(v3()))
 		expect((await repo.listOwners()).map((o) => o.id)).toEqual(["KC", "NT", "RI"])
+	})
+})
+
+describe("backup version 5", () => {
+	const v5 = (patch: Record<string, unknown> = {}): string =>
+		JSON.stringify({ ...JSON.parse(v4()), version: 5, ...patch })
+	const problemOf = (text: string): unknown =>
+		Reflect.get((captureThrow(() => parseAnyBackup(text)) as MessageError).params ?? {}, "problem")
+
+	test("a purchase's list and a saved line's purchase survive export and import", async () => {
+		const repo = new InMemoryRepository()
+		const list = samplePurchaseList({
+			id: "l1",
+			status: "saved",
+			lines: [{ cardId: "k1", amount: 1_000, made: true, purchaseId: "l1-0" }],
+		})
+		const purchase = samplePurchase({ id: "l1-0", listId: "l1" })
+		const file = parseAnyBackup(v5({ purchases: [purchase], lists: [list] }))
+		await importBackup(repo, file)
+		const out = await exportBackup(repo, NOW)
+		expect(out.purchases).toEqual([purchase])
+		expect(out.lists).toEqual([list])
+	})
+
+	test("versions 3, 4 and 5 are read", () => {
+		for (const text of [v3(), v4(), v5()]) expect(parseAnyBackup(text).version).toBe(BACKUP_VERSION)
+	})
+
+	test("a purchase's list must be text", () => {
+		const text = v5({ purchases: [samplePurchase({ listId: 5 as never })] })
+		rejects(text, "backup.purchase", 1)
+		expect(problemOf(text)).toBe("backup.problem.badListId")
+	})
+
+	test("a list line's purchase must be text", () => {
+		const text = v5({
+			lists: [samplePurchaseList({ lines: [{ cardId: "k1", amount: 1_000, made: true, purchaseId: 3 } as never] })],
+		})
+		rejects(text, "backup.list", 1)
+		expect(problemOf(text)).toBe("backup.problem.badPurchaseId")
 	})
 })

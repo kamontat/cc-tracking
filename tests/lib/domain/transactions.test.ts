@@ -13,7 +13,6 @@ import {
 	LISTS_GROUPS,
 	ledgerEntries,
 	listGroups,
-	listIdOf,
 	listRows,
 	monthSummary,
 	sortEntries,
@@ -227,15 +226,6 @@ describe("summaryRange", () => {
 	})
 	test("no entries and no date filter: no range", () => {
 		expect(summaryRange([], none, TODAY)).toBeNull()
-	})
-})
-
-describe("listIdOf", () => {
-	test("drops a final numeric segment", () => {
-		expect(listIdOf("abc-uuid-3")).toBe("abc-uuid")
-		expect(listIdOf("plain")).toBeNull()
-		expect(listIdOf("-3")).toBeNull()
-		expect(listIdOf("a-b")).toBeNull()
 	})
 })
 

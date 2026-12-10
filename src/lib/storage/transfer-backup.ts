@@ -29,15 +29,18 @@ import {
 	purchaseProblem,
 } from "#lib/storage/transfer"
 
-export const BACKUP_V4 = 4
+/** The version export writes: 5 adds a purchase's `listId` and a saved line's `purchaseId` (DD-225). */
+export const BACKUP_VERSION = 5
+/** The version that first carried the owners (RD-30). */
+const BACKUP_OWNERS = 4
 /** The oldest version restore still reads (DD-202). */
 const BACKUP_OLDEST = 3
 
 /** The starting owners, fresh each time, so a caller's edit can't reach the constant. */
 const startingOwners = (): OwnerRecord[] => DEFAULT_OWNERS.map((owner) => ({ ...owner }))
 
-export type BackupV4 = {
-	version: 4
+export type Backup = {
+	version: 5
 	exportedAt: string
 	limitGroups: LimitGroup[]
 	cards: Card[]
@@ -50,7 +53,7 @@ export type BackupV4 = {
 	owners: OwnerRecord[]
 }
 
-export async function exportBackupV4(repo: Repository, now: Date): Promise<BackupV4> {
+export async function exportBackup(repo: Repository, now: Date): Promise<Backup> {
 	const limitGroups = await repo.listLimitGroups()
 	const cards = await repo.listCards()
 	// Never a file its own parser refuses: with no records stored yet (before the seed ran),
@@ -67,7 +70,7 @@ export async function exportBackupV4(repo: Repository, now: Date): Promise<Backu
 		statementDates.push(...(await repo.listStatementDates(card.id)))
 	}
 	return {
-		version: BACKUP_V4,
+		version: BACKUP_VERSION,
 		exportedAt: now.toISOString(),
 		limitGroups,
 		cards,
@@ -81,7 +84,7 @@ export async function exportBackupV4(repo: Repository, now: Date): Promise<Backu
 }
 
 /** How many of each record a backup holds, or a repository holds now. */
-export type V4Counts = {
+export type BackupCounts = {
 	cards: number
 	purchases: number
 	payments: number
@@ -89,7 +92,7 @@ export type V4Counts = {
 	lists: number
 }
 
-export const backupCounts = (backup: BackupV4): V4Counts => ({
+export const backupCounts = (backup: Backup): BackupCounts => ({
 	cards: backup.cards.length,
 	purchases: backup.purchases.length,
 	payments: backup.payments.length,
@@ -97,8 +100,8 @@ export const backupCounts = (backup: BackupV4): V4Counts => ({
 	lists: backup.lists.length,
 })
 
-export async function countRecordsV4(repo: Repository): Promise<V4Counts> {
-	return backupCounts(await exportBackupV4(repo, new Date()))
+export async function countRecords(repo: Repository): Promise<BackupCounts> {
+	return backupCounts(await exportBackup(repo, new Date()))
 }
 
 /** A positive whole number of satang (DR-01). */
@@ -141,6 +144,8 @@ const cardAllProblem =
 function purchaseAllProblem(value: unknown): MessageKey | null {
 	const problem = purchaseProblem(value)
 	if (problem) return problem
+	const listId = prop(value as Record<string, unknown>, "listId")
+	if (listId !== undefined && !isNonEmptyString(listId)) return "backup.problem.badListId"
 	return isPositiveAmount(prop(value as Record<string, unknown>, "amount")) ? null : "backup.problem.badAmountRange"
 }
 
@@ -196,6 +201,8 @@ function listProblem(value: unknown): MessageKey | null {
 		if (actual !== undefined && !isPositiveAmount(actual)) return "backup.problem.badLineActual"
 		const note = prop(line, "note")
 		if (note !== undefined && typeof note !== "string") return "backup.problem.badNote"
+		const purchaseId = prop(line, "purchaseId")
+		if (purchaseId !== undefined && !isNonEmptyString(purchaseId)) return "backup.problem.badPurchaseId"
 	}
 	return null
 }
@@ -231,14 +238,14 @@ function trimmedNote<T extends { note?: string }>(record: T): T {
 }
 
 /**
- * Reads a version 3 or 4 file as version 4, rejecting the whole file before anything is
+ * Reads a version 3, 4 or 5 file as version 5, rejecting the whole file before anything is
  * written when any record breaks a shape or range rule (RD-06). Any other version, the
  * retired versions 1 and 2 included, is rejected as one this app does not read. A file's cards
- * must each name one of its own locations. A version 4 file's groups and supplementary cards
+ * must each name one of its own locations. A version 4 or 5 file's groups and supplementary cards
  * must each name one of its own owners; a version 3 file keeps the closed set of owners and
  * carries the starting three (DC-06).
  */
-export function parseAnyBackup(text: string): BackupV4 {
+export function parseAnyBackup(text: string): Backup {
 	let value: unknown
 	try {
 		value = JSON.parse(text)
@@ -252,11 +259,11 @@ export function parseAnyBackup(text: string): BackupV4 {
 	const version = prop(value, "version")
 	// With no version at all it is some other JSON, not a backup of a version this app skips.
 	if (version === undefined) throw new MessageError("backup.unreadable")
-	if (version !== BACKUP_OLDEST && version !== BACKUP_V4) {
+	if (version !== BACKUP_OLDEST && version !== BACKUP_OWNERS && version !== BACKUP_VERSION) {
 		throw new MessageError("backup.version", {
 			found: JSON.stringify(version),
 			oldest: BACKUP_OLDEST,
-			newest: BACKUP_V4,
+			newest: BACKUP_VERSION,
 		})
 	}
 
@@ -270,10 +277,10 @@ export function parseAnyBackup(text: string): BackupV4 {
 	const stamp = prop(value, "exportedAt")
 	const exportedAt = isNonEmptyString(stamp) ? stamp : new Date(0).toISOString()
 
-	// Owners first: in a version 4 file each group and supplementary card names one of them.
+	// Owners first: from version 4 on, each group and supplementary card names one of them.
 	let owners = startingOwners()
 	let ownerIds: ReadonlySet<string> | undefined
-	if (version === BACKUP_V4) {
+	if (version !== BACKUP_OLDEST) {
 		const listed = prop(value, "owners")
 		if (!isList(listed)) throw new MessageError("backup.unreadable")
 		check(listed, "backup.owner", ownerRecordProblem)
@@ -300,7 +307,7 @@ export function parseAnyBackup(text: string): BackupV4 {
 	check(lists, "backup.list", listProblem)
 
 	return {
-		version: BACKUP_V4,
+		version: BACKUP_VERSION,
 		exportedAt,
 		limitGroups: limitGroups as LimitGroup[],
 		cards: cards as Card[],
@@ -335,7 +342,7 @@ export function onlySeededOwners(records: OwnerRecord[]): boolean {
 	return records.every((record) => DEFAULT_OWNERS.some((seed) => seed.id === record.id && seed.name === record.name))
 }
 
-/** How `importBackupV4` treats the stored locations and owners. */
+/** How `importBackup` treats the stored locations and owners. */
 export type ImportOptions = {
 	/**
 	 * Restoring into a browser with nothing in it yet: when the stored locations are only
@@ -354,7 +361,7 @@ export type ImportOptions = {
  * a rename or a *Takes purchases* tick (see `ImportOptions.overSeeded` for the one exception). Settings are
  * never touched, and no stored record is deleted.
  */
-export async function importBackupV4(repo: Repository, backup: BackupV4, options: ImportOptions = {}): Promise<void> {
+export async function importBackup(repo: Repository, backup: Backup, options: ImportOptions = {}): Promise<void> {
 	// A file's colour wins when it is a valid one; otherwise the stored group keeps its own,
 	// and a group new to the device gets one below. A colour never makes a restore refuse.
 	const storedGroups = new Map((await repo.listLimitGroups()).map((group) => [group.id, group]))
@@ -407,10 +414,10 @@ export async function importBackupV4(repo: Repository, backup: BackupV4, options
 
 /**
  * Destructive: forgets everything stored, then writes the backup, so the file's location and
- * owner records are the ones kept. Every group leaves with a colour (`importBackupV4` assigns
+ * owner records are the ones kept. Every group leaves with a colour (`importBackup` assigns
  * them), so the colours marker is not needed and `clearAll` having removed it is harmless.
  */
-export async function replaceWithBackupV4(repo: Repository, backup: BackupV4): Promise<void> {
+export async function replaceWithBackup(repo: Repository, backup: Backup): Promise<void> {
 	await repo.clearAll()
-	await importBackupV4(repo, backup)
+	await importBackup(repo, backup)
 }

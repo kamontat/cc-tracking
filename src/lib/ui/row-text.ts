@@ -173,8 +173,10 @@ export function listParts(list: PurchaseList, cards: Card[]): RowPart[] {
 			? line.amount > 0
 				? formatAmount(line.amount)
 				: t("common.none")
-			: line.made
-				? formatAmount(line.actual ?? line.amount)
-				: t(list.movedTo ? "reply.moved" : "reply.notMade"),
+			: line.gone
+				? t("reply.deleted")
+				: line.made
+					? formatAmount(line.actual ?? line.amount)
+					: t(list.movedTo ? "reply.moved" : "reply.notMade"),
 	}))
 }

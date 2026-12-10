@@ -192,6 +192,21 @@ test("a saved list whose unmade lines moved to a draft says Moved, not Not made"
 	expect(shareTable(saved, cards).rows.map((row) => row[2])).toEqual(["฿12,500.00", "Moved"])
 })
 
+test("a saved line whose purchase was deleted says so, and neither counts nor adds", () => {
+	setLocale("en")
+	const saved = {
+		date: "2026-10-31",
+		status: "saved" as const,
+		lines: [
+			{ cardId: "KB-F", amount: 12_500_00, made: true },
+			{ cardId: "UOB-K", amount: 4_800_00, made: true, actual: 5_000_00, gone: true as const },
+		],
+	}
+	const table = shareTable(saved, cards)
+	expect(table.rows.map((row) => row[2])).toEqual(["฿12,500.00", "Deleted"])
+	expect(table.total).toEqual(["Total · 1 card", "฿12,500.00"])
+})
+
 test("a sent list keeps its planned amounts", () => {
 	setLocale("en")
 	const table = shareTable({ ...list, status: "sent" }, cards)

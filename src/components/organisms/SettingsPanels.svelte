@@ -3,7 +3,7 @@
 	import type { LocationRecord, OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
-	import type { V4Counts } from "#lib/storage/transfer-v4"
+	import type { BackupCounts } from "#lib/storage/transfer-backup"
 	import type { AddressBar } from "#lib/ui/address-bar"
 	import type { PurgedDetail } from "#lib/ui/purge"
 	import type { RestoredDetail } from "#lib/ui/restore"
@@ -23,7 +23,7 @@
 	import { forceRefresh } from "#lib/offline/register"
 	import { SEED_KEY, seedLocations } from "#lib/storage/seed-locations"
 	import { OWNERS_SEED_KEY, seedOwners } from "#lib/storage/seed-owners"
-	import { countRecordsV4, exportBackupV4 } from "#lib/storage/transfer-v4"
+	import { countRecords, exportBackup } from "#lib/storage/transfer-backup"
 	import { browserBar } from "#lib/ui/address-bar"
 	import {
 		type DataSummary,
@@ -129,6 +129,8 @@
 	}
 
 	let repo = $state<Repository | null>(null)
+	/** Whether a saved list and its purchases may be edited and deleted (DD-224). */
+	let developerMode = $state(false)
 	let locations = $state<LocationRecord[]>([])
 	let owners = $state<OwnerRecord[]>([])
 	/** What the store holds, counted afresh after every load, reset and purge. */
@@ -143,18 +145,25 @@
 	let copied = $state(false)
 	// Counts and names rather than sentences, so each message follows a language switch.
 	let imported = $state<RestoredDetail | null>(null)
-	let resetCounts = $state<V4Counts | null>(null)
+	let resetCounts = $state<BackupCounts | null>(null)
 	let resetDone = $state(false)
 	let purged = $state<PurgedDetail | null>(null)
 
 	const countData = async (store: Repository) => {
-		data = summariseData(await exportBackupV4(store, new Date()), storedBytes(storage))
+		data = summariseData(await exportBackup(store, new Date()), storedBytes(storage))
 	}
 
 	const page = createPageState({
 		fetch: async () => {
 			if (!repo) return
-			;[locations, owners] = await Promise.all([repo.listLocations(), repo.listOwners()])
+			const [stored, ownerRecords, settings] = await Promise.all([
+				repo.listLocations(),
+				repo.listOwners(),
+				repo.getSettings(),
+			])
+			locations = stored
+			owners = ownerRecords
+			developerMode = settings.developerMode === true
 			await countData(repo)
 		},
 		fallbackKey: "settings.error.read",
@@ -175,6 +184,15 @@
 		return store ? page.guard(() => action(store), messageKey) : Promise.resolve()
 	}
 
+	/** Turns developer mode on or off, keeping every other setting as stored (DD-224). */
+	const onDeveloper = () =>
+		guard(async (store) => {
+			const { developerMode: _was, ...rest } = await store.getSettings()
+			const next = !developerMode
+			await store.saveSettings(next ? { ...rest, developerMode: true } : rest)
+			developerMode = next
+		}, "settings.developer.error")
+
 	const onExport = () =>
 		guard(async (store) => {
 			const { filename, text } = await prepareBackupFile(store)
@@ -192,7 +210,7 @@
 		copied = false
 		return guard(async (store) => {
 			// Compact, unlike the file: pasted text is carried around, not read, so skip the indent.
-			await navigator.clipboard.writeText(JSON.stringify(await exportBackupV4(store, new Date())))
+			await navigator.clipboard.writeText(JSON.stringify(await exportBackup(store, new Date())))
 			copied = true
 		}, "backup.error.copy")
 	}
@@ -226,7 +244,7 @@
 		resetDone = false
 		purged = null
 		return guard(async (store) => {
-			resetCounts = await countRecordsV4(store)
+			resetCounts = await countRecords(store)
 		}, "reset.error")
 	}
 
@@ -244,6 +262,7 @@
 			storage.removeItem(OWNERS_SEED_KEY)
 			await seedOwners(store, storage)
 			owners = await store.listOwners()
+			developerMode = (await store.getSettings()).developerMode === true
 			await countData(store)
 			rewritten++
 			resetDone = true
@@ -269,7 +288,7 @@
 	})
 
 	/** What *Delete all data* would delete, kind by kind, following a language switch. */
-	const askText = (counts: V4Counts) => {
+	const askText = (counts: BackupCounts) => {
 		void lang
 		return t("reset.ask", { counts: countsText(counts) })
 	}
@@ -482,6 +501,26 @@
 							openSheet = null
 						}} />
 				{/if}
+			</section>
+			<section class="set-section" data-section="developer">
+				<h2>{tr("settings.developer.title")}</h2>
+				<div class="set">
+					<button
+						class="set-row"
+						type="button"
+						role="switch"
+						data-row="developer-mode"
+						aria-checked={developerMode ? "true" : "false"}
+						disabled={!repo}
+						onclick={onDeveloper}>
+						<span class="set-row__text"
+							>{tr("settings.developer.mode")}<small class="set-row__sub">{tr("settings.developer.hint")}</small></span
+						>
+						<span class="set-row__action" data-variant={developerMode ? "danger" : "quiet"}
+							>{tr(developerMode ? "settings.developer.on" : "settings.developer.off")}</span
+						>
+					</button>
+				</div>
 			</section>
 			<section class="set-section" data-section="about">
 				<h2>{tr("about.title")}</h2>

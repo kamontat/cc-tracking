@@ -60,6 +60,11 @@ test("a list's parts are its lines, missing cards keep their id, and a saved lis
 	expect(listParts(saved, cards).map((p) => p.amount)).toEqual(["฿480.00", "Not made"])
 	const moved = { ...saved, movedTo: "d1" }
 	expect(listParts(moved, cards).map((p) => p.amount)).toEqual(["฿480.00", "Moved"])
+	const deleted = list({
+		status: "saved",
+		lines: [{ cardId: "1", amount: 500_00, made: true, actual: 480_00, gone: true }] as PurchaseList["lines"],
+	})
+	expect(listParts(deleted, cards).map((p) => p.amount)).toEqual(["Deleted"])
 })
 
 test("a draft's card with no amount yet reads as a dash", () => {

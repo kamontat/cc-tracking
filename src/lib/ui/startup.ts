@@ -3,6 +3,7 @@ import type { Repository } from "#lib/storage/repository"
 import { messageOf } from "#lib/i18n/error"
 import { migrateGroupColors } from "#lib/storage/assign-group-colors"
 import { createRepository } from "#lib/storage/index"
+import { linkSavedLists } from "#lib/storage/link-saved-lists"
 import { migrateLocations } from "#lib/storage/migrate-locations"
 import { migrateOwners } from "#lib/storage/migrate-owners"
 import { seedLocations } from "#lib/storage/seed-locations"
@@ -55,6 +56,13 @@ export async function openRepository(options: StartupOptions = {}): Promise<Open
 	// A missing colour is cosmetic and the step runs again on the next load.
 	try {
 		await migrateGroupColors(repo, storage)
+	} catch (failure) {
+		console.error(failure)
+	}
+
+	// A saved list not linked yet still reads as stored, and the step runs again on the next load.
+	try {
+		await linkSavedLists(repo)
 	} catch (failure) {
 		console.error(failure)
 	}

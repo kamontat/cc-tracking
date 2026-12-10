@@ -1,11 +1,18 @@
 import type { ListLine, PlainDate, Purchase, PurchaseList } from "#lib/domain/types"
 
 import { addDays } from "#lib/domain/date"
+import { linkedLines } from "#lib/domain/saved-list"
 
-/** Planned amounts; a saved list sums the real amount of its made lines. */
+/** Whether a saved list's line counts: made, and its purchase not deleted. */
+export const bought = (line: ListLine): boolean => line.made === true && !line.gone
+
+/**
+ * Planned amounts; a saved list sums the real amount of its made lines, leaving out a line whose
+ * purchase was deleted (read it through `liveLists` first).
+ */
 export function listTotal(list: PurchaseList): number {
 	if (list.status === "saved") {
-		return list.lines.reduce((sum, line) => (line.made ? sum + (line.actual ?? line.amount) : sum), 0)
+		return list.lines.reduce((sum, line) => (bought(line) ? sum + (line.actual ?? line.amount) : sum), 0)
 	}
 	return list.lines.reduce((sum, line) => sum + line.amount, 0)
 }
@@ -32,16 +39,23 @@ export function saveReply(
 	| { ok: false; reason: "unanswered" } {
 	if (!allAnswered(list)) return { ok: false, reason: "unanswered" }
 
-	const purchases: Purchase[] = list.lines
-		.filter((line) => line.made)
-		.map((line) => ({
+	// The purchase holds what was spent; its saved line only points at it (DD-225).
+	const purchases: Purchase[] = []
+	const savedLines: ListLine[] = list.lines.map((line) => {
+		if (!line.made) return line
+		const purchase: Purchase = {
 			id: opts.newId(),
 			cardId: line.cardId,
 			date: list.date,
 			amount: line.actual ?? line.amount,
 			note: line.note ?? "",
 			addedAt: opts.now,
-		}))
+			listId: list.id,
+		}
+		purchases.push(purchase)
+		const { actual: _actual, ...rest } = line
+		return { ...rest, purchaseId: purchase.id }
+	})
 
 	const unmade: ListLine[] = list.lines
 		.filter((line) => !line.made)
@@ -65,6 +79,7 @@ export function saveReply(
 
 	const saved: PurchaseList = {
 		...list,
+		lines: savedLines,
 		status: "saved",
 		savedAt: opts.now,
 		...(draft ? { movedTo: draft.id } : {}),
@@ -73,25 +88,34 @@ export function saveReply(
 }
 
 /** Only a draft or a list waiting for the spender can take in another. */
-const mergeable = (list: PurchaseList): boolean => list.status === "draft" || list.status === "sent"
-
-/** The other lists `list` can merge with: the same date and the same status, a draft or waiting (DD-187). */
+/**
+ * The other lists `list` can merge with: the same date and the same status (DD-187). Saved lists
+ * merge too, though only in Developer mode (DD-227), which the caller checks.
+ */
 export function mergeCandidates(list: PurchaseList, lists: PurchaseList[]): PurchaseList[] {
-	if (!mergeable(list)) return []
 	return lists.filter((l) => l.id !== list.id && l.date === list.date && l.status === list.status)
 }
 
 /**
  * `into` with every order of `others` added: a card's orders stay together, cards in the order
  * first seen, and a card's blank draft line (no amount, no note) goes once it has a real order.
- * Merged waiting lists keep the earliest sent time. Throws for lists that may not merge.
+ * Merged waiting lists keep the earliest sent time. Saved lines keep their purchase
+ * (`linkedLines`), a line whose purchase `into` already holds is left out (so a merge that
+ * stopped can run again), and the merged list keeps `movedTo` only when every list with an
+ * unmade line has one (DD-227). Throws for lists of another day or status.
  */
 export function mergeLists(into: PurchaseList, others: PurchaseList[]): PurchaseList {
-	if (!mergeable(into) || others.some((l) => l.date !== into.date || l.status !== into.status)) {
-		throw new Error("only same-day drafts, or same-day waiting lists, merge")
+	if (others.some((l) => l.date !== into.date || l.status !== into.status)) {
+		throw new Error("only lists of the same day and status merge")
 	}
+	const all = [into, ...others]
+	const seen = new Set<string>()
 	const byCard = new Map<string, ListLine[]>()
-	for (const line of [into, ...others].flatMap((l) => l.lines)) {
+	for (const line of all.flatMap(linkedLines)) {
+		if (line.purchaseId) {
+			if (seen.has(line.purchaseId)) continue
+			seen.add(line.purchaseId)
+		}
 		byCard.set(line.cardId, [...(byCard.get(line.cardId) ?? []), line])
 	}
 	const blank = (line: ListLine) => line.amount === 0 && !line.note
@@ -99,8 +123,11 @@ export function mergeLists(into: PurchaseList, others: PurchaseList[]): Purchase
 		const real = orders.filter((line) => !blank(line))
 		return real.length > 0 ? real : orders.slice(0, 1)
 	})
-	const sent = [into, ...others].flatMap((l) => (l.sentAt ? [l.sentAt] : [])).sort()
-	return { ...into, lines, ...(sent[0] ? { sentAt: sent[0] } : {}) }
+	const sent = all.flatMap((l) => (l.sentAt ? [l.sentAt] : [])).sort()
+	const { movedTo: _movedTo, ...rest } = into
+	const unmade = all.filter((l) => l.lines.some((line) => line.made === false))
+	const movedTo = unmade.length > 0 && unmade.every((l) => l.movedTo) ? unmade[0]?.movedTo : undefined
+	return { ...rest, lines, ...(sent[0] ? { sentAt: sent[0] } : {}), ...(movedTo ? { movedTo } : {}) }
 }
 
 /**

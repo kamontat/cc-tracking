@@ -27,3 +27,13 @@ test("an empty stored list is an answer, not an absence", () => {
 		purchaseLocations: [],
 	})
 })
+
+test("developer mode is read when stored as true, and absent otherwise", () => {
+	expect(toSettings({ purchaseLocations: ["krabi"], developerMode: true })).toEqual({
+		purchaseLocations: ["krabi"],
+		developerMode: true,
+	})
+	expect(toSettings({ purchaseLocations: ["krabi"], developerMode: "yes" })).toEqual({ purchaseLocations: ["krabi"] })
+	expect(toSettings({ purchaseLocations: ["krabi"], developerMode: false })).toEqual({ purchaseLocations: ["krabi"] })
+	expect(toSettings({ developerMode: true })).toEqual({ ...DEFAULT_SETTINGS, developerMode: true })
+})

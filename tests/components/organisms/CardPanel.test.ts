@@ -1,7 +1,7 @@
-import type { Card, Purchase } from "#lib/domain/types"
+import type { Card, Purchase, PurchaseList } from "#lib/domain/types"
 
 import { flushSync, mount, unmount } from "svelte"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, describe, expect, test } from "vitest"
 
 import CardPanel from "#components/organisms/CardPanel.svelte"
 import { periodOfPurchase } from "#lib/domain/cycle"
@@ -314,6 +314,52 @@ test("a statement's purchase is edited in the panel", async () => {
 	await submit()
 	expect((await repo.listPurchases("12.3"))[0]?.amount).toBe(40_000)
 	expect($(".detail-panel .card-hero")).not.toBeNull()
+})
+
+describe("a purchase from a saved list", () => {
+	const fromList: Purchase = { ...purchase, id: "l1-0", listId: "l1" }
+	const savedList: PurchaseList = {
+		id: "l1",
+		date: purchaseDate,
+		status: "saved",
+		lines: [{ cardId: "12.3", amount: 35_000, made: true, purchaseId: "l1-0" }],
+	}
+	const listed = async (developerMode: boolean) => {
+		const repo = await stocked()
+		await repo.savePurchase(fromList)
+		await repo.savePurchaseList(savedList)
+		if (developerMode) await repo.saveSettings({ purchaseLocations: ["krabi"], developerMode: true })
+		await show(repo)
+		await press(
+			`.detail-panel .card-statements [data-period="${periodOfPurchase(card.cycle, purchaseDate)}"] button.head`,
+		)
+		return repo
+	}
+	const line = () => $('.detail-panel [data-purchase="l1-0"]')
+
+	test("is locked: it links to its list in place of Edit and Delete", async () => {
+		await listed(false)
+		expect(line()?.querySelector('[data-action="edit-purchase"]')).toBeNull()
+		expect(line()?.querySelector('[data-action="delete-purchase"]')).toBeNull()
+		expect(line()?.querySelector('[data-action="open-list"]')?.getAttribute("href")).toBe("/transactions/lists?list=l1")
+	})
+
+	test("in developer mode, Delete says the list will show it deleted, then records what it cost", async () => {
+		const repo = await listed(true)
+		await press('.detail-panel [data-purchase="l1-0"] [data-action="delete-purchase"]')
+		expect(text(line()?.querySelector(".ask-note"))).toContain("It's on the saved list for")
+		await press('.detail-panel [data-purchase="l1-0"] [data-action="confirm-delete"]')
+		expect(await repo.listPurchases("12.3")).toEqual([])
+		expect((await repo.listPurchaseLists())[0]?.lines[0]?.actual).toBe(35_000)
+	})
+
+	test("in developer mode, an edit keeps the purchase on its list", async () => {
+		const repo = await listed(true)
+		await press('.detail-panel [data-purchase="l1-0"] [data-action="edit-purchase"]')
+		await type("amount", "400")
+		await submit()
+		expect((await repo.listPurchases("12.3"))[0]).toMatchObject({ amount: 40_000, listId: "l1" })
+	})
 })
 
 test("More: Delete card closes the panel without asking", async () => {

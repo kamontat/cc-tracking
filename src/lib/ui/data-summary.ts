@@ -1,5 +1,5 @@
 import type { PlainDate } from "#lib/domain/types"
-import type { BackupV4 } from "#lib/storage/transfer-v4"
+import type { Backup } from "#lib/storage/transfer-backup"
 
 import { compareDates, displayDate } from "#lib/domain/date"
 import { formatAmount, sumAmounts } from "#lib/domain/money"
@@ -86,7 +86,7 @@ export function formatBytes(bytes: number): string {
 
 const countOf = <T>(items: readonly T[], keep: (item: T) => boolean): number => items.filter(keep).length
 
-export function summariseData(backup: BackupV4, bytes: number): DataSummary {
+export function summariseData(backup: Backup, bytes: number): DataSummary {
 	const dates = backup.purchases.map((purchase) => purchase.date).sort(compareDates)
 	const paid = backup.payments.filter((payment) => payment.status === "paid")
 	return {

@@ -1,12 +1,14 @@
 import type { Card, PurchaseList } from "#lib/domain/types"
+import type { ShareApi, ShareTable } from "#lib/ui/list-share"
 
 import { flushSync, mount, unmount } from "svelte"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, describe, expect, test } from "vitest"
 
 import ListPanel from "#components/organisms/ListPanel.svelte"
 import { setLocale } from "#lib/i18n/index"
 import { InMemoryRepository } from "#lib/storage/repository"
 import { seedLocations } from "#lib/storage/seed-locations"
+import { shareTable, shareText } from "#lib/ui/list-share"
 import { RecordPanel } from "#lib/ui/record-panel.svelte"
 import { fakeHistory } from "../../lib/ui/fake-history"
 
@@ -88,7 +90,20 @@ const stocked = async (lists: PurchaseList[] = [DRAFT, WAITING, SAVED]) => {
 	return repo
 }
 
-const show = async (repo: InMemoryRepository, start: string) => {
+type ShareCalls = { copy: string[]; saveImage: [ShareTable, string][] }
+
+const recordingShare = (calls: ShareCalls): ShareApi => ({
+	copy: async (text) => {
+		calls.copy.push(text)
+	},
+	saveImage: async (table, filename) => {
+		calls.saveImage.push([table, filename])
+		return "saved"
+	},
+})
+
+const show = async (repo: InMemoryRepository, start: string, share?: ShareApi) => {
+	const calls: ShareCalls = { copy: [], saveImage: [] }
 	const history = fakeHistory(start)
 	const panel = new RecordPanel({ address: history.bar, path: "/transactions/lists", kinds: ["card", "list"] })
 	stop = panel.start()
@@ -107,10 +122,11 @@ const show = async (repo: InMemoryRepository, start: string) => {
 				went.push(url)
 			},
 			newId: () => "copy1",
+			share: share ?? recordingShare(calls),
 		},
 	})
 	await settle()
-	return { history, panel, changes: () => changes, went }
+	return { history, panel, changes: () => changes, went, calls }
 }
 
 const press = async (selector: string) => {
@@ -147,14 +163,128 @@ test("a draft: its date, status and cards in the head; its lines and total; Edit
 	expect(text(lines[0])).toContain("฿1,000.00")
 	expect(text(lines[1])).toContain("No amount yet")
 	expect(text($(".list-total"))).toBe("Total ฿1,000.00")
-	expect(actions()).toEqual(["edit"])
+	expect(actions()).toEqual(["send-list", "edit"])
+	expect($('[data-action="send-list"]')?.hasAttribute("data-variant")).toBe(false)
 	const go = $<HTMLAnchorElement>('[data-action="edit"]')
 	expect(go?.localName).toBe("a")
 	expect(text(go)).toBe("Edit")
 	expect(go?.getAttribute("href")).toBe("/transactions/lists/edit?list=d1")
+	expect(go?.getAttribute("data-variant")).toBe("quiet")
 	await openMenu()
 	expect(menu()).toEqual(["duplicate", "delete-draft"])
 	expect($('.more-menu [data-action="delete-draft"]')?.getAttribute("data-variant")).toBe("danger")
+})
+
+describe("sharing a draft", () => {
+	const shared = () =>
+		shareTable({ date: "2026-10-31", lines: [{ cardId: "7", amount: 1_000_00, note: "toner" }] }, [
+			card("7", "KTC Visa"),
+			card("12.3", "KBank Visa"),
+		])
+
+	test("Copy text copies the list as it would be sent, without the orders with no amount", async () => {
+		const repo = await stocked()
+		const { calls } = await show(repo, "/transactions/lists?list=d1")
+		const copy = $('.list-share [data-action="copy"]')
+		expect(text(copy)).toBe("Copy text")
+		expect(copy?.getAttribute("data-variant")).toBe("quiet")
+		// Above Mark as sent and Edit.
+		const below = $(".list-actions")
+		expect(below && $(".list-share")?.compareDocumentPosition(below)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+		// One block with the next step, the share row ruled off above it (its status inside).
+		expect($(".list-share-block")?.parentElement).toBe(below?.parentElement)
+		expect($(".list-share-block")?.parentElement?.classList.contains("list-next")).toBe(true)
+		expect($(".list-share-block .list-share-status")).not.toBeNull()
+		await press('.list-share [data-action="copy"]')
+		expect(calls.copy).toEqual([shareText(shared())])
+		expect(text($(".list-share-status"))).toBe("Copied. Paste it into the chat with the spender.")
+	})
+
+	test("Save image saves it named by its date", async () => {
+		const { calls } = await show(await stocked(), "/transactions/lists?list=d1")
+		await press('.list-share [data-action="save-image"]')
+		expect(calls.saveImage).toEqual([[shared(), "purchase-list-2026-10-31.png"]])
+		expect(text($(".list-share-status"))).toBe("Image saved. Send it in the chat with the spender.")
+	})
+
+	test("a failed copy says so", async () => {
+		await show(await stocked(), "/transactions/lists?list=d1", { copy: () => Promise.reject(new Error("no")) })
+		await press('.list-share [data-action="copy"]')
+		expect(text($(".list-share-status"))).toBe("Could not copy the text.")
+		expect($(".list-share-status")?.hasAttribute("data-failed")).toBe(true)
+	})
+
+	test("offered only when the browser can", async () => {
+		await show(await stocked(), "/transactions/lists?list=d1", {})
+		expect($(".list-share")).toBeNull()
+	})
+
+	test("off with no amount", async () => {
+		await show(await stocked([{ ...DRAFT, lines: [{ cardId: "7", amount: 0 }] }]), "/transactions/lists?list=d1")
+		expect($<HTMLButtonElement>('.list-share [data-action="copy"]')?.disabled).toBe(true)
+		expect($<HTMLButtonElement>('.list-share [data-action="save-image"]')?.disabled).toBe(true)
+	})
+
+	test("not on a waiting list", async () => {
+		await show(await stocked(), "/transactions/lists?list=w1")
+		expect($(".list-share")).toBeNull()
+	})
+})
+
+describe("Mark as sent on a draft", () => {
+	test("asks once more, then sends it as it is, dropping blank orders, and the panel shows it waiting", async () => {
+		const repo = await stocked()
+		const { changes } = await show(repo, "/transactions/lists?list=d1")
+		await press('[data-action="send-list"]')
+		expect(text($(".send-ask p"))).toBe("Mark this list as sent? It waits for the spender's reply.")
+		expect(document.activeElement).toBe($('[data-action="confirm-send"]'))
+		await press('[data-action="cancel-send"]')
+		expect($(".send-ask")).toBeNull()
+		expect(document.activeElement).toBe($('[data-action="send-list"]'))
+
+		await press('[data-action="send-list"]')
+		await press('[data-action="confirm-send"]')
+		const sent = (await repo.listPurchaseLists()).find((l) => l.id === "d1")
+		expect(sent).toMatchObject({ status: "sent", sentAt: "2026-10-31T03:00:00.000Z" })
+		expect(sent?.lines).toEqual([{ cardId: "7", amount: 1_000_00, note: "toner" }])
+		expect(changes()).toBe(1)
+		expect(detail()).toBe("Waiting for the spender · 1 card")
+		expect(actions()).toContain("record-reply")
+	})
+
+	test("with no amount on it, the button is off and says why", async () => {
+		await show(await stocked([{ ...DRAFT, lines: [{ cardId: "7", amount: 0 }] }]), "/transactions/lists?list=d1")
+		expect($<HTMLButtonElement>('[data-action="send-list"]')?.disabled).toBe(true)
+		expect(text($(".send-hint"))).toBe("Add an amount with Edit to mark it sent.")
+	})
+
+	test("when a list already waits on its day, asks to merge or keep separate", async () => {
+		const sameDay = { ...WAITING, date: "2026-10-31" as const }
+		const repo = await stocked([DRAFT, sameDay])
+		const { history } = await show(repo, "/transactions/lists?list=d1")
+		await press('[data-action="send-list"]')
+		expect(text($(".send-ask p"))).toBe(
+			"A list for 31 Oct 2026 is already waiting for the spender. Add these orders to it?",
+		)
+		expect(document.activeElement).toBe($('.send-ask [data-action="merge-send"]'))
+		await press('.send-ask [data-action="merge-send"]')
+		const stored = await repo.listPurchaseLists()
+		expect(stored.map((l) => l.id)).toEqual(["w1"])
+		expect(stored[0]?.lines).toHaveLength(2)
+		expect(history.now()).toBe("/transactions/lists?list=w1")
+	})
+
+	test("keep separate sends the draft on its own", async () => {
+		const sameDay = { ...WAITING, date: "2026-10-31" as const }
+		const repo = await stocked([DRAFT, sameDay])
+		await show(repo, "/transactions/lists?list=d1")
+		await press('[data-action="send-list"]')
+		await press('.send-ask [data-action="keep-separate"]')
+		expect((await repo.listPurchaseLists()).map((l) => [l.id, l.status]).sort()).toEqual([
+			["d1", "sent"],
+			["w1", "sent"],
+		])
+	})
 })
 
 test("a waiting list offers Record reply at the edit page and a two-step Confirm", async () => {
@@ -183,7 +313,7 @@ test("a saved list: what was bought, and the unmade lines marked Moved, with no 
 	expect(detail()).toBe("Saved · 2 cards")
 	const lines = $$(".list-lines [data-card]")
 	expect(text(lines[0])).toContain("฿90.00")
-	expect(text(lines[0])).toContain("planned ฿100.00")
+	expect(text(lines[0])).toContain("was ฿100.00")
 	expect(text(lines[1])).toContain("Moved")
 	expect(text(lines[1])).not.toContain("Not made")
 	expect(text($(".list-total"))).toBe("Total ฿90.00")
@@ -197,6 +327,142 @@ test("a saved list whose unmade lines stayed says Not made", async () => {
 	const { movedTo: _, ...stayed } = SAVED
 	await show(await stocked([stayed]), "/transactions/lists?list=s1")
 	expect(text($$(".list-lines [data-card]")[1])).toContain("Not made")
+})
+
+describe("a saved list linked to its purchases", () => {
+	const LINKED: PurchaseList = {
+		id: "s2",
+		date: "2026-10-29",
+		status: "saved",
+		lines: [
+			{ cardId: "7", amount: 100_00, made: true, purchaseId: "s2-0" },
+			{ cardId: "12.3", amount: 200_00, made: true, purchaseId: "s2-1", actual: 210_00 },
+			{ cardId: "7", amount: 50_00, made: false },
+		],
+	}
+	const linked = async (developerMode: boolean) => {
+		const repo = await stocked([LINKED])
+		await repo.savePurchase({ id: "s2-0", cardId: "7", date: "2026-10-30", amount: 95_00, note: "fuel", listId: "s2" })
+		if (developerMode) await repo.saveSettings({ purchaseLocations: ["krabi"], developerMode: true })
+		return repo
+	}
+
+	test("reads each line through its purchase: an edit shows, a deleted one says what it cost", async () => {
+		await show(await linked(false), "/transactions/lists?list=s2")
+		const lines = $$(".list-lines [data-card]")
+		expect(text(lines[0])).toContain("฿95.00")
+		expect(text(lines[0])).toContain("fuel")
+		expect(text(lines[0])).toContain("bought Fri, 30 Oct")
+		expect(text(lines[1])).toContain("Deleted · was ฿210.00")
+		expect(text($(".list-total"))).toBe("Total ฿95.00")
+		expect(text($('[data-tone="ok"]'))).toContain("Saved 1 purchase, ฿95.00")
+	})
+
+	test("is locked: no Delete list in ⋯, and each line still just opens its card", async () => {
+		await show(await linked(false), "/transactions/lists?list=s2")
+		await openMenu()
+		expect(menu()).toEqual(["duplicate"])
+		expect($('.list-lines [data-action="delete"]')).toBeNull()
+		expect($(".list-lines button.set-row[data-card]")).not.toBeNull()
+	})
+
+	test("in developer mode, Delete list asks with its count, then deletes the list and its purchases", async () => {
+		const repo = await linked(true)
+		const { changes } = await show(repo, "/transactions/lists?list=s2")
+		await openMenu()
+		await press('.more-menu [data-action="delete-list"]')
+		expect(text($(".more-menu .ask"))).toBe("Delete this list and its purchase (฿95.00)? It can't be undone.")
+		await press('.more-menu [data-action="confirm"]')
+		expect(await repo.listPurchaseLists()).toEqual([])
+		expect(await repo.listPurchases("7")).toEqual([])
+		expect(changes()).toBe(1)
+		expect($(".detail-panel")).toBeNull()
+	})
+
+	test("in developer mode, a line opens in place to Open card, Edit and a two-step Delete", async () => {
+		const repo = await linked(true)
+		const { history } = await show(repo, "/transactions/lists?list=s2")
+		const head = $<HTMLButtonElement>('.list-lines [data-row="line:s2:0"] button.a-hit')
+		expect(head?.getAttribute("aria-expanded")).toBe("false")
+		head?.click()
+		await settle()
+		const row = $('.list-lines [data-row="line:s2:0"]')
+		expect(row?.querySelector('[data-action="open-card"]')).not.toBeNull()
+		expect(text(row?.querySelector('[data-action="edit-purchase"]'))).toBe("Edit")
+		setLocale("th")
+		await settle()
+		expect(text(row?.querySelector('[data-action="edit-purchase"]'))).toBe("แก้ไข")
+		setLocale("en")
+		await settle()
+		// A deleted line has nothing left to edit or delete.
+		$<HTMLButtonElement>('.list-lines [data-row="line:s2:1"] button.a-hit')?.click()
+		await settle()
+		const gone = $('.list-lines [data-row="line:s2:1"]')
+		expect(gone?.querySelector('[data-action="edit-purchase"]')).toBeNull()
+		expect(gone?.querySelector('[data-action="delete"]')).toBeNull()
+
+		$<HTMLButtonElement>('.list-lines [data-row="line:s2:0"] button.a-hit')?.click()
+		await settle()
+		await press('.list-lines [data-row="line:s2:0"] [data-action="delete"]')
+		// While Delete asks, only Delete and Cancel show.
+		const asking = $('.list-lines [data-row="line:s2:0"]')
+		expect(
+			[...(asking?.querySelectorAll(".a-details button") ?? [])].map((b) => b.getAttribute("data-action")),
+		).toEqual(["confirm-delete", "cancel-delete"])
+		await press('.list-lines [data-row="line:s2:0"] [data-action="confirm-delete"]')
+		expect(await repo.listPurchases("7")).toEqual([])
+		expect((await repo.listPurchaseLists())[0]?.lines[0]?.actual).toBe(95_00)
+		const deleted = text($('.list-lines [data-row="line:s2:0"] .a-hit'))
+		expect(deleted).toContain("was ฿95.00")
+		expect(deleted).toContain("Deleted")
+		expect(deleted).not.toContain("Deleted · was")
+
+		await press('.list-lines [data-row="line:s2:1"] [data-action="open-card"]')
+		expect(history.now()).toBe("/transactions/lists?card=12.3")
+	})
+
+	test("Merge joins a same-day saved list only in developer mode, its purchases following", async () => {
+		const other: PurchaseList = {
+			id: "s3",
+			date: "2026-10-29",
+			status: "saved",
+			lines: [{ cardId: "12.3", amount: 40_00, made: true, purchaseId: "s3-0" }],
+		}
+		const locked = await linked(false)
+		await locked.savePurchaseList(other)
+		await show(locked, "/transactions/lists?list=s2")
+		await openMenu()
+		expect(menu()).toEqual(["duplicate"])
+		unmount(mounted as ReturnType<typeof mount>)
+		mounted = undefined
+		stop?.()
+		document.body.innerHTML = ""
+
+		const repo = await linked(true)
+		await repo.savePurchaseList(other)
+		await repo.savePurchase({ id: "s3-0", cardId: "12.3", date: "2026-10-29", amount: 40_00, note: "", listId: "s3" })
+		const { changes } = await show(repo, "/transactions/lists?list=s2")
+		await openMenu()
+		expect(menu()).toEqual(["duplicate", "merge", "delete-list"])
+		await press('.more-menu [data-action="merge"]')
+		expect(text($(".more-menu .ask"))).toBe("Merge the other saved list of this day into this one? It can't be undone.")
+		expect((await repo.listPurchaseLists()).length).toBe(2)
+		await press('.more-menu [data-action="confirm"]')
+		expect((await repo.listPurchaseLists()).map((l) => l.id)).toEqual(["s2"])
+		expect((await repo.listPurchases("12.3"))[0]?.listId).toBe("s2")
+		expect(changes()).toBe(1)
+		expect($$(".list-lines .a-wrap")).toHaveLength(4)
+		expect(text($(".list-total"))).toBe("Total ฿135.00")
+	})
+
+	test("in developer mode, Edit opens the purchase in its card's panel", async () => {
+		const { history, panel } = await show(await linked(true), "/transactions/lists?list=s2")
+		$<HTMLButtonElement>('.list-lines [data-row="line:s2:0"] button.a-hit')?.click()
+		await settle()
+		await press('.list-lines [data-row="line:s2:0"] [data-action="edit-purchase"]')
+		expect(history.now()).toBe("/transactions/lists?card=7")
+		expect(panel.view?.form).toEqual({ name: "purchase", arg: "s2-0" })
+	})
 })
 
 test("a line opens its card's panel a step deeper, so Back returns to the list", async () => {

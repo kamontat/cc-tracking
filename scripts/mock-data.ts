@@ -10,7 +10,7 @@ import type {
 	PurchaseList,
 	StatementDates,
 } from "#lib/domain/types"
-import type { BackupV4 } from "#lib/storage/transfer-v4"
+import type { Backup } from "#lib/storage/transfer-backup"
 
 import { writeFile } from "node:fs/promises"
 
@@ -22,7 +22,7 @@ import { ledgersFor } from "#lib/domain/ledger"
 import { locationId } from "#lib/domain/locations"
 import { ownerId } from "#lib/domain/owner"
 import { openPeriod } from "#lib/domain/statement"
-import { BACKUP_V4 } from "#lib/storage/transfer-v4"
+import { BACKUP_VERSION } from "#lib/storage/transfer-backup"
 
 const BANKS: Record<string, readonly string[]> = {
 	KBank: ["Visa Platinum", "THE WISDOM", "Shopee Platinum", "Mastercard Titanium"],
@@ -77,7 +77,7 @@ const PAYMENT_NOTES = ["From KBank savings", "โอนจากบัญชี�
  * groups, owners, places, saved lists and plans. The same `today` and `seed` give the same file;
  * with no seed, the day is the seed.
  */
-export function buildMockBackup(today: PlainDate, seed: string = today): BackupV4 {
+export function buildMockBackup(today: PlainDate, seed: string = today): Backup {
 	const random = seeded(`${seed}/${today}`)
 	const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T
 	const between = (low: number, high: number): number => low + Math.floor(random() * (high - low + 1))
@@ -501,7 +501,7 @@ export function buildMockBackup(today: PlainDate, seed: string = today): BackupV
 
 	const byDate = (a: { date: PlainDate }, b: { date: PlainDate }): number => compareDates(a.date, b.date)
 	return {
-		version: BACKUP_V4,
+		version: BACKUP_VERSION,
 		exportedAt: `${today}T05:00:00.000Z`,
 		limitGroups,
 		cards,

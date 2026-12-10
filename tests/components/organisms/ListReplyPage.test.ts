@@ -111,8 +111,24 @@ test("saving the reply stores purchases, the draft and the saved list, then show
 	await sendReply(root, true)
 	const purchases = await allPurchases(repo)
 	expect(purchases.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
-		{ id: "w1-0", cardId: "A", date: "2026-10-30", amount: 13_000_00, note: "", addedAt: "2026-10-31T03:00:00.000Z" },
-		{ id: "w1-1", cardId: "C", date: "2026-10-30", amount: 22_000_00, note: "", addedAt: "2026-10-31T03:00:00.000Z" },
+		{
+			id: "w1-0",
+			cardId: "A",
+			date: "2026-10-30",
+			amount: 13_000_00,
+			note: "",
+			addedAt: "2026-10-31T03:00:00.000Z",
+			listId: "w1",
+		},
+		{
+			id: "w1-1",
+			cardId: "C",
+			date: "2026-10-30",
+			amount: 22_000_00,
+			note: "",
+			addedAt: "2026-10-31T03:00:00.000Z",
+			listId: "w1",
+		},
 	])
 	const lists = await stored(repo)
 	expect(lists.find((l) => l.id === "w1-2")).toEqual({
@@ -125,7 +141,12 @@ test("saving the reply stores purchases, the draft and the saved list, then show
 	expect(savedList?.status).toBe("saved")
 	expect(savedList?.savedAt).toBe("2026-10-31T03:00:00.000Z")
 	expect(savedList?.movedTo).toBe("w1-2")
-	expect(savedList?.lines).toEqual(answers)
+	// The purchases hold what was spent; each made line points at its own (DD-225).
+	expect(savedList?.lines).toEqual([
+		{ cardId: "A", amount: 1250000, made: true, purchaseId: "w1-0" },
+		{ cardId: "B", amount: 480000, made: false },
+		{ cardId: "C", amount: 2200000, made: true, purchaseId: "w1-1" },
+	])
 	expect(visited).toEqual(["/transactions/lists?list=w1"])
 	expect(bannerText(root)).toBe("")
 	// On its way out, the page keeps the reply rather than flash the list's new state.

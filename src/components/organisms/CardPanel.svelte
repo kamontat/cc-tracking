@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Card, CardPayment, LedgerStatement, Purchase } from "#lib/domain/types"
+	import type { Card, CardPayment, LedgerStatement, Purchase, PurchaseList } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
 	import type { MoneyData } from "#lib/ui/money-data"
@@ -20,20 +20,22 @@
 	import PurchaseForm from "#components/organisms/PurchaseForm.svelte"
 	import { canPurchase } from "#lib/domain/card"
 	import { closeDateOf, dueDateOf, periodOfPurchase } from "#lib/domain/cycle"
-	import { compareDates, today } from "#lib/domain/date"
+	import { compareDates, dayMonth, today } from "#lib/domain/date"
 	import { overRoom as overRoomOf, roomFor } from "#lib/domain/home"
 	import { nextBill } from "#lib/domain/ledger"
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { payFigures } from "#lib/domain/pay"
+	import { creditShift, isLocked } from "#lib/domain/saved-list"
 	import { openPeriod, recentPeriods } from "#lib/domain/statement"
 	import { MessageError } from "#lib/i18n/error"
 	import { nameOfLocation } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardTitle, groupColor } from "#lib/ui/card-label"
-	import { newListAddress } from "#lib/ui/list-address"
+	import { cardName, cardTitle, groupColor } from "#lib/ui/card-label"
+	import { listPanelAddress, newListAddress } from "#lib/ui/list-address"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
 	import { savePayment } from "#lib/ui/record-payment"
+	import { deletePurchaseRecord, saveEditedPurchase } from "#lib/ui/saved-list-actions"
 	import { openRepository } from "#lib/ui/startup"
 
 	/**
@@ -245,8 +247,9 @@
 
 	const savePurchase = (purchase: Purchase, isNew: boolean) => {
 		const over = isNew && card && data ? overRoomOf(card, data, purchase.amount) : 0
+		const developerMode = data?.developerMode === true
 		return write(
-			(store) => store.savePurchase(purchase),
+			(store) => (isNew ? store.savePurchase(purchase) : saveEditedPurchase(store, purchase, developerMode)),
 			isNew ? "card.error.addPurchase" : "card.error.editPurchase",
 			() => {
 				overRoom = over
@@ -275,10 +278,44 @@
 		)
 	}
 
+	/** The saved list a purchase came from, while it is stored. */
+	const savedListOf = (purchase: Purchase): PurchaseList | undefined =>
+		purchase.listId ? data?.lists.find((l) => l.id === purchase.listId && l.status === "saved") : undefined
+
+	/** A purchase locked to its saved list (DD-224): the list's day and address, for its link. */
+	const lockedBy = (purchase: Purchase) => {
+		void lang
+		const list = savedListOf(purchase)
+		if (!data || !list || !isLocked(purchase, data.lists, data.developerMode)) return null
+		return { date: dayMonth(list.date, getLocale()), href: listPanelAddress(list.id) }
+	}
+
+	/** What else deleting a purchase does: the saved list it is on, and paid money that turns to credit (DD-226). */
+	const deleteNote = (purchase: Purchase): string => {
+		void lang
+		const money = data
+		if (!money) return ""
+		const list = savedListOf(purchase)
+		const shifts = creditShift(money.cards, money.purchases, money.payments, money.dates, [purchase], now)
+		return [
+			...(list ? [t("card.purchase.fromListAsk", { date: dayMonth(list.date, getLocale()) })] : []),
+			...shifts.map((shift) =>
+				t("card.purchase.creditAsk", {
+					amount: formatAmount(shift.amount),
+					card: cardName(
+						shift.cardId,
+						money.cards.find((c) => c.id === shift.cardId),
+					),
+				}),
+			),
+		].join(" ")
+	}
+
 	const deletePurchase = (purchase: Purchase) => {
 		overRoom = 0
+		const developerMode = data?.developerMode === true
 		return write(
-			(store) => store.deletePurchase(purchase.cardId, purchase.id),
+			(store) => deletePurchaseRecord(store, purchase, developerMode),
 			"card.error.deletePurchase",
 			() => {},
 			false,
@@ -578,7 +615,9 @@
 					overRoom = 0
 					panel.openForm({ name: "purchase", arg: purchase.id })
 				}}
-				ondeletepurchase={({ purchase }) => deletePurchase(purchase)} />
+				ondeletepurchase={({ purchase }) => deletePurchase(purchase)}
+				{lockedBy}
+				{deleteNote} />
 			{#if hasOlder}
 				<button
 					type="button"

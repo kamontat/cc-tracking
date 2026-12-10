@@ -210,12 +210,6 @@ export function summaryRange(
 	return from && to ? { from, to } : null
 }
 
-/** A purchase made from a list is `<listId>-<n>`; null when the id has no such tail. */
-export function listIdOf(purchaseId: string): string | null {
-	const match = /^(.+)-\d+$/.exec(purchaseId)
-	return match?.[1] ?? null
-}
-
 export type ListFilter = ListStatus[]
 
 /** The Lists view's search and filters (DD-189), kept apart from the ledger's. */

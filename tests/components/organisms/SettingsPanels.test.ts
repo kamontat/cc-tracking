@@ -11,7 +11,7 @@ import { memoryStorage } from "#lib/storage/contract"
 import { LocalStorageRepository } from "#lib/storage/local"
 import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 import { SEED_KEY } from "#lib/storage/seed-locations"
-import { exportBackupV4, parseAnyBackup } from "#lib/storage/transfer-v4"
+import { exportBackup, parseAnyBackup } from "#lib/storage/transfer-backup"
 import { fakeHistory } from "../../lib/ui/fake-history"
 
 /**
@@ -140,7 +140,7 @@ test("lays the sections out in two columns: display, locations and owners, and b
 	expect(
 		[...root.querySelectorAll('[data-section="locations"] .set > .set-row')].map((r) => r.getAttribute("data-row")),
 	).toEqual(["locations", "owners"])
-	expect(sectionsIn(root, "side")).toEqual(["data", "reset", "about"])
+	expect(sectionsIn(root, "side")).toEqual(["data", "reset", "developer", "about"])
 	for (const section of root.querySelectorAll("section.set-section")) {
 		expect(section.querySelector(":scope > h2")).not.toBeNull()
 		expect(section.querySelector(":scope > .set")).not.toBeNull()
@@ -153,7 +153,7 @@ test("names each section in the chosen language", async () => {
 	const root = await show()
 
 	const headings = () => [...root.querySelectorAll("section.set-section > h2")].map((h) => h.textContent?.trim())
-	expect(headings()).toEqual(["Display", "Locations and owners", "Backup", "Your data", "Reset", "About"])
+	expect(headings()).toEqual(["Display", "Locations and owners", "Backup", "Your data", "Reset", "Developer", "About"])
 	setLocale("th")
 	flushSync()
 	expect(headings()).not.toContain("Backup")
@@ -352,6 +352,39 @@ test("confirming a reset deletes every record and setting, and says so", async (
 	expect(flat(row(root, "owners"))).toContain("KC, NT, RI")
 })
 
+test("Developer mode is a switch, off by default, that turns on and off and is stored", async () => {
+	const repo = new InMemoryRepository()
+	const root = await show(repo)
+	const toggle = row(root, "developer-mode")
+
+	expect(toggle.getAttribute("role")).toBe("switch")
+	expect(toggle.getAttribute("aria-checked")).toBe("false")
+	expect(flat(toggle)).toContain("Developer mode")
+	expect(flat(toggle)).toContain("Off")
+
+	await press(toggle)
+	expect(row(root, "developer-mode").getAttribute("aria-checked")).toBe("true")
+	expect(flat(row(root, "developer-mode"))).toContain("On")
+	expect((await repo.getSettings()).developerMode).toBe(true)
+
+	await press(row(root, "developer-mode"))
+	expect(row(root, "developer-mode").getAttribute("aria-checked")).toBe("false")
+	expect((await repo.getSettings()).developerMode).toBeUndefined()
+})
+
+test("Developer mode keeps the other settings, and a reset turns it off", async () => {
+	const repo = await populated(new InMemoryRepository())
+	await repo.saveSettings({ purchaseLocations: ["bangkok"] })
+	const root = await show(repo)
+
+	await press(row(root, "developer-mode"))
+	expect(await repo.getSettings()).toEqual({ purchaseLocations: ["bangkok"], developerMode: true })
+
+	await click(root, "reset")
+	await click(root, "delete-everything")
+	expect(row(root, "developer-mode").getAttribute("aria-checked")).toBe("false")
+})
+
 test("the Owners row links to the owners panel and names every owner A to Z", async () => {
 	const repo = await populated(new InMemoryRepository())
 	await repo.saveOwner({ id: "pim", name: "Pim" })
@@ -458,7 +491,7 @@ const oneCardBackup = async () => {
 	await source.saveLimitGroup({ id: "pool", name: "KBank account", limit: 1 })
 	await source.saveCard(sampleCard)
 	await source.savePurchase({ id: "p1", cardId: "k1", date: "2026-09-05", amount: 10_000, note: "fuel" })
-	return JSON.stringify(await exportBackupV4(source, new Date()))
+	return JSON.stringify(await exportBackup(source, new Date()))
 }
 
 test("the Restore row opens the restore sheet, and closing it forgets its steps", async () => {
@@ -544,7 +577,7 @@ test.each([1, 2])("a version %i file is refused as unsupported, and nothing is w
 	)
 
 	expect(flat(restoreSheet(root)?.querySelector('[role="alert"]'))).toContain(
-		`This backup is version ${version}, but this app reads versions 3–4.`,
+		`This backup is version ${version}, but this app reads versions 3–5.`,
 	)
 	expect(await repo.listCards()).toEqual([])
 	expect(await repo.listCardPayments("k1")).toEqual([])

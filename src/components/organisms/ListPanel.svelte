@@ -1,7 +1,8 @@
 <script lang="ts">
-	import type { PurchaseList } from "#lib/domain/types"
+	import type { Purchase, PurchaseList } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
+	import type { ShareApi } from "#lib/ui/list-share"
 	import type { MoneyData } from "#lib/ui/money-data"
 	import type { MoreItem } from "#lib/ui/more-menu"
 	import type { RecordPanel } from "#lib/ui/record-panel.svelte"
@@ -10,17 +11,23 @@
 	import { onMount, untrack } from "svelte"
 
 	import CardIdLabel from "#components/atoms/CardIdLabel.svelte"
+	import SvgIcon from "#components/atoms/SvgIcon.svelte"
+	import ActionRow from "#components/molecules/ActionRow.svelte"
 	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
 	import TwoStepButtons from "#components/molecules/TwoStepButtons.svelte"
-	import { headerDate, today } from "#lib/domain/date"
+	import { displayDate, headerDate, today } from "#lib/domain/date"
 	import { formatAmount } from "#lib/domain/money"
-	import { listCount, listTotal, mergeCandidates } from "#lib/domain/purchase-list"
+	import { bought, listCount, listTotal, mergeCandidates } from "#lib/domain/purchase-list"
+	import { creditShift, listPurchasesOf } from "#lib/domain/saved-list"
+	import { messageOf } from "#lib/i18n/error"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { groupColor } from "#lib/ui/card-label"
+	import { cardName, groupColor } from "#lib/ui/card-label"
 	import { listEditAddress } from "#lib/ui/list-address"
+	import { browserShare, imageName, shareTable, shareText } from "#lib/ui/list-share"
 	import { loadMoneyData } from "#lib/ui/money-data"
+	import { OpenRows } from "#lib/ui/open-row.svelte"
 	import { createPageState } from "#lib/ui/page-state"
 	import {
 		cancelWaitingList,
@@ -29,7 +36,9 @@
 		duplicateStoredList,
 		mergeSameDayLists,
 		moveListToDraft,
+		sendDraftList,
 	} from "#lib/ui/row-actions"
+	import { deletePurchaseRecord, deleteSavedList } from "#lib/ui/saved-list-actions"
 	import { openRepository } from "#lib/ui/startup"
 	import { TwoStep } from "#lib/ui/two-step.svelte"
 
@@ -45,7 +54,11 @@
 	 * in the head's ⋯ menu (DD-220): _Duplicate_ (any list: a new draft dated today, opened on
 	 * the edit page); _Merge_ when other lists of its status share its day (DD-187); a waiting
 	 * list's _Move back to draft_ (opened on the edit page); a draft's _Delete draft_ and a waiting
-	 * list's _Cancel list_, each asking once more, then closing the panel. Every write calls
+	 * list's _Cancel list_, each asking once more, then closing the panel. A saved list reads
+	 * through its purchases (DD-225): a line shows its purchase's amount, note and day, or _Deleted
+	 * · was ฿X_ when the purchase is gone. It is locked (DD-224) unless Developer mode is on; then
+	 * each line opens in place (`ActionRow`) to _Open card_, _Edit purchase_ and a two-step _Delete_,
+	 * and ⋯ adds _Delete list_, each ask naming paid money that turns to credit (DD-226). Every write calls
 	 * `onchange`, so the page behind reads its lists again. A list the store does not hold opens
 	 * nothing (`panel.drop`). It reads the store itself, so any page can hold it.
 	 */
@@ -60,6 +73,8 @@
 		onchange?: () => void
 		/** Leaves for the edit page after _Duplicate_ or _Move back to draft_. */
 		navigate?: (url: string) => void
+		/** Copy text and Save image on a draft; tests pass a recording one. */
+		share?: ShareApi
 		/** The id a duplicate is stored under. */
 		newId?: () => string
 	}
@@ -71,6 +86,7 @@
 		onchange = () => {},
 		navigate = (url: string) => location.assign(url),
 		newId = () => crypto.randomUUID(),
+		share = browserShare(),
 	}: Props = $props()
 
 	let lang = $state(getLocale())
@@ -91,8 +107,14 @@
 	let painted = $state(0)
 	let root = $state<HTMLElement | undefined>()
 
-	/** The two-step _Confirm_ swap, shared with the ledger's Upcoming. */
+	/** The two-step _Confirm_ and a line's _Delete_ swaps, shared with the ledger's Upcoming. */
 	const steps = new TwoStep(() => root)
+	/** In Developer mode, the one saved line open in place; its _Delete_ swap ends when it closes. */
+	const rows = new OpenRows(
+		"cc-list-panel",
+		() => root,
+		() => steps.reset(),
+	)
 
 	const page = createPageState({
 		fetch: async () => {
@@ -129,6 +151,8 @@
 		untrack(() => {
 			if (id === readFor && data) return
 			steps.reset()
+			sendAsk = null
+			shareStatus = null
 			page.clear()
 			void page.load()
 		})
@@ -166,7 +190,7 @@
 		)
 
 	const merge = (target: PurchaseList) =>
-		write((store) => mergeSameDayLists(store, target.id), "purchaseList.error.merge")
+		write((store) => mergeSameDayLists(store, target.id, data?.developerMode === true), "purchaseList.error.merge")
 
 	const cancel = (target: PurchaseList) =>
 		write(
@@ -183,6 +207,43 @@
 			},
 			"purchaseList.error.duplicate",
 			() => navigate(listEditAddress(copy)),
+		)
+	}
+
+	/** Paid money a delete turns to credit, one sentence per card (DD-226). */
+	const creditNote = (going: Purchase[]): string => {
+		const money = data
+		if (!money || going.length === 0) return ""
+		return creditShift(money.cards, money.purchases, money.payments, money.dates, going, now)
+			.map((shift) =>
+				t("card.purchase.creditAsk", {
+					amount: formatAmount(shift.amount),
+					card: cardName(
+						shift.cardId,
+						money.cards.find((c) => c.id === shift.cardId),
+					),
+				}),
+			)
+			.join(" ")
+	}
+
+	/** Developer mode's _Delete list_: its purchases, then the list (DD-226). */
+	const removeSaved = (target: PurchaseList) => {
+		const developerMode = data?.developerMode === true
+		return write(
+			(store) => deleteSavedList(store, target.id, developerMode),
+			"purchaseList.error.deleteSaved",
+			() => panel.close({ ask: false }),
+		)
+	}
+
+	/** Developer mode's _Delete_ on a saved line: records what it cost on the line, then deletes it. */
+	const removePurchase = (purchase: Purchase) => {
+		const developerMode = data?.developerMode === true
+		return write(
+			(store) => deletePurchaseRecord(store, purchase, developerMode),
+			"card.error.deletePurchase",
+			() => steps.reset(),
 		)
 	}
 
@@ -205,6 +266,15 @@
 			items.push({
 				action: "merge",
 				label: others === 1 ? t("row.merge.one") : t("row.merge.many", { count: others }),
+				// Saved lists can't be pulled apart again, so their merge asks once more (DD-227).
+				...(current.status === "saved"
+					? {
+							ask:
+								others === 1
+									? t("purchaseList.mergeSavedAsk.one")
+									: t("purchaseList.mergeSavedAsk.many", { count: others }),
+						}
+					: {}),
 				onselect: () => void merge(current),
 			})
 		if (current.status === "draft")
@@ -226,6 +296,23 @@
 					onselect: () => void cancel(current),
 				},
 			)
+		if (current.status === "saved" && data?.developerMode) {
+			const going = listPurchasesOf(current, data.purchases)
+			const total = formatAmount(going.reduce((sum, p) => sum + p.amount, 0))
+			const ask =
+				going.length === 0
+					? t("purchaseList.deleteSavedAsk.none")
+					: going.length === 1
+						? t("purchaseList.deleteSavedAsk.one", { total })
+						: t("purchaseList.deleteSavedAsk.many", { count: going.length, total })
+			items.push({
+				action: "delete-list",
+				label: t("purchaseList.deleteSaved"),
+				variant: "danger",
+				ask: [ask, creditNote(going)].filter(Boolean).join(" "),
+				onselect: () => void removeSaved(current),
+			})
+		}
 		return items
 	})
 
@@ -235,6 +322,115 @@
 			"tx.error.confirmList",
 			() => steps.reset(),
 		)
+
+	/**
+	 * A draft's _Mark as sent_, asking once more (DD-228): `send` asks to confirm; `merge` asks
+	 * whether to add its orders to the list already waiting on its day, or keep it separate.
+	 */
+	let sendAsk = $state<"send" | "merge" | null>(null)
+
+	/** Whether the draft has an amount to send; its orders with none are dropped on sending. */
+	const canSend = $derived(list?.status === "draft" && list.lines.some((line) => line.amount > 0))
+
+	/** The lists already waiting for the spender on the draft's day. */
+	const waitingSameDay = $derived(
+		list && data ? data.lists.filter((l) => l.status === "sent" && l.date === list.date).length : 0,
+	)
+
+	const startSend = (target: PurchaseList) =>
+		steps.swap(
+			() => {
+				sendAsk = waitingSameDay > 0 ? "merge" : "send"
+			},
+			waitingSameDay > 0 ? "merge-send" : "confirm-send",
+			target.id,
+		)
+
+	const cancelSend = (target: PurchaseList) =>
+		steps.swap(
+			() => {
+				sendAsk = null
+			},
+			"send-list",
+			target.id,
+		)
+
+	/** Sends the draft; after a merge the panel shows the waiting list that took its orders. */
+	const send = (target: PurchaseList, merge: boolean) => {
+		let landed = target.id
+		return write(
+			async (store) => {
+				landed = await sendDraftList(store, target.id, { now: clock().toISOString(), merge })
+			},
+			"purchaseList.error.send",
+			() => {
+				sendAsk = null
+				if (landed !== target.id) panel.show({ kind: "list", id: landed })
+			},
+		)
+	}
+
+	/** How the last Copy text or Save image went, kept raw so it re-translates on a switch. */
+	type ShareStatus =
+		| { kind: "copied" }
+		| { kind: "copy-failed" }
+		| { kind: "image-saved" }
+		| { kind: "image-shared" }
+		| { kind: "image-failed"; failure: unknown }
+	let shareStatus = $state.raw<ShareStatus | null>(null)
+
+	/** What Copy text and Save image share: the draft as _Mark as sent_ would send it. */
+	const shareWords = (target: PurchaseList) =>
+		data ? shareTable({ date: target.date, lines: target.lines.filter((line) => line.amount > 0) }, data.cards) : null
+
+	const copyText = async (target: PurchaseList) => {
+		const words = shareWords(target)
+		if (!share.copy || !words) return
+		try {
+			await share.copy(shareText(words))
+			shareStatus = { kind: "copied" }
+		} catch {
+			shareStatus = { kind: "copy-failed" }
+		}
+	}
+
+	const saveImage = async (target: PurchaseList) => {
+		const words = shareWords(target)
+		if (!share.saveImage || !words) return
+		try {
+			const outcome = await share.saveImage(words, imageName(target.date))
+			// Closing the share sheet is the reader changing their mind, not a failure.
+			shareStatus = outcome === "cancelled" ? null : { kind: outcome === "shared" ? "image-shared" : "image-saved" }
+		} catch (failure) {
+			shareStatus = { kind: "image-failed", failure }
+		}
+	}
+
+	const shareSaid = $derived.by(() => {
+		void lang
+		switch (shareStatus?.kind) {
+			case undefined:
+				return ""
+			case "copied":
+				return t("purchaseList.copied")
+			case "copy-failed":
+				return t("backup.error.copy")
+			case "image-saved":
+				return t("purchaseList.imageSaved")
+			case "image-shared":
+				return t("purchaseList.imageShared")
+			case "image-failed":
+				return messageOf(shareStatus.failure, "purchaseList.error.image")
+		}
+	})
+
+	const sendText = $derived.by(() => {
+		void lang
+		if (!list || !sendAsk) return ""
+		if (sendAsk === "send") return t("purchaseList.sendAsk")
+		const params = { count: waitingSameDay, date: displayDate(list.date, getLocale()) }
+		return t(waitingSameDay === 1 ? "purchaseList.merge.sent.one" : "purchaseList.merge.sent.many", params)
+	})
 
 	const ready = $derived(view !== null && data !== null && readFor === wanted && list !== null)
 
@@ -257,28 +453,42 @@
 		const money = data
 		const byId = new Map(money.cards.map((card) => [card.id, card]))
 		const saved = list.status === "saved"
+		const listId = list.id
 		return list.lines.map((line, index) => {
 			const card = byId.get(line.cardId)
 			const real = line.actual ?? line.amount
+			const purchase =
+				saved && bought(line) && line.purchaseId
+					? money.purchases.find((p) => p.id === line.purchaseId && p.listId === listId)
+					: undefined
 			return {
 				key: `${line.cardId}:${index}`,
+				rowId: `line:${listId}:${index}`,
+				purchase,
+				gone: line.gone === true,
+				was: line.gone ? t("reply.was", { amount: formatAmount(real) }) : undefined,
+				boughtOn: line.on ? t("reply.boughtOn", { date: headerDate(line.on, getLocale(), false) }) : undefined,
 				cardId: line.cardId,
 				last4: card?.last4,
 				color: groupColor(card, money.groups) ?? undefined,
 				card,
 				note: line.note,
 				planned:
-					saved && line.made && real !== line.amount
-						? t("reply.planned", { amount: formatAmount(line.amount) })
+					saved && bought(line) && real !== line.amount
+						? t("reply.was", { amount: formatAmount(line.amount) })
 						: undefined,
 				amount: saved
-					? line.made
+					? bought(line)
 						? formatAmount(real)
 						: undefined
 					: line.amount > 0
 						? formatAmount(line.amount)
 						: undefined,
-				missing: saved ? t(list.movedTo ? "reply.moved" : "reply.notMade") : t("purchaseList.row.noAmount"),
+				missing: line.gone
+					? t("reply.deletedWas", { amount: formatAmount(real) })
+					: saved
+						? t(list.movedTo ? "reply.moved" : "reply.notMade")
+						: t("purchaseList.row.noAmount"),
 			}
 		})
 	})
@@ -287,12 +497,31 @@
 	const saved = $derived.by(() => {
 		void lang
 		if (list?.status !== "saved") return null
-		const made = list.lines.filter((line) => line.made).length
+		const made = list.lines.filter(bought).length
 		const total = formatAmount(listTotal(list))
 		return made === 1 ? t("saved.summary.one", { total }) : t("saved.summary.many", { count: made, total })
 	})
 
-	const others = $derived(list && data && list.status !== "saved" ? mergeCandidates(list, data.lists).length : 0)
+	/** A saved list's lines open in place, with their purchase's buttons, only in Developer mode (DD-224). */
+	const developer = $derived(list?.status === "saved" && data?.developerMode === true)
+
+	// Before the repaint: forget an open line that is gone, and hand on its focus.
+	$effect.pre(() => {
+		const ids = developer ? lines.map((line) => line.rowId) : []
+		untrack(() => rows.prune(ids))
+	})
+
+	/** What deleting a line's purchase does besides: the paid money it turns to credit. */
+	const lineSay = (purchase: Purchase | undefined): string => {
+		void lang
+		if (!purchase || steps.plan !== `buy:${purchase.cardId}:${purchase.id}`) return ""
+		return creditNote([purchase])
+	}
+
+	/** Lists that can merge into this one; a saved list merges only in Developer mode (DD-227). */
+	const others = $derived(
+		list && data && (list.status !== "saved" || data.developerMode) ? mergeCandidates(list, data.lists).length : 0,
+	)
 
 	const onRetry = () => {
 		if (startupFailure) location.reload()
@@ -332,31 +561,95 @@
 					<h3>{tr("listPanel.lines")}</h3>
 					<div class="row-panel">
 						{#each lines as line (line.key)}
-							<button
-								type="button"
-								class="set-row"
-								data-card={line.cardId}
-								onclick={() => panel.deeper({ kind: "card", id: line.cardId })}>
+							{#snippet chip()}
 								{#if line.last4 === undefined}
 									<span class="mini" aria-hidden="true"></span>
 								{:else}
 									<span class="mini" data-g={line.color}>{line.last4}</span>
 								{/if}
-								<span class="set-row__text">
-									<CardIdLabel id={line.cardId} card={line.card} groups={data?.groups} owners={data?.owners} />
-									{#if line.planned}
-										<small class="set-row__sub">{line.planned}</small>
+							{/snippet}
+							{#if developer}
+								{@const purchase = line.purchase}
+								<ActionRow
+									kind="purchase"
+									id={line.rowId}
+									detailsId={rows.detailsId(line.rowId)}
+									expanded={rows.isOpen(line.rowId)}
+									ontoggle={() => rows.toggle(line.rowId)}
+									lead={chip}
+									amount={line.amount
+										? { text: line.amount, tone: "plain" }
+										: { text: line.gone ? tr("reply.deleted") : line.missing, tone: "muted" }}
+									say={lineSay(purchase)}>
+									{#snippet title()}
+										<CardIdLabel id={line.cardId} card={line.card} groups={data?.groups} owners={data?.owners} />
+									{/snippet}
+									{#snippet subtitle()}
+										{#each [line.was, line.planned, line.boughtOn, line.note].filter(Boolean) as part, i (i)}
+											<span>{part}</span>
+										{/each}
+									{/snippet}
+									{#snippet actions()}
+										<!-- While Delete asks, only its Delete and Cancel show. -->
+										{@const deleting = !!purchase && steps.plan === `buy:${purchase.cardId}:${purchase.id}`}
+										{#if !deleting}
+											<button
+												type="button"
+												data-variant="quiet"
+												data-action="open-card"
+												onclick={() => panel.deeper({ kind: "card", id: line.cardId })}>
+												{tr("row.openCard")}
+											</button>
+										{/if}
+										{#if purchase}
+											{#if !deleting}
+												<button
+													type="button"
+													data-variant="quiet"
+													data-action="edit-purchase"
+													onclick={() =>
+														panel.deeper(
+															{ kind: "card", id: purchase.cardId },
+															{ name: "purchase", arg: purchase.id },
+														)}>
+													{tr("common.edit")}
+												</button>
+											{/if}
+											<TwoStepButtons
+												{steps}
+												kind="buy"
+												{purchase}
+												card={line.card}
+												onremove={() => void removePurchase(purchase)} />
+										{/if}
+									{/snippet}
+								</ActionRow>
+							{:else}
+								<button
+									type="button"
+									class="set-row"
+									data-card={line.cardId}
+									onclick={() => panel.deeper({ kind: "card", id: line.cardId })}>
+									{@render chip()}
+									<span class="set-row__text">
+										<CardIdLabel id={line.cardId} card={line.card} groups={data?.groups} owners={data?.owners} />
+										{#if line.planned}
+											<small class="set-row__sub">{line.planned}</small>
+										{/if}
+										{#if line.boughtOn}
+											<small class="set-row__sub">{line.boughtOn}</small>
+										{/if}
+										{#if line.note}
+											<small class="set-row__sub">{line.note}</small>
+										{/if}
+									</span>
+									{#if line.amount}
+										<b class="list-amount" data-numeric>{line.amount}</b>
+									{:else}
+										<span class="list-missing">{line.missing}</span>
 									{/if}
-									{#if line.note}
-										<small class="set-row__sub">{line.note}</small>
-									{/if}
-								</span>
-								{#if line.amount}
-									<b class="list-amount" data-numeric>{line.amount}</b>
-								{:else}
-									<span class="list-missing">{line.missing}</span>
-								{/if}
-							</button>
+								</button>
+							{/if}
 						{/each}
 						<div class="set-row list-total">
 							<b>{tr("listPanel.total")}</b>
@@ -365,12 +658,101 @@
 					</div>
 				</section>
 				{#if current.status !== "saved"}
-					<div class="list-actions">
-						{#if current.status === "draft"}
-							<a class="btn" data-action="edit" href={listEditAddress(current.id)}>{tr("common.edit")}</a>
-						{:else}
-							<a class="btn" data-action="record-reply" href={listEditAddress(current.id)}>{tr("row.recordReply")}</a>
-							<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
+					<div class="list-next">
+						{#if current.status === "draft" && (share.copy || share.saveImage)}
+							<div class="list-share-block">
+								<div class="list-share">
+									{#if share.copy}
+										<button
+											type="button"
+											data-variant="quiet"
+											data-action="copy"
+											disabled={!canSend}
+											onclick={() => void copyText(current)}>
+											<SvgIcon name="copy" />{tr("backup.copy")}
+										</button>
+									{/if}
+									{#if share.saveImage}
+										<button
+											type="button"
+											data-variant="quiet"
+											data-action="save-image"
+											disabled={!canSend}
+											onclick={() => void saveImage(current)}>
+											<SvgIcon name="image" />{tr("purchaseList.saveImage")}
+										</button>
+									{/if}
+								</div>
+								<p
+									class="list-share-status"
+									role="status"
+									data-failed={shareStatus?.kind === "copy-failed" || shareStatus?.kind === "image-failed"
+										? ""
+										: undefined}>
+									{shareSaid}
+								</p>
+							</div>
+						{/if}
+						<div class="list-actions">
+							{#if current.status === "draft"}
+								{#if sendAsk}
+									<div class="send-ask">
+										<p>{sendText}</p>
+										{#if sendAsk === "merge"}
+											<button
+												type="button"
+												data-action="merge-send"
+												data-for={current.id}
+												disabled={busy}
+												onclick={() => void send(current, true)}>
+												{tr("purchaseList.merge")}
+											</button>
+											<button
+												type="button"
+												data-variant="quiet"
+												data-action="keep-separate"
+												disabled={busy}
+												onclick={() => void send(current, false)}>
+												{tr("purchaseList.keepSeparate")}
+											</button>
+										{:else}
+											<button
+												type="button"
+												data-action="confirm-send"
+												data-for={current.id}
+												disabled={busy}
+												onclick={() => void send(current, false)}>
+												{tr("purchaseList.markSent")}
+											</button>
+										{/if}
+										<button
+											type="button"
+											data-variant="quiet"
+											data-action="cancel-send"
+											onclick={() => cancelSend(current)}>
+											{tr("common.cancel")}
+										</button>
+									</div>
+								{:else}
+									<button
+										type="button"
+										data-action="send-list"
+										data-for={current.id}
+										disabled={!canSend || busy}
+										onclick={() => startSend(current)}>
+										{tr("purchaseList.markSent")}
+									</button>
+									<a class="btn" data-variant="quiet" data-action="edit" href={listEditAddress(current.id)}
+										>{tr("common.edit")}</a
+									>
+								{/if}
+							{:else}
+								<a class="btn" data-action="record-reply" href={listEditAddress(current.id)}>{tr("row.recordReply")}</a>
+								<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
+							{/if}
+						</div>
+						{#if current.status === "draft" && !canSend}
+							<p class="send-hint">{tr("purchaseList.sendNeedsAmount")}</p>
 						{/if}
 					</div>
 				{/if}
@@ -450,5 +832,82 @@
 	.list-actions a.btn:hover {
 		text-decoration: none;
 		background: var(--cc-accent-hover);
+	}
+
+	/* _Edit_ beside a draft's _Mark as sent_: a link drawn as the quiet button. */
+	.list-actions a.btn[data-variant="quiet"] {
+		color: var(--cc-text);
+		background: var(--cc-surface-sunken);
+		border-color: var(--cc-border);
+	}
+
+	.list-actions a.btn[data-variant="quiet"]:hover {
+		background: var(--cc-border);
+	}
+
+	/* _Mark as sent_'s second step: its question over its buttons, in place of the actions. */
+	.send-ask {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cc-space-2);
+	}
+
+	.send-ask p {
+		flex-basis: 100%;
+		margin: 0;
+		font-weight: 600;
+	}
+
+	/* A draft's Copy text and Save image, under its next step. */
+	/* The next step: a draft's share row, ruled off, over its buttons, closer than the sections. */
+	.list-next {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cc-space-3);
+	}
+
+	.list-share-block {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cc-space-2);
+		padding-block-end: var(--cc-space-3);
+		border-block-end: var(--cc-border-width) solid var(--cc-border);
+	}
+
+	/* Copy text and Save image across the full width, each half of it. */
+	.list-share {
+		display: grid;
+		grid-auto-columns: minmax(0, 1fr);
+		grid-auto-flow: column;
+		gap: var(--cc-space-2);
+	}
+
+	.list-share button {
+		justify-content: center;
+	}
+
+	.list-share-status {
+		margin: 0;
+		font-size: var(--cc-text-sm);
+		color: var(--cc-success);
+	}
+
+	.list-share-status[data-failed] {
+		color: var(--cc-danger);
+	}
+
+	/* Empty, the live region stays in the tree (so its first message is announced) but takes no room. */
+	.list-share-status:empty {
+		display: block;
+		block-size: 0;
+		overflow: hidden;
+	}
+
+	.send-hint {
+		margin: 0;
+		font-size: var(--cc-text-sm);
+		color: var(--cc-text-muted);
 	}
 </style>

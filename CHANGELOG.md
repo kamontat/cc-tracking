@@ -4,6 +4,47 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-10: Saved lists are locked, and a draft can be shared and sent from its panel
+
+### Features
+
+- A saved list can no longer be changed by accident. On a card's statement, a purchase that
+  came from a saved list shows _From list · date_, which opens the list, in place of _Edit_
+  and _Delete_. Purchases you entered yourself can still be edited and deleted.
+- A saved list now always shows its purchases as they are: if you change a purchase's amount,
+  the list shows the new amount with _was ฿X_ under it; if a purchase is deleted, its line
+  reads _Deleted_ with _was ฿X_.
+- Settings has a new _Developer_ section with a _Developer mode_ switch (off by default). With
+  it on, a saved list's lines open to _Open card_, _Edit_ and _Delete_, its ⋯ menu adds
+  _Delete list_, and _Merge_ joins other saved lists of the same day into one. Purchases move
+  with their lines, so their _From list_ link follows the merged list.
+- A draft's panel now has _Copy text_ and _Save image_ across the top, then _Mark as sent_ and
+  _Edit_. _Mark as sent_ asks once more; when a list already waits for the spender that day, it
+  asks _Merge_ or _Keep separate_ instead. Cards with no amount are left out; a draft with no
+  amount can't be shared or sent and says why.
+
+### Improvements
+
+- Every question before a delete names paid money that would become credit, for example
+  "฿3,000 already paid on KTC becomes credit."
+- While a list line's _Delete_ asks, only _Delete_ and _Cancel_ show.
+
+### Decisions
+
+- A saved list is a record of what was bought, so it is locked; changing it is for fixing
+  mistakes, behind Developer mode.
+- The quick _Mark as sent_ follows the edit page's rules, so both ways of sending give the
+  same list.
+
+### Technical
+
+- Purchases carry `listId` and saved lines carry `purchaseId`; a saved list is read live
+  through its purchases (`liveLists`). Older data is linked once at startup and after a
+  restore (DC-19). PRD DD-224 to DD-228 are new.
+- Backups are version 5, to carry the links. Restore still reads versions 3, 4 and 5.
+- New actions: `sendDraftList`, `mergeSameDayLists` for saved lists, `deleteSavedList`,
+  `deletePurchaseRecord`, `saveEditedPurchase`. The ledger's _Open list_ follows `listId`.
+
 ## 2026-12-10: The spender's reply bar matches the draft list's
 
 ### Bug fixes

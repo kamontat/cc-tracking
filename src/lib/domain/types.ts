@@ -68,6 +68,11 @@ export type Purchase = {
 	 * before entry times were recorded; an edit carries the original over.
 	 */
 	addedAt?: string
+	/**
+	 * The saved list this purchase was bought from (DD-225); absent on a purchase entered by
+	 * hand. Set once, when the reply is saved, and kept through an edit.
+	 */
+	listId?: string
 }
 
 export type PaymentStatus = "planned" | "paid"
@@ -121,10 +126,22 @@ export type ListLine = {
 	amount: number
 	/** Absent until the spender answers. */
 	made?: boolean
-	/** Satang really spent, when it differs from the plan. */
+	/**
+	 * Satang really spent, when it differs from the plan. On a saved list the purchase holds what
+	 * was spent (DD-225): this stays only on a line whose purchase was deleted, as what it cost.
+	 */
 	actual?: number
 	/** What the purchase is for, trimmed; absent when blank. Becomes the purchase's note. */
 	note?: string
+	/** On a saved list's made line: the id of the purchase it made (DD-225). */
+	purchaseId?: string
+	/**
+	 * Never stored: set when a saved list is read through its purchases (`liveLists`) on a made
+	 * line whose purchase was deleted.
+	 */
+	gone?: true
+	/** Never stored: the day its purchase was bought on, when that is not the list's date. */
+	on?: PlainDate
 }
 
 export type PurchaseList = {

@@ -45,6 +45,17 @@ describe("purchase list", () => {
 		expect(listTotal(list({ status: "saved" }))).toBe(21_640)
 	})
 
+	test("total of a saved list leaves out a line whose purchase is gone", () => {
+		const l = list({
+			status: "saved",
+			lines: [
+				{ cardId: "a", amount: 100, made: true },
+				{ cardId: "b", amount: 200, made: true, actual: 150, gone: true },
+			],
+		})
+		expect(listTotal(l)).toBe(100)
+	})
+
 	test("refuses to save until every line is answered", () => {
 		const l = list({ lines: [{ cardId: "a", amount: 1 }] })
 		expect(allAnswered(l)).toBe(false)
@@ -62,10 +73,33 @@ describe("purchase list", () => {
 				amount: 21_640,
 				note: "",
 				addedAt: now,
+				listId: "l1",
 			},
 		])
 		expect(r.saved.status).toBe("saved")
 		expect(r.saved.savedAt).toBe(now)
+	})
+
+	test("a saved line points at its purchase and keeps no amount of its own", () => {
+		let n = 0
+		const l = list({
+			lines: [
+				{ cardId: "a", amount: 100, made: true, actual: 90 },
+				{ cardId: "b", amount: 200, made: false },
+				{ cardId: "c", amount: 300, made: true },
+			],
+		})
+		const r = saveReply(l, { ...opts, newId: () => `l1-${n++}` })
+		if (!r.ok) throw new Error("expected ok")
+		expect(r.purchases.map((p) => [p.id, p.listId])).toEqual([
+			["l1-0", "l1"],
+			["l1-1", "l1"],
+		])
+		expect(r.saved.lines).toEqual([
+			{ cardId: "a", amount: 100, made: true, purchaseId: "l1-0" },
+			{ cardId: "b", amount: 200, made: false },
+			{ cardId: "c", amount: 300, made: true, purchaseId: "l1-1" },
+		])
 	})
 
 	test("not-made lines move to a draft for the next day", () => {
@@ -128,9 +162,71 @@ describe("merging same-day lists", () => {
 		expect(mergeCandidates(a, lists).map((l) => l.id)).toEqual(["b"])
 	})
 
-	test("a saved list has no candidates", () => {
+	test("a saved list's candidates are the other saved lists of its day", () => {
 		const saved = draft("a", [], { status: "saved" })
-		expect(mergeCandidates(saved, [saved, draft("b", [], { status: "saved" })])).toEqual([])
+		const lists = [
+			saved,
+			draft("b", [], { status: "saved" }),
+			draft("c", [], { status: "saved", date: "2026-11-11" }),
+			draft("d", []),
+		]
+		expect(mergeCandidates(saved, lists).map((l) => l.id)).toEqual(["b"])
+	})
+
+	test("merged saved lists keep every line, each still pointing at its purchase", () => {
+		const into = draft(
+			"a",
+			[
+				{ cardId: "x", amount: 100, made: true, purchaseId: "a-0" },
+				{ cardId: "y", amount: 200, made: false },
+			],
+			{ status: "saved", savedAt: "2026-11-10T09:00:00.000Z", movedTo: "d1" },
+		)
+		const other = draft(
+			"b",
+			[
+				{ cardId: "x", amount: 300, made: true, purchaseId: "b-0" },
+				{ cardId: "z", amount: 50, made: true, actual: 40, purchaseId: "b-1" },
+			],
+			{ status: "saved", savedAt: "2026-11-10T08:00:00.000Z" },
+		)
+		expect(mergeLists(into, [other])).toEqual({
+			...into,
+			lines: [
+				{ cardId: "x", amount: 100, made: true, purchaseId: "a-0" },
+				{ cardId: "x", amount: 300, made: true, purchaseId: "b-0" },
+				{ cardId: "y", amount: 200, made: false },
+				{ cardId: "z", amount: 50, made: true, actual: 40, purchaseId: "b-1" },
+			],
+		})
+	})
+
+	test("a saved line not linked yet takes its reply's purchase id before it moves", () => {
+		const into = draft("a", [{ cardId: "x", amount: 100, made: true }], { status: "saved" })
+		const other = draft("b", [{ cardId: "y", amount: 300, made: true }], { status: "saved" })
+		expect(mergeLists(into, [other]).lines.map((l) => l.purchaseId)).toEqual(["a-0", "b-0"])
+	})
+
+	test("merging again leaves out the lines already moved in, by their purchase", () => {
+		const into = draft(
+			"a",
+			[
+				{ cardId: "x", amount: 100, made: true, purchaseId: "a-0" },
+				{ cardId: "y", amount: 300, made: true, purchaseId: "b-0" },
+			],
+			{ status: "saved" },
+		)
+		const other = draft("b", [{ cardId: "y", amount: 300, made: true, purchaseId: "b-0" }], { status: "saved" })
+		expect(mergeLists(into, [other]).lines).toEqual(into.lines)
+	})
+
+	test("a merged saved list says Moved only when every list with an unmade line moved it", () => {
+		const moved = (id: string, movedTo?: string) =>
+			draft(id, [{ cardId: id, amount: 100, made: false }], { status: "saved", ...(movedTo ? { movedTo } : {}) })
+		const bought = draft("c", [{ cardId: "c", amount: 100, made: true, purchaseId: "c-0" }], { status: "saved" })
+		expect(mergeLists(moved("a", "d1"), [moved("b", "d2"), bought]).movedTo).toBe("d1")
+		expect(mergeLists(moved("a", "d1"), [moved("b")]).movedTo).toBeUndefined()
+		expect(mergeLists(bought, [moved("b", "d2")]).movedTo).toBe("d2")
 	})
 
 	test("merging keeps every order, a card's orders together in first-seen order", () => {
@@ -171,12 +267,11 @@ describe("merging same-day lists", () => {
 		expect(mergeLists(into, [other]).sentAt).toBe("2026-11-10T02:00:00.000Z")
 	})
 
-	test("lists that differ in date or status, or are saved, do not merge", () => {
+	test("lists that differ in date or status do not merge", () => {
 		const into = draft("a", [])
 		expect(() => mergeLists(into, [draft("b", [], { date: "2026-11-11" })])).toThrow()
 		expect(() => mergeLists(into, [draft("b", [], { status: "sent", sentAt: now })])).toThrow()
-		const saved = draft("a", [], { status: "saved" })
-		expect(() => mergeLists(saved, [draft("b", [], { status: "saved" })])).toThrow()
+		expect(() => mergeLists(draft("a", [], { status: "saved" }), [into])).toThrow()
 	})
 })
 
