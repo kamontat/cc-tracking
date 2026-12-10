@@ -15,7 +15,7 @@
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
 	import TwoStepButtons from "#components/molecules/TwoStepButtons.svelte"
-	import { headerDate, today } from "#lib/domain/date"
+	import { displayDate, headerDate, today } from "#lib/domain/date"
 	import { formatAmount } from "#lib/domain/money"
 	import { bought, listCount, listTotal, mergeCandidates } from "#lib/domain/purchase-list"
 	import { creditShift, listPurchasesOf } from "#lib/domain/saved-list"
@@ -32,6 +32,7 @@
 		duplicateStoredList,
 		mergeSameDayLists,
 		moveListToDraft,
+		sendDraftList,
 	} from "#lib/ui/row-actions"
 	import { deletePurchaseRecord, deleteSavedList } from "#lib/ui/saved-list-actions"
 	import { openRepository } from "#lib/ui/startup"
@@ -143,6 +144,7 @@
 		untrack(() => {
 			if (id === readFor && data) return
 			steps.reset()
+			sendAsk = null
 			page.clear()
 			void page.load()
 		})
@@ -312,6 +314,61 @@
 			"tx.error.confirmList",
 			() => steps.reset(),
 		)
+
+	/**
+	 * A draft's _Mark as sent_, asking once more (DD-228): `send` asks to confirm; `merge` asks
+	 * whether to add its orders to the list already waiting on its day, or keep it separate.
+	 */
+	let sendAsk = $state<"send" | "merge" | null>(null)
+
+	/** Whether the draft has an amount to send; its orders with none are dropped on sending. */
+	const canSend = $derived(list?.status === "draft" && list.lines.some((line) => line.amount > 0))
+
+	/** The lists already waiting for the spender on the draft's day. */
+	const waitingSameDay = $derived(
+		list && data ? data.lists.filter((l) => l.status === "sent" && l.date === list.date).length : 0,
+	)
+
+	const startSend = (target: PurchaseList) =>
+		steps.swap(
+			() => {
+				sendAsk = waitingSameDay > 0 ? "merge" : "send"
+			},
+			waitingSameDay > 0 ? "merge-send" : "confirm-send",
+			target.id,
+		)
+
+	const cancelSend = (target: PurchaseList) =>
+		steps.swap(
+			() => {
+				sendAsk = null
+			},
+			"send-list",
+			target.id,
+		)
+
+	/** Sends the draft; after a merge the panel shows the waiting list that took its orders. */
+	const send = (target: PurchaseList, merge: boolean) => {
+		let landed = target.id
+		return write(
+			async (store) => {
+				landed = await sendDraftList(store, target.id, { now: clock().toISOString(), merge })
+			},
+			"purchaseList.error.send",
+			() => {
+				sendAsk = null
+				if (landed !== target.id) panel.show({ kind: "list", id: landed })
+			},
+		)
+	}
+
+	const sendText = $derived.by(() => {
+		void lang
+		if (!list || !sendAsk) return ""
+		if (sendAsk === "send") return t("purchaseList.sendAsk")
+		const params = { count: waitingSameDay, date: displayDate(list.date, getLocale()) }
+		return t(waitingSameDay === 1 ? "purchaseList.merge.sent.one" : "purchaseList.merge.sent.many", params)
+	})
 
 	const ready = $derived(view !== null && data !== null && readFor === wanted && list !== null)
 
@@ -532,12 +589,65 @@
 				{#if current.status !== "saved"}
 					<div class="list-actions">
 						{#if current.status === "draft"}
-							<a class="btn" data-action="edit" href={listEditAddress(current.id)}>{tr("common.edit")}</a>
+							{#if sendAsk}
+								<div class="send-ask">
+									<p>{sendText}</p>
+									{#if sendAsk === "merge"}
+										<button
+											type="button"
+											data-action="merge-send"
+											data-for={current.id}
+											disabled={busy}
+											onclick={() => void send(current, true)}>
+											{tr("purchaseList.merge")}
+										</button>
+										<button
+											type="button"
+											data-variant="quiet"
+											data-action="keep-separate"
+											disabled={busy}
+											onclick={() => void send(current, false)}>
+											{tr("purchaseList.keepSeparate")}
+										</button>
+									{:else}
+										<button
+											type="button"
+											data-action="confirm-send"
+											data-for={current.id}
+											disabled={busy}
+											onclick={() => void send(current, false)}>
+											{tr("purchaseList.markSent")}
+										</button>
+									{/if}
+									<button
+										type="button"
+										data-variant="quiet"
+										data-action="cancel-send"
+										onclick={() => cancelSend(current)}>
+										{tr("common.cancel")}
+									</button>
+								</div>
+							{:else}
+								<button
+									type="button"
+									data-action="send-list"
+									data-for={current.id}
+									disabled={!canSend || busy}
+									onclick={() => startSend(current)}>
+									{tr("purchaseList.markSent")}
+								</button>
+								<a class="btn" data-variant="quiet" data-action="edit" href={listEditAddress(current.id)}
+									>{tr("common.edit")}</a
+								>
+							{/if}
 						{:else}
 							<a class="btn" data-action="record-reply" href={listEditAddress(current.id)}>{tr("row.recordReply")}</a>
 							<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
 						{/if}
 					</div>
+					{#if current.status === "draft" && !canSend}
+						<p class="send-hint">{tr("purchaseList.sendNeedsAmount")}</p>
+					{/if}
 				{/if}
 			</div>
 		{/if}
@@ -615,5 +725,37 @@
 	.list-actions a.btn:hover {
 		text-decoration: none;
 		background: var(--cc-accent-hover);
+	}
+
+	/* _Edit_ beside a draft's _Mark as sent_: a link drawn as the quiet button. */
+	.list-actions a.btn[data-variant="quiet"] {
+		color: var(--cc-text);
+		background: var(--cc-surface-sunken);
+		border-color: var(--cc-border);
+	}
+
+	.list-actions a.btn[data-variant="quiet"]:hover {
+		background: var(--cc-border);
+	}
+
+	/* _Mark as sent_'s second step: its question over its buttons, in place of the actions. */
+	.send-ask {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--cc-space-2);
+	}
+
+	.send-ask p {
+		flex-basis: 100%;
+		margin: 0;
+		font-weight: 600;
+	}
+
+	.send-hint {
+		margin: 0;
+		font-size: var(--cc-text-sm);
+		color: var(--cc-text-muted);
 	}
 </style>

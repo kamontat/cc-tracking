@@ -147,14 +147,72 @@ test("a draft: its date, status and cards in the head; its lines and total; Edit
 	expect(text(lines[0])).toContain("฿1,000.00")
 	expect(text(lines[1])).toContain("No amount yet")
 	expect(text($(".list-total"))).toBe("Total ฿1,000.00")
-	expect(actions()).toEqual(["edit"])
+	expect(actions()).toEqual(["send-list", "edit"])
+	expect($('[data-action="send-list"]')?.hasAttribute("data-variant")).toBe(false)
 	const go = $<HTMLAnchorElement>('[data-action="edit"]')
 	expect(go?.localName).toBe("a")
 	expect(text(go)).toBe("Edit")
 	expect(go?.getAttribute("href")).toBe("/transactions/lists/edit?list=d1")
+	expect(go?.getAttribute("data-variant")).toBe("quiet")
 	await openMenu()
 	expect(menu()).toEqual(["duplicate", "delete-draft"])
 	expect($('.more-menu [data-action="delete-draft"]')?.getAttribute("data-variant")).toBe("danger")
+})
+
+describe("Mark as sent on a draft", () => {
+	test("asks once more, then sends it as it is, dropping blank orders, and the panel shows it waiting", async () => {
+		const repo = await stocked()
+		const { changes } = await show(repo, "/transactions/lists?list=d1")
+		await press('[data-action="send-list"]')
+		expect(text($(".send-ask p"))).toBe("Mark this list as sent? It waits for the spender's reply.")
+		expect(document.activeElement).toBe($('[data-action="confirm-send"]'))
+		await press('[data-action="cancel-send"]')
+		expect($(".send-ask")).toBeNull()
+		expect(document.activeElement).toBe($('[data-action="send-list"]'))
+
+		await press('[data-action="send-list"]')
+		await press('[data-action="confirm-send"]')
+		const sent = (await repo.listPurchaseLists()).find((l) => l.id === "d1")
+		expect(sent).toMatchObject({ status: "sent", sentAt: "2026-10-31T03:00:00.000Z" })
+		expect(sent?.lines).toEqual([{ cardId: "7", amount: 1_000_00, note: "toner" }])
+		expect(changes()).toBe(1)
+		expect(detail()).toBe("Waiting for the spender · 1 card")
+		expect(actions()).toContain("record-reply")
+	})
+
+	test("with no amount on it, the button is off and says why", async () => {
+		await show(await stocked([{ ...DRAFT, lines: [{ cardId: "7", amount: 0 }] }]), "/transactions/lists?list=d1")
+		expect($<HTMLButtonElement>('[data-action="send-list"]')?.disabled).toBe(true)
+		expect(text($(".send-hint"))).toBe("Add an amount with Edit to mark it sent.")
+	})
+
+	test("when a list already waits on its day, asks to merge or keep separate", async () => {
+		const sameDay = { ...WAITING, date: "2026-10-31" as const }
+		const repo = await stocked([DRAFT, sameDay])
+		const { history } = await show(repo, "/transactions/lists?list=d1")
+		await press('[data-action="send-list"]')
+		expect(text($(".send-ask p"))).toBe(
+			"A list for 31 Oct 2026 is already waiting for the spender. Add these orders to it?",
+		)
+		expect(document.activeElement).toBe($('.send-ask [data-action="merge-send"]'))
+		await press('.send-ask [data-action="merge-send"]')
+		const stored = await repo.listPurchaseLists()
+		expect(stored.map((l) => l.id)).toEqual(["w1"])
+		expect(stored[0]?.lines).toHaveLength(2)
+		expect(history.now()).toBe("/transactions/lists?list=w1")
+	})
+
+	test("keep separate sends the draft on its own", async () => {
+		const sameDay = { ...WAITING, date: "2026-10-31" as const }
+		const repo = await stocked([DRAFT, sameDay])
+		await show(repo, "/transactions/lists?list=d1")
+		await press('[data-action="send-list"]')
+		await press('.send-ask [data-action="keep-separate"]')
+		expect((await repo.listPurchaseLists()).map((l) => [l.id, l.status]).sort()).toEqual([
+			["d1", "sent"],
+			["w1", "sent"],
+		])
+	})
 })
 
 test("a waiting list offers Record reply at the edit page and a two-step Confirm", async () => {

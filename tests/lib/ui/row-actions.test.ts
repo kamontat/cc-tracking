@@ -13,6 +13,7 @@ import {
 	markPlanPaid,
 	mergeSameDayLists,
 	moveListToDraft,
+	sendDraftList,
 } from "#lib/ui/row-actions"
 
 const TODAY = "2026-10-31"
@@ -110,6 +111,67 @@ test("mergeSameDayLists refuses when nothing shares the list's day and status", 
 	await repo.savePurchaseList({ ...list("sent"), id: "l3" })
 	await expect(mergeSameDayLists(repo, "l1")).rejects.toThrow()
 	expect((await repo.listPurchaseLists()).length).toBe(2)
+})
+
+describe("sendDraftList", () => {
+	const NOW = "2026-10-31T03:00:00.000Z"
+	const draft: PurchaseList = {
+		id: "d1",
+		date: "2026-10-30",
+		status: "draft",
+		lines: [
+			{ cardId: "A", amount: 500_00, note: "fuel" },
+			{ cardId: "A", amount: 0 },
+		],
+	}
+
+	test("marks a draft sent now, dropping the orders with no amount", async () => {
+		const repo = await setup()
+		await repo.savePurchaseList(draft)
+		expect(await sendDraftList(repo, "d1", { now: NOW, merge: false })).toBe("d1")
+		expect(await repo.listPurchaseLists()).toEqual([
+			{
+				id: "d1",
+				date: "2026-10-30",
+				status: "sent",
+				sentAt: NOW,
+				lines: [{ cardId: "A", amount: 500_00, note: "fuel" }],
+			},
+		])
+	})
+
+	test("refuses a draft with no amount, and a list that is no longer a draft", async () => {
+		const repo = await setup()
+		await repo.savePurchaseList({ ...draft, lines: [{ cardId: "A", amount: 0 }] })
+		await expect(sendDraftList(repo, "d1", { now: NOW, merge: false })).rejects.toThrow("purchaseList.error.noAmount")
+		await repo.savePurchaseList({ ...draft, status: "sent", sentAt: NOW })
+		await expect(sendDraftList(repo, "d1", { now: NOW, merge: false })).rejects.toThrow("purchaseList.error.notDraft")
+	})
+
+	test("with merge, adds its orders to the day's waiting list and removes the draft", async () => {
+		const repo = await setup()
+		await repo.savePurchaseList(draft)
+		await repo.savePurchaseList({ ...list("sent"), id: "w1", date: "2026-10-30" })
+		expect(await sendDraftList(repo, "d1", { now: NOW, merge: true })).toBe("w1")
+		const stored = await repo.listPurchaseLists()
+		expect(stored.map((l) => l.id)).toEqual(["w1"])
+		expect(stored[0]?.lines).toEqual([
+			{ cardId: "A", amount: 500_00 },
+			{ cardId: "A", amount: 500_00, note: "fuel" },
+		])
+		expect(stored[0]?.sentAt).toBe("2026-10-30T01:00:00.000Z")
+	})
+
+	test("keeping it separate leaves the day's waiting list alone", async () => {
+		const repo = await setup()
+		await repo.savePurchaseList(draft)
+		await repo.savePurchaseList({ ...list("sent"), id: "w1", date: "2026-10-30" })
+		expect(await sendDraftList(repo, "d1", { now: NOW, merge: false })).toBe("d1")
+		expect((await repo.listPurchaseLists()).map((l) => [l.id, l.status])).toEqual([
+			["d1", "sent"],
+			["w1", "sent"],
+		])
+	})
 })
 
 describe("merging saved lists", () => {

@@ -76,6 +76,37 @@ export async function mergeSameDayLists(repo: Repository, id: string, developerM
 	for (const other of others) await repo.deletePurchaseList(other.id)
 }
 
+/**
+ * The list panel's _Mark as sent_ on a draft (DD-228): the stored draft goes to the spender as
+ * it is, its orders with no amount dropped, sent `now`. Refused when nothing on it has an amount.
+ * With `merge`, its orders join the first list already waiting on its day (the rest of that day's
+ * waiting lists folded in too, as the edit page does, DD-187), written before the draft goes.
+ * Returns the id of the list that now holds the orders.
+ */
+export async function sendDraftList(
+	repo: Repository,
+	id: string,
+	opts: { now: string; merge: boolean },
+): Promise<string> {
+	const draft = await storedDraft(repo, id)
+	const lines = draft.lines.filter((line) => line.amount > 0)
+	if (lines.length === 0) throw new MessageError("purchaseList.error.noAmount")
+	const { movedTo: _movedTo, ...rest } = draft
+	const sent: PurchaseList = { ...rest, status: "sent", sentAt: opts.now, lines }
+	const lists = await repo.listPurchaseLists()
+	const [into, ...others] = opts.merge
+		? lists.filter((l) => l.id !== id && l.date === draft.date && l.status === "sent")
+		: []
+	if (!into) {
+		await repo.savePurchaseList(sent)
+		return id
+	}
+	await repo.savePurchaseList(mergeLists(into, [sent, ...others]))
+	await repo.deletePurchaseList(id)
+	for (const other of others) await repo.deletePurchaseList(other.id)
+	return into.id
+}
+
 /** The stored list `id`, or a refusal when it is gone. */
 async function storedList(repo: Repository, id: string): Promise<PurchaseList> {
 	const current = (await repo.listPurchaseLists()).find((l) => l.id === id)
