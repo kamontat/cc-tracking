@@ -1,4 +1,5 @@
 import type { Card, PurchaseList } from "#lib/domain/types"
+import type { ShareApi, ShareTable } from "#lib/ui/list-share"
 
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, describe, expect, test } from "vitest"
@@ -7,6 +8,7 @@ import ListPanel from "#components/organisms/ListPanel.svelte"
 import { setLocale } from "#lib/i18n/index"
 import { InMemoryRepository } from "#lib/storage/repository"
 import { seedLocations } from "#lib/storage/seed-locations"
+import { shareTable, shareText } from "#lib/ui/list-share"
 import { RecordPanel } from "#lib/ui/record-panel.svelte"
 import { fakeHistory } from "../../lib/ui/fake-history"
 
@@ -88,7 +90,20 @@ const stocked = async (lists: PurchaseList[] = [DRAFT, WAITING, SAVED]) => {
 	return repo
 }
 
-const show = async (repo: InMemoryRepository, start: string) => {
+type ShareCalls = { copy: string[]; saveImage: [ShareTable, string][] }
+
+const recordingShare = (calls: ShareCalls): ShareApi => ({
+	copy: async (text) => {
+		calls.copy.push(text)
+	},
+	saveImage: async (table, filename) => {
+		calls.saveImage.push([table, filename])
+		return "saved"
+	},
+})
+
+const show = async (repo: InMemoryRepository, start: string, share?: ShareApi) => {
+	const calls: ShareCalls = { copy: [], saveImage: [] }
 	const history = fakeHistory(start)
 	const panel = new RecordPanel({ address: history.bar, path: "/transactions/lists", kinds: ["card", "list"] })
 	stop = panel.start()
@@ -107,10 +122,11 @@ const show = async (repo: InMemoryRepository, start: string) => {
 				went.push(url)
 			},
 			newId: () => "copy1",
+			share: share ?? recordingShare(calls),
 		},
 	})
 	await settle()
-	return { history, panel, changes: () => changes, went }
+	return { history, panel, changes: () => changes, went, calls }
 }
 
 const press = async (selector: string) => {
@@ -157,6 +173,55 @@ test("a draft: its date, status and cards in the head; its lines and total; Edit
 	await openMenu()
 	expect(menu()).toEqual(["duplicate", "delete-draft"])
 	expect($('.more-menu [data-action="delete-draft"]')?.getAttribute("data-variant")).toBe("danger")
+})
+
+describe("sharing a draft", () => {
+	const shared = () =>
+		shareTable({ date: "2026-10-31", lines: [{ cardId: "7", amount: 1_000_00, note: "toner" }] }, [
+			card("7", "KTC Visa"),
+			card("12.3", "KBank Visa"),
+		])
+
+	test("Copy text copies the list as it would be sent, without the orders with no amount", async () => {
+		const repo = await stocked()
+		const { calls } = await show(repo, "/transactions/lists?list=d1")
+		const copy = $('.list-share [data-action="copy"]')
+		expect(text(copy)).toBe("Copy text")
+		expect(copy?.getAttribute("data-variant")).toBe("quiet")
+		await press('.list-share [data-action="copy"]')
+		expect(calls.copy).toEqual([shareText(shared())])
+		expect(text($(".list-share-status"))).toBe("Copied. Paste it into the chat with the spender.")
+	})
+
+	test("Save image saves it named by its date", async () => {
+		const { calls } = await show(await stocked(), "/transactions/lists?list=d1")
+		await press('.list-share [data-action="save-image"]')
+		expect(calls.saveImage).toEqual([[shared(), "purchase-list-2026-10-31.png"]])
+		expect(text($(".list-share-status"))).toBe("Image saved. Send it in the chat with the spender.")
+	})
+
+	test("a failed copy says so", async () => {
+		await show(await stocked(), "/transactions/lists?list=d1", { copy: () => Promise.reject(new Error("no")) })
+		await press('.list-share [data-action="copy"]')
+		expect(text($(".list-share-status"))).toBe("Could not copy the text.")
+		expect($(".list-share-status")?.hasAttribute("data-failed")).toBe(true)
+	})
+
+	test("offered only when the browser can", async () => {
+		await show(await stocked(), "/transactions/lists?list=d1", {})
+		expect($(".list-share")).toBeNull()
+	})
+
+	test("off with no amount", async () => {
+		await show(await stocked([{ ...DRAFT, lines: [{ cardId: "7", amount: 0 }] }]), "/transactions/lists?list=d1")
+		expect($<HTMLButtonElement>('.list-share [data-action="copy"]')?.disabled).toBe(true)
+		expect($<HTMLButtonElement>('.list-share [data-action="save-image"]')?.disabled).toBe(true)
+	})
+
+	test("not on a waiting list", async () => {
+		await show(await stocked(), "/transactions/lists?list=w1")
+		expect($(".list-share")).toBeNull()
+	})
 })
 
 describe("Mark as sent on a draft", () => {

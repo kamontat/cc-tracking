@@ -2,6 +2,7 @@
 	import type { Purchase, PurchaseList } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
+	import type { ShareApi } from "#lib/ui/list-share"
 	import type { MoneyData } from "#lib/ui/money-data"
 	import type { MoreItem } from "#lib/ui/more-menu"
 	import type { RecordPanel } from "#lib/ui/record-panel.svelte"
@@ -10,6 +11,7 @@
 	import { onMount, untrack } from "svelte"
 
 	import CardIdLabel from "#components/atoms/CardIdLabel.svelte"
+	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import ActionRow from "#components/molecules/ActionRow.svelte"
 	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
@@ -19,9 +21,11 @@
 	import { formatAmount } from "#lib/domain/money"
 	import { bought, listCount, listTotal, mergeCandidates } from "#lib/domain/purchase-list"
 	import { creditShift, listPurchasesOf } from "#lib/domain/saved-list"
+	import { messageOf } from "#lib/i18n/error"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { cardName, groupColor } from "#lib/ui/card-label"
 	import { listEditAddress } from "#lib/ui/list-address"
+	import { browserShare, imageName, shareTable, shareText } from "#lib/ui/list-share"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { OpenRows } from "#lib/ui/open-row.svelte"
 	import { createPageState } from "#lib/ui/page-state"
@@ -69,6 +73,8 @@
 		onchange?: () => void
 		/** Leaves for the edit page after _Duplicate_ or _Move back to draft_. */
 		navigate?: (url: string) => void
+		/** Copy text and Save image on a draft; tests pass a recording one. */
+		share?: ShareApi
 		/** The id a duplicate is stored under. */
 		newId?: () => string
 	}
@@ -80,6 +86,7 @@
 		onchange = () => {},
 		navigate = (url: string) => location.assign(url),
 		newId = () => crypto.randomUUID(),
+		share = browserShare(),
 	}: Props = $props()
 
 	let lang = $state(getLocale())
@@ -145,6 +152,7 @@
 			if (id === readFor && data) return
 			steps.reset()
 			sendAsk = null
+			shareStatus = null
 			page.clear()
 			void page.load()
 		})
@@ -361,6 +369,60 @@
 			},
 		)
 	}
+
+	/** How the last Copy text or Save image went, kept raw so it re-translates on a switch. */
+	type ShareStatus =
+		| { kind: "copied" }
+		| { kind: "copy-failed" }
+		| { kind: "image-saved" }
+		| { kind: "image-shared" }
+		| { kind: "image-failed"; failure: unknown }
+	let shareStatus = $state.raw<ShareStatus | null>(null)
+
+	/** What Copy text and Save image share: the draft as _Mark as sent_ would send it. */
+	const shareWords = (target: PurchaseList) =>
+		data ? shareTable({ date: target.date, lines: target.lines.filter((line) => line.amount > 0) }, data.cards) : null
+
+	const copyText = async (target: PurchaseList) => {
+		const words = shareWords(target)
+		if (!share.copy || !words) return
+		try {
+			await share.copy(shareText(words))
+			shareStatus = { kind: "copied" }
+		} catch {
+			shareStatus = { kind: "copy-failed" }
+		}
+	}
+
+	const saveImage = async (target: PurchaseList) => {
+		const words = shareWords(target)
+		if (!share.saveImage || !words) return
+		try {
+			const outcome = await share.saveImage(words, imageName(target.date))
+			// Closing the share sheet is the reader changing their mind, not a failure.
+			shareStatus = outcome === "cancelled" ? null : { kind: outcome === "shared" ? "image-shared" : "image-saved" }
+		} catch (failure) {
+			shareStatus = { kind: "image-failed", failure }
+		}
+	}
+
+	const shareSaid = $derived.by(() => {
+		void lang
+		switch (shareStatus?.kind) {
+			case undefined:
+				return ""
+			case "copied":
+				return t("purchaseList.copied")
+			case "copy-failed":
+				return t("backup.error.copy")
+			case "image-saved":
+				return t("purchaseList.imageSaved")
+			case "image-shared":
+				return t("purchaseList.imageShared")
+			case "image-failed":
+				return messageOf(shareStatus.failure, "purchaseList.error.image")
+		}
+	})
 
 	const sendText = $derived.by(() => {
 		void lang
@@ -657,6 +719,38 @@
 					{#if current.status === "draft" && !canSend}
 						<p class="send-hint">{tr("purchaseList.sendNeedsAmount")}</p>
 					{/if}
+					{#if current.status === "draft" && (share.copy || share.saveImage)}
+						<div class="list-share">
+							{#if share.copy}
+								<button
+									type="button"
+									data-variant="quiet"
+									data-action="copy"
+									disabled={!canSend}
+									onclick={() => void copyText(current)}>
+									<SvgIcon name="copy" />{tr("backup.copy")}
+								</button>
+							{/if}
+							{#if share.saveImage}
+								<button
+									type="button"
+									data-variant="quiet"
+									data-action="save-image"
+									disabled={!canSend}
+									onclick={() => void saveImage(current)}>
+									<SvgIcon name="image" />{tr("purchaseList.saveImage")}
+								</button>
+							{/if}
+						</div>
+						<p
+							class="list-share-status"
+							role="status"
+							data-failed={shareStatus?.kind === "copy-failed" || shareStatus?.kind === "image-failed"
+								? ""
+								: undefined}>
+							{shareSaid}
+						</p>
+					{/if}
 				{/if}
 			</div>
 		{/if}
@@ -760,6 +854,29 @@
 		flex-basis: 100%;
 		margin: 0;
 		font-weight: 600;
+	}
+
+	/* A draft's Copy text and Save image, under its next step. */
+	.list-share {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.list-share-status {
+		margin: 0;
+		font-size: var(--cc-text-sm);
+		color: var(--cc-success);
+	}
+
+	.list-share-status[data-failed] {
+		color: var(--cc-danger);
+	}
+
+	/* Empty, the live region stays in the tree (so its first message is announced) but takes no room. */
+	.list-share-status:empty {
+		display: block;
+		block-size: 0;
+		overflow: hidden;
 	}
 
 	.send-hint {
