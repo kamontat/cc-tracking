@@ -19,6 +19,8 @@ export const ICON_PATHS = {
 	check: `<path d="M20 6 9 17l-5-5"/>`,
 	copy: `<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>`,
 	image: `<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>`,
+	// Lucide's `calendar`: the purchase date on a list.
+	calendar: `<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>`,
 	send: `<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>`,
 	search: `<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>`,
 	filter: `<path d="M3 6h18M7 12h10M10 18h4"/>`,

@@ -97,14 +97,19 @@ const show = async (list: PurchaseList = w1, extra: Record<string, unknown> = {}
 
 const root = document.body
 const flat = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, " ").trim() ?? ""
-const row = (id: string) => root.querySelector(`.lines > button.line[data-card="${id}"]`) as HTMLButtonElement | null
-const rows = () => [...root.querySelectorAll(".lines > button.line")].map((el) => el.getAttribute("data-card"))
+const row = (id: string) => root.querySelector<HTMLElement>(`.lines > .line[data-card="${id}"]`)
+const rows = () => [...root.querySelectorAll(".lines > .line[data-card]")].map((el) => el.getAttribute("data-card"))
+/** The part of a row that opens its card's sheet. */
+const opener = (id: string) => row(id)?.querySelector<HTMLButtonElement>('button[data-action="open-card"]') ?? null
+/** A row's own Made or Not made, answering every order of its card at once. */
+const quick = (id: string, which: "made" | "not-made") =>
+	row(id)?.querySelector<HTMLButtonElement>(`.quick button[data-answer="${which}"]`) ?? null
 const sheetOf = (id: string) => root.querySelector<HTMLElement>(`dialog .card-step[data-card="${id}"]`)
 
 /** Opens a card's sheet from its row, unless it is open already. */
 const open = async (id: string) => {
 	if (!sheetOf(id)) {
-		const target = row(id)
+		const target = opener(id)
 		if (!target) throw new Error(`no row for ${id}`)
 		target.click()
 		await settle()
@@ -151,10 +156,12 @@ const typeInto = async (input: HTMLInputElement | null, text: string) => {
 
 test("the list is a row per card in one row panel, and no sheet is open at first", async () => {
 	await show()
-	expect(flat(root.querySelector(".list-layout__main p.note"))).toBe(
-		"Open each card to record whether it was made. Change the amount if the real one differs.",
+	const head = root.querySelector(".list-layout__main .row-panel.lines > .reply-head")
+	expect(flat(head?.querySelector(".progress-words"))).toBe("0 of 3 answered")
+	expect(flat(head?.querySelector(".note"))).toBe(
+		"Mark each card made or not. Tap a card to change the amount or add a note.",
 	)
-	expect(root.querySelector(".list-layout__main .row-panel.lines")).toBeInstanceOf(HTMLElement)
+	expect(head?.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("0")
 	expect(rows()).toEqual(["A", "B", "C"])
 	expect(root.querySelector("dialog")).toBeNull()
 	expect(flat(row("A")?.querySelector(".what small"))).toBe("Not answered")
@@ -164,7 +171,7 @@ test("the list is a row per card in one row panel, and no sheet is open at first
 
 test("a row opens its card's sheet, and Done closes it", async () => {
 	await show()
-	row("B")?.click()
+	opener("B")?.click()
 	await settle()
 	expect(sheetOf("B")).toBeInstanceOf(HTMLElement)
 	// The compact sheet: the payment sheet's width, not the builder's wide one.
@@ -423,15 +430,53 @@ test("the card chip wears its group's colour", async () => {
 	expect(row("A")?.querySelector(".mini")?.getAttribute("data-g")).toBe("teal")
 })
 
-test("the move checkbox and Save sit in the side panel, the rows in the main column", async () => {
+test("the move checkbox closes the receipt; Save sits in the side panel", async () => {
 	await show()
 	await answer("B", "not-made")
 	await done()
 	const main = root.querySelector(".list-layout > .list-layout__main")
 	const side = root.querySelector(".list-layout > .list-layout__side")
-	expect(main?.querySelectorAll("button.line")).toHaveLength(3)
-	expect(side?.querySelector('[data-field="move"]')).toBeInstanceOf(HTMLElement)
+	expect(main?.querySelectorAll(".line[data-card]")).toHaveLength(3)
+	expect(main?.querySelector('.row-panel.lines > .move:last-child [data-field="move"]')).toBe(move())
 	expect(side?.querySelector('.action-bar [data-action="save-reply"]')).toBeInstanceOf(HTMLElement)
+})
+
+test("a row answers its card at once: Made marks every order made, Not made every one not", async () => {
+	const { seen } = await show({
+		...w1,
+		lines: [
+			{ cardId: "B", amount: 1_000_00 },
+			{ cardId: "A", amount: 500_00 },
+			{ cardId: "B", amount: 2_000_00 },
+		],
+	})
+	expect(quick("B", "made")?.getAttribute("aria-label")).toBe("Made: Card B")
+	expect(quick("B", "not-made")?.getAttribute("aria-label")).toBe("Not made: Card B")
+	expect(quick("B", "made")?.getAttribute("aria-pressed")).toBe("false")
+	quick("B", "made")?.click()
+	await settle()
+	// Answering on the row opens no sheet.
+	expect(root.querySelector("dialog")).toBeNull()
+	expect(quick("B", "made")?.getAttribute("aria-pressed")).toBe("true")
+	expect(flat(row("B")?.querySelector(".what small"))).toBe("2 orders · Made")
+	expect(flat(row("B")?.querySelector(".sum"))).toBe("฿3,000.00")
+	expect(flat(root.querySelector(".progress-words"))).toBe("2 of 3 answered")
+	quick("A", "not-made")?.click()
+	await settle()
+	expect(quick("A", "not-made")?.getAttribute("aria-pressed")).toBe("true")
+	expect(row("A")?.querySelector('[role="progressbar"]')).toBeNull()
+	expect(root.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("3")
+	// One order changed in the sheet leaves the row answered neither way.
+	await answer("B", "not-made", 1)
+	await done()
+	expect(quick("B", "made")?.getAttribute("aria-pressed")).toBe("false")
+	expect(quick("B", "not-made")?.getAttribute("aria-pressed")).toBe("false")
+	saveButton().click()
+	expect(seen.at(-1)?.lines).toEqual([
+		{ cardId: "B", amount: 1_000_00, made: true },
+		{ cardId: "A", amount: 500_00, made: false },
+		{ cardId: "B", amount: 2_000_00, made: false },
+	])
 })
 
 test("the side panel takes the page's own actions after Save", async () => {

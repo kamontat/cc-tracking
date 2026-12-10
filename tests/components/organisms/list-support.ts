@@ -154,7 +154,11 @@ export const openCard = async (cardId: string) => {
 	if (!cardSheet(cardId)) {
 		const row = document.querySelector<HTMLElement>(`.lines > .line[data-card="${cardId}"]`)
 		if (!row) throw new Error(`${cardId} is not on the list`)
-		row.click()
+		// The builder's row is its own button; the reply's opens from its card's words.
+		const opener = row.matches('[data-action="open-card"]')
+			? row
+			: row.querySelector<HTMLElement>('[data-action="open-card"]')
+		opener?.click()
 		await settle()
 	}
 	const sheet = cardSheet(cardId)

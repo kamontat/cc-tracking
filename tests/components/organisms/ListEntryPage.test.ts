@@ -164,19 +164,20 @@ test("a new list ignores a list in its address", async () => {
 	expect($("h1")?.textContent).toContain("New purchase list")
 })
 
-test("there is no review step: sharing and Mark as sent sit beside the rows", async () => {
+test("there is no review step: sharing, then Save as draft and Mark as sent, sit beside the rows", async () => {
 	await setup()
 	expect($('[data-action="review"]')).toBeNull()
 	const side = $(".list-layout > .list-layout__side")
 	for (const action of ["copy", "save-image", "mark-sent", "save-draft"])
 		expect(side?.querySelector(`[data-action="${action}"]`)).toBeInstanceOf(HTMLElement)
 	expect(side?.querySelector('p.status[role="status"]')).toBeInstanceOf(HTMLElement)
-	expect(flatText(side?.querySelector("p.note"))).toBe(
-		"Sent it in the chat? Mark it sent. It waits on Home until the spender replies.",
+	// The share block names its step, then says what comes after it.
+	expect(flatText(side?.querySelector(".list-send h2"))).toBe("Send it in the chat")
+	expect(flatText(side?.querySelector(".list-send p.note"))).toBe(
+		"Then mark it sent. It waits on Home until the spender replies.",
 	)
-	// Copy text and Save image come before the total and Mark as sent; Save as draft after.
 	const order = [...(side?.querySelectorAll("[data-action]") ?? [])].map((el) => el.getAttribute("data-action"))
-	expect(order).toEqual(["copy", "save-image", "mark-sent", "save-draft"])
+	expect(order).toEqual(["copy", "save-image", "save-draft", "mark-sent"])
 	expect($(".list-send + .action-bar")).not.toBeNull()
 })
 
@@ -638,6 +639,28 @@ test("saving a draft on a day that has one asks to merge, and Merge adds this li
 		},
 	])
 	expect(visited).toEqual(["/transactions/lists?list=d0"])
+})
+
+test("the merge question is a sheet naming the same-day lists it would merge, each with its total", async () => {
+	const { repo } = await setup({
+		before: async (r) => {
+			await r.savePurchaseList({ ...sent("w0", ["B"]), date: "2026-10-31" })
+			await r.savePurchaseList({ ...sent("w1", ["A", "B"]), date: "2026-10-31" })
+		},
+	})
+	await typeAmounts({ A: "125" })
+	await click(document, "mark-sent")
+	const sheet = $("dialog [data-merge-ask]")
+	expect(sheet).toBeInstanceOf(HTMLElement)
+	expect(flatText($("dialog h2"))).toBe("Already on 31 Oct 2026")
+	const others = [...(sheet?.querySelectorAll(".merge-lists > li") ?? [])].map(flatText)
+	expect(others).toEqual(["1 card ฿1.00", "2 cards ฿2.00"])
+	expect(document.activeElement?.getAttribute("data-action")).toBe("merge")
+	// Closing the sheet asks nothing more and saves nothing.
+	;($("dialog [data-action='close']") as HTMLElement | null)?.click()
+	await settle()
+	expect($("[data-merge-ask]")).toBeNull()
+	expect((await stored(repo)).map((l) => l.id).sort()).toEqual(["w0", "w1"])
 })
 
 test("Keep separate saves the draft on its own", async () => {

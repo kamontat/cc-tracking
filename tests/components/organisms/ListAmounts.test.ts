@@ -198,6 +198,7 @@ const show = async (props: Record<string, unknown> = {}, opts: { heldA?: number;
 			share,
 			onentrychange: (detail: EntryChange) => changes.push(detail),
 			onsend: (detail: { date: string }) => sends.push(detail),
+			ondraft: () => {},
 			// The page puts the card on, or takes it off, the list.
 			onremove: (cardId: string) => {
 				removes.push(cardId)
@@ -235,7 +236,9 @@ const row = (id: string) => root.querySelector(`.lines > button.line[data-card="
 const step = (id: string) => root.querySelector(`dialog .card-step[data-card="${id}"]`) as HTMLElement
 const dateInput = () => root.querySelector('[data-field="date"]') as HTMLInputElement
 const sendButton = () => root.querySelector('[data-action="mark-sent"]') as HTMLButtonElement
-const footer = () => root.querySelector(".action-bar")
+/** The receipt's last line: the count (or what is wrong) and the total. */
+const footer = () => root.querySelector(".receipt > .receipt-foot")
+const bar = () => root.querySelector(".action-bar")
 
 const fill = async (input: HTMLInputElement, text: string) => {
 	input.value = text
@@ -501,7 +504,7 @@ test("a card's sheet shows its dates and its last 12 statements", async () => {
 
 test("+ Add a card under the rows is drawn as a row: a plus where the chip sits, then the words", async () => {
 	await show({ cards: [A, B] })
-	const add = root.querySelector('.list-layout__main > [data-action="add-card"]') as HTMLButtonElement
+	const add = root.querySelector('.receipt > [data-action="add-card"]') as HTMLButtonElement
 	expect(add.classList.contains("add-card")).toBe(true)
 	expect(add.querySelector(".add-mark svg")).not.toBeNull()
 	expect(flat(add.querySelector(".what"))).toBe("Add a card")
@@ -510,10 +513,12 @@ test("+ Add a card under the rows is drawn as a row: a plus where the chip sits,
 	expect(source).toMatch(/\.add-card\s*\{[^}]*min-block-size/)
 })
 
-test("an empty list is one button to add the first card", async () => {
+test("an empty list is the date, + Add a card saying what to do, and the total", async () => {
 	const { sheets } = await show({ cards: [] })
-	const empty = root.querySelector(".empty-add") as HTMLButtonElement
-	expect(flat(empty)).toContain("+ Add a card")
+	expect(root.querySelector(".empty-add")).toBeNull()
+	expect(root.querySelectorAll(".receipt > button.line")).toHaveLength(0)
+	const empty = root.querySelector('.receipt > [data-action="add-card"]') as HTMLButtonElement
+	expect(flat(empty.querySelector(".what b"))).toBe("Add a card")
 	expect(flat(empty)).toContain("No cards on this list yet.")
 	await click(empty)
 	expect(sheets.at(-1)).toEqual({ kind: "pick" })
@@ -570,15 +575,35 @@ test("a row names the card in the panel form, its total or that it has none yet"
 	expect(row("B").querySelector(".sum")?.hasAttribute("data-blank")).toBe(true)
 })
 
-test("the date, summary and Mark as sent sit in the side panel, the rows in the main column", async () => {
-	await show({ cards: [A, B] })
+test("the list is one receipt: the date, a row per card, + Add a card, then the total", async () => {
+	await show({ cards: [A, B], entries: { A: ["100"] } })
 	const main = root.querySelector(".list-layout > .list-layout__main")
+	const receipt = main?.querySelector(".row-panel.lines.receipt")
+	const kinds = [...(receipt?.children ?? [])].map(
+		(el) => el.getAttribute("data-card") ?? el.getAttribute("data-action") ?? el.classList[0],
+	)
+	expect(kinds).toEqual(["when", "A", "B", "add-card", "receipt-foot"])
+	expect(flat(footer()?.querySelector(".foot-words"))).toBe("Total · 2 cards")
+	expect(flat(footer()?.querySelector(".foot-total"))).toBe("฿100.00")
+})
+
+test("the date is the receipt's first line: its label, then the day as words over the date box", async () => {
+	await show({ date: "2026-11-02" })
+	const when = root.querySelector(".receipt > .when") as HTMLElement
+	expect(flat(when.querySelector(".when-label"))).toBe("Purchase date")
+	expect(flat(when.querySelector(".date-chip .date-text"))).toBe("Mon, 02 Nov 2026")
+	expect(when.querySelector(".date-chip [data-field='date']")).toBe(dateInput())
+	expect(dateInput().getAttribute("aria-label")).toBe("Purchase date")
+	await setDate("2026-11-05")
+	expect(flat(when.querySelector(".date-text"))).toBe("Thu, 05 Nov 2026")
+})
+
+test("the side panel holds the share block and the bar: Save as draft, then Mark as sent", async () => {
+	await show({ cards: [A, B] })
 	const sidePanel = root.querySelector(".list-layout > .list-layout__side")
-	expect(main?.querySelectorAll(".row-panel.lines > button.line")).toHaveLength(2)
-	expect(main?.querySelector('[data-action="add-card"]')).toBeInstanceOf(HTMLElement)
-	expect(sidePanel?.querySelector('.when[data-place="start"] [data-field="date"]')).toBeInstanceOf(HTMLElement)
-	expect(sidePanel?.querySelector(".action-bar .total")).toBeInstanceOf(HTMLElement)
-	expect(sidePanel?.querySelector('[data-action="mark-sent"]')).toBeInstanceOf(HTMLElement)
+	expect(sidePanel?.querySelector('[data-field="date"]')).toBeNull()
+	expect([...(bar()?.children ?? [])].map((el) => el.getAttribute("data-action"))).toEqual(["save-draft", "mark-sent"])
+	expect(sidePanel?.querySelector(".action-bar")).toBe(bar())
 })
 
 test("the side panel takes the page's own actions after Mark as sent", async () => {
@@ -750,19 +775,15 @@ test("the layout, the side panel and the row panel are app.css's, not a local co
 	expect(app).toContain("grid-template-columns: minmax(0, 1fr) var(--cc-side-panel)")
 	expect(source).not.toContain("grid-template-columns: minmax(0, 1fr) var(--cc-side-panel)")
 	// The rows sit in app.css's row panel; no panel surface of their own.
-	expect(source).toContain('class="row-panel lines"')
+	expect(source).toContain('class="row-panel lines receipt"')
 	expect(source).not.toMatch(/\.lines\s*\{[^}]*background/)
 })
 
-test("on a phone the bar puts the summary on its own line, then the total and Mark as sent", async () => {
+test("the bar holds the two saves, its look app.css's", async () => {
 	await show()
-	const bar = footer()
-	expect([...(bar?.children ?? [])].map((el) => el.getAttribute("data-action") ?? el.classList[0])).toEqual([
-		"summary",
-		"total",
-		"mark-sent",
-	])
-	// The bar's phone layout is app.css's, shared with the reply (tests/styles/list-layout.test.ts).
+	expect(bar()?.getAttribute("data-bar")).toBe("saves")
+	// Mark as sent takes the width Save as draft leaves; in the panel it comes first
+	// (tests/styles/list-layout.test.ts).
 })
 
 test("in the side panel Mark as sent centres its icon and words, as Save as draft does", async () => {
