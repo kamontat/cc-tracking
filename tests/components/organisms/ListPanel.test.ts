@@ -188,6 +188,9 @@ describe("sharing a draft", () => {
 		const copy = $('.list-share [data-action="copy"]')
 		expect(text(copy)).toBe("Copy text")
 		expect(copy?.getAttribute("data-variant")).toBe("quiet")
+		// Above Mark as sent and Edit.
+		const below = $(".list-actions")
+		expect(below && $(".list-share")?.compareDocumentPosition(below)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 		await press('.list-share [data-action="copy"]')
 		expect(calls.copy).toEqual([shareText(shared())])
 		expect(text($(".list-share-status"))).toBe("Copied. Paste it into the chat with the spender.")

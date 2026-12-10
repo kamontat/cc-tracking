@@ -658,6 +658,38 @@
 					</div>
 				</section>
 				{#if current.status !== "saved"}
+					{#if current.status === "draft" && (share.copy || share.saveImage)}
+						<div class="list-share">
+							{#if share.copy}
+								<button
+									type="button"
+									data-variant="quiet"
+									data-action="copy"
+									disabled={!canSend}
+									onclick={() => void copyText(current)}>
+									<SvgIcon name="copy" />{tr("backup.copy")}
+								</button>
+							{/if}
+							{#if share.saveImage}
+								<button
+									type="button"
+									data-variant="quiet"
+									data-action="save-image"
+									disabled={!canSend}
+									onclick={() => void saveImage(current)}>
+									<SvgIcon name="image" />{tr("purchaseList.saveImage")}
+								</button>
+							{/if}
+						</div>
+						<p
+							class="list-share-status"
+							role="status"
+							data-failed={shareStatus?.kind === "copy-failed" || shareStatus?.kind === "image-failed"
+								? ""
+								: undefined}>
+							{shareSaid}
+						</p>
+					{/if}
 					<div class="list-actions">
 						{#if current.status === "draft"}
 							{#if sendAsk}
@@ -718,38 +750,6 @@
 					</div>
 					{#if current.status === "draft" && !canSend}
 						<p class="send-hint">{tr("purchaseList.sendNeedsAmount")}</p>
-					{/if}
-					{#if current.status === "draft" && (share.copy || share.saveImage)}
-						<div class="list-share">
-							{#if share.copy}
-								<button
-									type="button"
-									data-variant="quiet"
-									data-action="copy"
-									disabled={!canSend}
-									onclick={() => void copyText(current)}>
-									<SvgIcon name="copy" />{tr("backup.copy")}
-								</button>
-							{/if}
-							{#if share.saveImage}
-								<button
-									type="button"
-									data-variant="quiet"
-									data-action="save-image"
-									disabled={!canSend}
-									onclick={() => void saveImage(current)}>
-									<SvgIcon name="image" />{tr("purchaseList.saveImage")}
-								</button>
-							{/if}
-						</div>
-						<p
-							class="list-share-status"
-							role="status"
-							data-failed={shareStatus?.kind === "copy-failed" || shareStatus?.kind === "image-failed"
-								? ""
-								: undefined}>
-							{shareSaid}
-						</p>
 					{/if}
 				{/if}
 			</div>
