@@ -255,16 +255,16 @@ test("the amount paid fills the order, the plan under it says how it compares", 
 	// Not answered: the plan, dimmed, nothing to type yet.
 	expect(flat(await real())).toBe("฿12,500.00")
 	expect((await real())?.hasAttribute("data-unmade")).toBe(false)
-	expect(await under()).toBe("Planned ฿12,500.00 Not answered")
+	expect(await under()).toBe("Original ฿12,500.00 Not answered")
 	await answer("A", "not-made")
 	expect((await real())?.hasAttribute("data-unmade")).toBe(true)
 	expect((await real())?.querySelector("s")).toBeInstanceOf(HTMLElement)
-	expect(await under()).toBe("Planned ฿12,500.00 Not made · nothing is recorded")
+	expect(await under()).toBe("Original ฿12,500.00 Not made · nothing is recorded")
 	await answer("A", "made")
 	const input = (await real())?.querySelector<HTMLInputElement>('[data-field="actual"]')
 	expect(input).toBeInstanceOf(HTMLInputElement)
 	expect(input?.getAttribute("aria-label")).toBe("Amount paid")
-	expect(await under()).toBe("Planned ฿12,500.00 As planned")
+	expect(await under()).toBe("Original ฿12,500.00 As planned")
 	expect((await order()).querySelector(".under .badge")).toBeInstanceOf(HTMLElement)
 })
 
@@ -274,7 +274,7 @@ test("a real amount off the plan offers the planned one back", async () => {
 	expect((await orderOf("A")).querySelector('[data-action="use-planned"]')).toBeNull()
 	await typeInto(await actual("A"), "13000")
 	const use = (await orderOf("A")).querySelector<HTMLButtonElement>('[data-action="use-planned"]')
-	expect(flat(use)).toBe("Use planned")
+	expect(flat(use)).toBe("Use")
 	expect(use?.closest(".under")).toBeInstanceOf(HTMLElement)
 	// A link on the plan's line, not a button's box beside it.
 	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListReply.svelte`, "utf8")
@@ -474,6 +474,9 @@ test("a row's toggle is the small one, its sum on the line of the row's words", 
 	// Two rows on the row: the name beside the toggle, the words beside the sum (checked by eye).
 	expect(source).toMatch(/\.lines > \.line\s*\{[^}]*grid-template-areas:\s*"open toggle"\s*"open sum"/)
 	expect(source).toMatch(/\.toggle\.quick button\s*\{[^}]*padding: 0 var\(--cc-space-2\)/)
+	// The sheet's toggle: worded, between the row's and a full control in size.
+	expect(source).toMatch(/\.toggle\.small button\s*\{[^}]*font-size: var\(--cc-text-sm\)/)
+	expect(source).not.toMatch(/\.toggle\.small button\s*\{[^}]*--cc-control-size/)
 })
 
 test("a row answers its card at once: Made marks every order made, Not made every one not", async () => {
@@ -577,8 +580,8 @@ test("a card's orders share its row and its sheet, each answered on its own", as
 	const sheet = await open("B")
 	expect([...sheet.querySelectorAll(".order-head")].map(flat)).toEqual(["Order 1", "Order 2"])
 	expect([...sheet.querySelectorAll('[data-figure="planned"]')].map(flat)).toEqual([
-		"Planned ฿1,000.00",
-		"Planned ฿2,000.00",
+		"Original ฿1,000.00",
+		"Original ฿2,000.00",
 	])
 	await answer("B", "not-made", 0)
 	await done()

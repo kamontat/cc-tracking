@@ -884,16 +884,22 @@
 	/* The sheet's toggle: worded, a control's height, and the picked half filled solid, so the
 	   answer reads at a glance. */
 	.toggle.small {
-		gap: var(--cc-space-1);
-		padding: var(--cc-space-1);
+		gap: calc(var(--cc-space-1) / 2);
+		padding: calc(var(--cc-space-1) / 2);
 		border-radius: var(--cc-radius-pill);
 	}
 
 	.toggle.small button {
-		block-size: var(--cc-control-size);
-		padding: 0 var(--cc-space-3);
+		block-size: calc(var(--cc-text-sm) * 2);
+		padding: 0 var(--cc-space-2);
+		font-size: var(--cc-text-sm);
 		font-weight: 600;
 		border-radius: var(--cc-radius-pill);
+	}
+
+	.toggle.small button :global(.icon) {
+		inline-size: var(--cc-text-sm);
+		block-size: var(--cc-text-sm);
 	}
 
 	.toggle.small button[data-answer="made"][aria-pressed="true"] {
