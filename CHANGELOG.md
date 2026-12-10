@@ -4,6 +4,20 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-10: The spender's reply bar matches the draft list's
+
+### Bug fixes
+
+- On a phone, _Spender's reply_'s bar now looks like the draft list's: the count of answered
+  lines on its own line, then the total at the start and _Save reply_ at the end. Before, the
+  total sat beside the count and the button dropped to a line of its own.
+
+### Technical
+
+- The list pages' bar rules (`.summary`, `.total`, the button, the phone grid and the side-panel
+  column) live once in `app.css` under `.action-bar`, no longer copied in `ListAmounts` and
+  `ListReply`; `tests/styles/list-layout.test.ts` keeps either island from declaring them again.
+
 ## 2026-12-08: The spender's reply shows each card's holder, and Settings shows how full storage is
 
 ### Features

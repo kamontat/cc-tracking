@@ -692,7 +692,7 @@
 {/if}
 
 <style>
-	/* The layout, the side panel and the bar are app.css's `.list-layout` and `.action-bar`; the
+	/* The layout, the side panel and the bar (with its summary, total and button) are app.css's; the
 	   card chip is its `.card-panel` and `.mini`, and the rows sit in its `.row-panel`. What
 	   follows is what this step adds on top. */
 
@@ -701,18 +701,6 @@
 	@media (max-width: 899px) {
 		.list-layout {
 			gap: var(--cc-space-4);
-		}
-
-		/* The bar: the count or the warnings on a line of their own, then the total at the start
-		   and Mark as sent at the end, so a long warning never pushes the button onto a line alone. */
-		.action-bar {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) auto;
-			padding-block: var(--cc-space-3);
-		}
-
-		.summary {
-			grid-column: 1 / -1;
 		}
 	}
 
@@ -1035,12 +1023,6 @@
 		gap: var(--cc-space-3);
 	}
 
-	.action-bar button {
-		align-self: center;
-		white-space: nowrap;
-	}
-
-	.action-bar button:disabled,
 	button[data-action="save-draft"]:disabled {
 		cursor: default;
 		opacity: 0.55;
@@ -1050,40 +1032,5 @@
 	.steps button:disabled {
 		cursor: default;
 		opacity: 0.4;
-	}
-
-	.summary {
-		font-size: var(--cc-text-sm);
-		color: var(--cc-text-muted);
-	}
-
-	.summary.warned {
-		font-weight: 600;
-		color: var(--cc-warning);
-	}
-
-	.total {
-		font-size: var(--cc-text-lg);
-		font-variant-numeric: tabular-nums;
-	}
-
-	@media (min-width: 900px) {
-		/* In the side panel the bar is a plain column, Mark as sent filling its width. */
-		.list-layout__side .action-bar {
-			position: static;
-			flex-direction: column;
-			align-items: stretch;
-			gap: var(--cc-space-3);
-			padding: 0;
-			background: none;
-			border: 0;
-			box-shadow: none;
-		}
-
-		.list-layout__side .action-bar button {
-			align-self: stretch;
-			justify-content: center;
-			text-align: center;
-		}
 	}
 </style>

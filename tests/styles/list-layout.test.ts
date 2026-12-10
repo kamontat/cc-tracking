@@ -77,3 +77,23 @@ test("the selection bars keep one height token", async () => {
 	const css = await readFile("src/styles/app.css", "utf8")
 	expect(ruleBody(css, ".action-bar")).toContain("min-block-size: var(--cc-bar-height)")
 })
+
+test("the builder's and the reply's bars share one look, in app.css", async () => {
+	const css = await readFile("src/styles/app.css", "utf8")
+	// On a phone: the summary on its own line, then the total at the start and the button at the end.
+	const phone = css.match(/@media \(max-width: 899px\) \{\s*\.list-layout \.action-bar \{([\s\S]*?)\n\}/)?.[1] ?? ""
+	expect(phone).toMatch(/display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) auto/)
+	expect(phone).toMatch(/\.list-layout \.action-bar \.summary\s*\{[^}]*grid-column: 1 \/ -1/)
+	expect(ruleBody(css, ".action-bar .summary")).toContain("color: var(--cc-text-muted)")
+	expect(ruleBody(css, ".action-bar .summary.warned")).toContain("color: var(--cc-warning)")
+	expect(ruleBody(css, ".action-bar .total")).toContain("font-size: var(--cc-text-lg)")
+	expect(ruleBody(css, ".page .action-bar button")).toContain("white-space: nowrap")
+	expect(ruleBody(css, ".page .action-bar button:disabled")).toContain("opacity: 0.55")
+	// In the side panel the button fills the column and centres its icon and words.
+	expect(css).toMatch(/\.list-layout__side \.action-bar button\s*\{[^}]*justify-content: center/)
+	for (const island of ["ListAmounts", "ListReply"]) {
+		const source = await readFile(`src/components/organisms/${island}.svelte`, "utf8")
+		const style = source.slice(source.indexOf("<style>"))
+		expect(style, island).not.toMatch(/\.action-bar|\.summary|\.total\b/)
+	}
+})
