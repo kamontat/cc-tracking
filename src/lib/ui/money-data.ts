@@ -5,6 +5,7 @@ import type { Repository } from "#lib/storage/repository"
 import { ledgersFor } from "#lib/domain/ledger"
 import { DEFAULT_OWNERS } from "#lib/domain/owner"
 import { liveLists } from "#lib/domain/saved-list"
+import { developerMode } from "#lib/ui/developer-mode.svelte"
 
 export type MoneyData = ReadyData & {
 	purchases: Purchase[]
@@ -15,7 +16,7 @@ export type MoneyData = ReadyData & {
 	 * a screen sorts them (`sortOwners`) and names a holder by them (`ownerName`).
 	 */
 	owners: OwnerRecord[]
-	/** Whether a saved list and its purchases may be edited and deleted (DD-224). */
+	/** Whether a saved list and its purchases may be edited and deleted (DD-224), this visit (DD-229). */
 	developerMode: boolean
 }
 
@@ -24,13 +25,12 @@ export type MoneyData = ReadyData & {
  * cards included). A saved list reads through its purchases (`liveLists`, DD-225).
  */
 export async function loadMoneyData(repo: Repository, today: PlainDate): Promise<MoneyData> {
-	const [cards, groups, locations, lists, stored, settings] = await Promise.all([
+	const [cards, groups, locations, lists, stored] = await Promise.all([
 		repo.listCards(),
 		repo.listLimitGroups(),
 		repo.listLocations(),
 		repo.listPurchaseLists(),
 		repo.listOwners(),
-		repo.getSettings(),
 	])
 	const perCard = await Promise.all(
 		cards.map(async (c) => ({
@@ -49,7 +49,7 @@ export async function loadMoneyData(repo: Repository, today: PlainDate): Promise
 		// As stored: each screen sorts them by shown name as it draws, in the language then.
 		locations,
 		lists: liveLists(lists, purchases),
-		developerMode: settings.developerMode === true,
+		developerMode: developerMode.on,
 		owners: stored.length > 0 ? stored : DEFAULT_OWNERS.map((owner) => ({ ...owner })),
 		purchases,
 		payments,

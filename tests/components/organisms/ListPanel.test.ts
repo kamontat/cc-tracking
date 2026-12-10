@@ -8,6 +8,7 @@ import ListPanel from "#components/organisms/ListPanel.svelte"
 import { setLocale } from "#lib/i18n/index"
 import { InMemoryRepository } from "#lib/storage/repository"
 import { seedLocations } from "#lib/storage/seed-locations"
+import { setDeveloperMode } from "#lib/ui/developer-mode.svelte"
 import { shareTable, shareText } from "#lib/ui/list-share"
 import { RecordPanel } from "#lib/ui/record-panel.svelte"
 import { fakeHistory } from "../../lib/ui/fake-history"
@@ -360,7 +361,7 @@ describe("a saved list linked to its purchases", () => {
 	const linked = async (developerMode: boolean) => {
 		const repo = await stocked([LINKED])
 		await repo.savePurchase({ id: "s2-0", cardId: "7", date: "2026-10-30", amount: 95_00, note: "fuel", listId: "s2" })
-		if (developerMode) await repo.saveSettings({ purchaseLocations: ["krabi"], developerMode: true })
+		if (developerMode) setDeveloperMode(true)
 		return repo
 	}
 

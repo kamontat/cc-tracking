@@ -12,6 +12,7 @@ import { LocalStorageRepository } from "#lib/storage/local"
 import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 import { SEED_KEY } from "#lib/storage/seed-locations"
 import { exportBackup, parseAnyBackup } from "#lib/storage/transfer-backup"
+import { developerMode, setDeveloperMode } from "#lib/ui/developer-mode.svelte"
 import { fakeHistory } from "../../lib/ui/fake-history"
 
 /**
@@ -352,7 +353,7 @@ test("confirming a reset deletes every record and setting, and says so", async (
 	expect(flat(row(root, "owners"))).toContain("KC, NT, RI")
 })
 
-test("Developer mode is a switch, off by default, that turns on and off and is stored", async () => {
+test("Developer mode is a switch, off by default, that turns on and off for this visit only", async () => {
 	const repo = new InMemoryRepository()
 	const root = await show(repo)
 	const toggle = row(root, "developer-mode")
@@ -365,11 +366,19 @@ test("Developer mode is a switch, off by default, that turns on and off and is s
 	await press(toggle)
 	expect(row(root, "developer-mode").getAttribute("aria-checked")).toBe("true")
 	expect(flat(row(root, "developer-mode"))).toContain("On")
-	expect((await repo.getSettings()).developerMode).toBe(true)
+	expect(developerMode.on).toBe(true)
+	// Never stored, so a reload starts with it off.
+	expect(await repo.getSettings()).toEqual(DEFAULT_SETTINGS)
 
 	await press(row(root, "developer-mode"))
 	expect(row(root, "developer-mode").getAttribute("aria-checked")).toBe("false")
-	expect((await repo.getSettings()).developerMode).toBeUndefined()
+	expect(developerMode.on).toBe(false)
+})
+
+test("Developer mode shows on when the page opens while it is already on this visit", async () => {
+	setDeveloperMode(true)
+	const root = await show(new InMemoryRepository())
+	expect(row(root, "developer-mode").getAttribute("aria-checked")).toBe("true")
 })
 
 test("Developer mode keeps the other settings, and a reset turns it off", async () => {
@@ -378,11 +387,12 @@ test("Developer mode keeps the other settings, and a reset turns it off", async 
 	const root = await show(repo)
 
 	await press(row(root, "developer-mode"))
-	expect(await repo.getSettings()).toEqual({ purchaseLocations: ["bangkok"], developerMode: true })
+	expect(await repo.getSettings()).toEqual({ purchaseLocations: ["bangkok"] })
 
 	await click(root, "reset")
 	await click(root, "delete-everything")
 	expect(row(root, "developer-mode").getAttribute("aria-checked")).toBe("false")
+	expect(developerMode.on).toBe(false)
 })
 
 test("the Owners row links to the owners panel and names every owner A to Z", async () => {

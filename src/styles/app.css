@@ -135,6 +135,25 @@ a:any-link:hover {
 	margin-inline-start: auto;
 }
 
+/* Developer mode is on this visit (DD-229): a danger pill after the date, linking to its switch.
+   The wrapper and the island step aside, so an off mark leaves no gap in the run. */
+.site-header__dev {
+	display: contents;
+}
+
+.site-header__dev-mark:any-link {
+	align-self: center;
+	padding: 0 var(--cc-space-2);
+	font-size: var(--cc-text-xs);
+	font-weight: 600;
+	color: var(--cc-danger);
+	white-space: nowrap;
+	text-decoration: none;
+	background: var(--cc-danger-surface);
+	border: var(--cc-border-width) solid var(--cc-danger);
+	border-radius: var(--cc-radius-pill);
+}
+
 /* Both forms are in the document; a phone shows the short one, a wide window adds the year. */
 .site-header__date-long {
 	display: none;

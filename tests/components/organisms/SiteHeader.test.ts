@@ -33,6 +33,7 @@ describe("SiteHeader", () => {
 			"site-header__env",
 			"site-header__sep",
 			"site-header__date",
+			"site-header__dev",
 		])
 		const doc = domOf(html)
 		const dot = doc.querySelector(".site-header__sep")
@@ -62,6 +63,12 @@ describe("SiteHeader", () => {
 		expect(date?.querySelector("astro-island")).not.toBeNull()
 		expect(date?.querySelector(".site-header__date-short")).not.toBeNull()
 		expect(date?.querySelector(".site-header__date-long")).not.toBeNull()
+	})
+
+	test("the Developer mode mark is an island, empty in the build: only this visit turns it on", async () => {
+		const dev = domOf(await render()).querySelector(".site-header__dev")
+		expect(dev?.querySelector("astro-island")).not.toBeNull()
+		expect(dev?.querySelector('[data-testid="dev-mark"]')).toBeNull()
 	})
 
 	test("the tabs mark the page's place, and the header has no Payment link", async () => {
