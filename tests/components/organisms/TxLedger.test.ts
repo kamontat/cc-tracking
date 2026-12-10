@@ -565,7 +565,7 @@ test("a purchase row has no Delete", async () => {
 	expect(root.querySelector("[data-action=delete]")).toBeNull()
 })
 
-test("Upcoming rows open in place: a waiting list with Record reply and Confirm, a plan with Paid and Delete", async () => {
+test("Upcoming rows open in place: a waiting list with Confirm and Modify, a plan with Paid and Delete", async () => {
 	const sent: PurchaseList = {
 		id: "w1",
 		date: "2026-10-30",
@@ -608,8 +608,13 @@ test("Upcoming rows open in place: a waiting list with Record reply and Confirm,
 	expect(sentence(root)).toBe("Sent 30 Oct. Confirm saves every line as made.")
 	const reply = shown(root)?.querySelector("[data-action=record-reply]")
 	expect(reply?.getAttribute("href")).toBe("/transactions/lists/edit?list=w1")
-	expect(reply?.textContent?.trim()).toBe("Record reply")
+	expect(reply?.textContent?.trim()).toBe("Modify")
+	expect(reply?.getAttribute("data-variant")).toBe("quiet")
 	expect(text(shown(root) as HTMLElement, "[data-action=confirm-list]")).toBe("Confirm")
+	// Confirm is the primary step, first in the row.
+	const listButtons = [...(shown(root)?.querySelectorAll(".a-btns > a, .a-btns > button") ?? [])]
+	expect(listButtons.map((b) => b.getAttribute("data-action"))).toEqual(["confirm-list", "record-reply"])
+	expect(listButtons[0]?.hasAttribute("data-variant")).toBe(false)
 
 	const row = root.querySelector('[data-row="plan:A:pl1"]') as HTMLElement
 	expect(text(row, ".a-title")).toBe("Planned: pay Card A (KC)")

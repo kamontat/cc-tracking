@@ -734,7 +734,7 @@ export const th: Catalog = {
 	"row.save": "บันทึก",
 	"row.paid": "ชำระแล้ว",
 	"row.openCard": "เปิดบัตร",
-	"row.recordReply": "บันทึกคำตอบ",
+	"row.recordReply": "แก้ไข",
 	"row.duplicate": "ทำสำเนา",
 	"row.toDraft": "ย้ายกลับเป็นฉบับร่าง",
 	"row.deleteDraftAsk": "ลบฉบับร่างนี้หรือไม่ ยังไม่มีรายการใดที่รูดจริง",

@@ -44,9 +44,9 @@
 {#if props.kind === "list"}
 	{@const { steps, list, onconfirm } = props}
 	{#if steps.list !== list.id}
+		<!-- Confirm is the list's primary step (DD-164): most lists come back as planned. -->
 		<button
 			type="button"
-			data-variant="quiet"
 			data-action="confirm-list"
 			data-for={list.id}
 			onclick={() =>

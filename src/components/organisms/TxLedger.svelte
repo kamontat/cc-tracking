@@ -271,8 +271,10 @@
 						parts={words.parts}
 						say={words.say}>
 						{#snippet actions()}
-							<a class="btn" data-action="record-reply" href={listPageAddress(list)}>{tr("row.recordReply")}</a>
 							<TwoStepButtons {steps} kind="list" {list} onconfirm={() => onconfirmlist?.(list)} />
+							<a class="btn" data-variant="quiet" data-action="record-reply" href={listPageAddress(list)}
+								>{tr("row.recordReply")}</a
+							>
 						{/snippet}
 					</ActionRow>
 				{/each}

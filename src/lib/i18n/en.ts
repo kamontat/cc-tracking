@@ -734,7 +734,7 @@ export const en = {
 	"row.save": "Save",
 	"row.paid": "Paid",
 	"row.openCard": "Open card",
-	"row.recordReply": "Record reply",
+	"row.recordReply": "Modify",
 	"row.duplicate": "Duplicate",
 	"row.toDraft": "Move back to draft",
 	"row.deleteDraftAsk": "Delete this draft? Nothing on it was bought.",

@@ -287,12 +287,16 @@ describe("Mark as sent on a draft", () => {
 	})
 })
 
-test("a waiting list offers Record reply at the edit page and a two-step Confirm", async () => {
+test("a waiting list offers a two-step Confirm (primary) and Modify at the edit page (quiet)", async () => {
 	const repo = await stocked()
 	const { changes } = await show(repo, "/transactions/lists?list=w1")
 	expect(detail()).toBe("Waiting for the spender · 1 card")
-	expect(actions()).toEqual(["record-reply", "confirm-list"])
-	expect($('[data-action="record-reply"]')?.getAttribute("href")).toBe("/transactions/lists/edit?list=w1")
+	expect(actions()).toEqual(["confirm-list", "record-reply"])
+	expect($('[data-action="confirm-list"]')?.hasAttribute("data-variant")).toBe(false)
+	const modify = $('[data-action="record-reply"]')
+	expect(modify?.getAttribute("href")).toBe("/transactions/lists/edit?list=w1")
+	expect(modify?.textContent?.trim()).toBe("Modify")
+	expect(modify?.getAttribute("data-variant")).toBe("quiet")
 	await openMenu()
 	expect(menu()).toEqual(["duplicate", "to-draft", "cancel-list"])
 	await openMenu()
@@ -495,7 +499,7 @@ test("Merge joins the other same-day lists of its status, a filtered-out one inc
 	const other: PurchaseList = { ...WAITING, id: "w2", lines: [{ cardId: "12.3", amount: 50_00 }] }
 	const repo = await stocked([DRAFT, WAITING, other])
 	const { changes } = await show(repo, "/transactions/lists?list=w1")
-	expect(actions()).toEqual(["record-reply", "confirm-list"])
+	expect(actions()).toEqual(["confirm-list", "record-reply"])
 	await openMenu()
 	expect(menu()).toEqual(["duplicate", "merge", "to-draft", "cancel-list"])
 	expect(text($('.more-menu [data-action="merge"]'))).toBe("Merge with 1 other list")

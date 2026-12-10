@@ -747,8 +747,10 @@
 									>
 								{/if}
 							{:else}
-								<a class="btn" data-action="record-reply" href={listEditAddress(current.id)}>{tr("row.recordReply")}</a>
 								<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
+								<a class="btn" data-variant="quiet" data-action="record-reply" href={listEditAddress(current.id)}
+									>{tr("row.recordReply")}</a
+								>
 							{/if}
 						</div>
 						{#if current.status === "draft" && !canSend}
