@@ -316,7 +316,12 @@ describe("a saved list linked to its purchases", () => {
 		await settle()
 		const row = $('.list-lines [data-row="line:s2:0"]')
 		expect(row?.querySelector('[data-action="open-card"]')).not.toBeNull()
-		expect(row?.querySelector('[data-action="edit-purchase"]')).not.toBeNull()
+		expect(text(row?.querySelector('[data-action="edit-purchase"]'))).toBe("Edit")
+		setLocale("th")
+		await settle()
+		expect(text(row?.querySelector('[data-action="edit-purchase"]'))).toBe("แก้ไข")
+		setLocale("en")
+		await settle()
 		// A deleted line has nothing left to edit or delete.
 		$<HTMLButtonElement>('.list-lines [data-row="line:s2:1"] button.a-hit')?.click()
 		await settle()

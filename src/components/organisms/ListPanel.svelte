@@ -542,7 +542,7 @@
 												data-action="edit-purchase"
 												onclick={() =>
 													panel.deeper({ kind: "card", id: purchase.cardId }, { name: "purchase", arg: purchase.id })}>
-												{tr("card.purchase.edit")}
+												{tr("common.edit")}
 											</button>
 											<TwoStepButtons
 												{steps}
