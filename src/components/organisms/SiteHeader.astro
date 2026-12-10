@@ -1,6 +1,7 @@
 ---
 import type { Tab } from "#lib/ui/tabs"
 
+import DevModeMark from "#components/atoms/DevModeMark.svelte"
 import HeaderDate from "#components/atoms/HeaderDate.svelte"
 import Tabs from "#components/molecules/Tabs.astro"
 import { en } from "#lib/i18n/en"
@@ -28,7 +29,8 @@ const mark = envMark(build.environment, build.pr)
 					{mark}
 				</span>
 			)}<span class="site-header__sep" aria-hidden="true">·</span
-			><span class="site-header__date" data-testid="today"><HeaderDate client:load transition:persist /></span>
+			><span class="site-header__date" data-testid="today"><HeaderDate client:load transition:persist /></span
+			><span class="site-header__dev"><DevModeMark client:load transition:persist /></span>
 		</div>
 		<Tabs variant="header" current={current} />
 	</div>

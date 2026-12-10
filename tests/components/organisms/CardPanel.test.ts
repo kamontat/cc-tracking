@@ -9,6 +9,7 @@ import { addDays, today } from "#lib/domain/date"
 import { setLocale } from "#lib/i18n/index"
 import { InMemoryRepository } from "#lib/storage/repository"
 import { seedLocations } from "#lib/storage/seed-locations"
+import { setDeveloperMode } from "#lib/ui/developer-mode.svelte"
 import { RecordPanel } from "#lib/ui/record-panel.svelte"
 import { fakeHistory } from "../../lib/ui/fake-history"
 
@@ -328,7 +329,7 @@ describe("a purchase from a saved list", () => {
 		const repo = await stocked()
 		await repo.savePurchase(fromList)
 		await repo.savePurchaseList(savedList)
-		if (developerMode) await repo.saveSettings({ purchaseLocations: ["krabi"], developerMode: true })
+		if (developerMode) setDeveloperMode(true)
 		await show(repo)
 		await press(
 			`.detail-panel .card-statements [data-period="${periodOfPurchase(card.cycle, purchaseDate)}"] button.head`,

@@ -34,6 +34,7 @@
 		summaryLine,
 		summaryRows,
 	} from "#lib/ui/data-summary"
+	import { developerMode, setDeveloperMode } from "#lib/ui/developer-mode.svelte"
 	import { createPageState } from "#lib/ui/page-state"
 	import { countsText } from "#lib/ui/record-counts"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
@@ -129,8 +130,6 @@
 	}
 
 	let repo = $state<Repository | null>(null)
-	/** Whether a saved list and its purchases may be edited and deleted (DD-224). */
-	let developerMode = $state(false)
 	let locations = $state<LocationRecord[]>([])
 	let owners = $state<OwnerRecord[]>([])
 	/** What the store holds, counted afresh after every load, reset and purge. */
@@ -156,14 +155,9 @@
 	const page = createPageState({
 		fetch: async () => {
 			if (!repo) return
-			const [stored, ownerRecords, settings] = await Promise.all([
-				repo.listLocations(),
-				repo.listOwners(),
-				repo.getSettings(),
-			])
+			const [stored, ownerRecords] = await Promise.all([repo.listLocations(), repo.listOwners()])
 			locations = stored
 			owners = ownerRecords
-			developerMode = settings.developerMode === true
 			await countData(repo)
 		},
 		fallbackKey: "settings.error.read",
@@ -184,14 +178,8 @@
 		return store ? page.guard(() => action(store), messageKey) : Promise.resolve()
 	}
 
-	/** Turns developer mode on or off, keeping every other setting as stored (DD-224). */
-	const onDeveloper = () =>
-		guard(async (store) => {
-			const { developerMode: _was, ...rest } = await store.getSettings()
-			const next = !developerMode
-			await store.saveSettings(next ? { ...rest, developerMode: true } : rest)
-			developerMode = next
-		}, "settings.developer.error")
+	/** Turns Developer mode on or off (DD-224) for this visit only: nothing is stored (DD-229). */
+	const onDeveloper = () => setDeveloperMode(!developerMode.on)
 
 	const onExport = () =>
 		guard(async (store) => {
@@ -262,7 +250,7 @@
 			storage.removeItem(OWNERS_SEED_KEY)
 			await seedOwners(store, storage)
 			owners = await store.listOwners()
-			developerMode = (await store.getSettings()).developerMode === true
+			setDeveloperMode(false)
 			await countData(store)
 			rewritten++
 			resetDone = true
@@ -510,14 +498,14 @@
 						type="button"
 						role="switch"
 						data-row="developer-mode"
-						aria-checked={developerMode ? "true" : "false"}
+						aria-checked={developerMode.on ? "true" : "false"}
 						disabled={!repo}
 						onclick={onDeveloper}>
 						<span class="set-row__text"
 							>{tr("settings.developer.mode")}<small class="set-row__sub">{tr("settings.developer.hint")}</small></span
 						>
-						<span class="set-row__action" data-variant={developerMode ? "danger" : "quiet"}
-							>{tr(developerMode ? "settings.developer.on" : "settings.developer.off")}</span
+						<span class="set-row__action" data-variant={developerMode.on ? "danger" : "quiet"}
+							>{tr(developerMode.on ? "settings.developer.on" : "settings.developer.off")}</span
 						>
 					</button>
 				</div>

@@ -9,6 +9,8 @@ import type { Catalog } from "#lib/i18n/catalog"
  */
 export const th: Catalog = {
 	"nav.brand": "cc-tracking",
+	"nav.developerMode": "โหมดนักพัฒนา",
+	"nav.developerModeHint": "เปิดโหมดนักพัฒนาอยู่ จนกว่าจะโหลดหน้าใหม่",
 	"nav.home": "หน้าหลัก",
 	"nav.transactions": "รายการเคลื่อนไหว",
 	"nav.pages": "หน้า",
@@ -511,10 +513,9 @@ export const th: Catalog = {
 	"reset.error": "รีเซ็ตข้อมูลไม่สำเร็จ",
 	"settings.developer.title": "นักพัฒนา",
 	"settings.developer.mode": "โหมดนักพัฒนา",
-	"settings.developer.hint": "ให้แก้ไขและลบรายการรูดบัตรที่บันทึกแล้วและรายการใช้จ่ายที่มาจากรายการนั้นได้",
+	"settings.developer.hint": "ให้แก้ไขและลบรายการรูดบัตรที่บันทึกแล้วและรายการใช้จ่ายที่มาจากรายการนั้นได้ ปิดเองเมื่อโหลดหน้าใหม่",
 	"settings.developer.on": "เปิด",
 	"settings.developer.off": "ปิด",
-	"settings.developer.error": "เปลี่ยนโหมดนักพัฒนาไม่สำเร็จ",
 	"purge.older": "ลบรายการซื้อที่เก่ากว่า",
 	"purge.age.6m": "6 เดือน",
 	"purge.age.1y": "1 ปี",
