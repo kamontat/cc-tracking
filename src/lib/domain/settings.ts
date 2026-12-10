@@ -4,11 +4,6 @@ import { type Location, toLocation } from "#lib/domain/location"
 export type Settings = {
 	/** The places whose cards a new purchase may be entered against. */
 	purchaseLocations: Location[]
-	/**
-	 * Lets a saved list and the purchases it made be edited and deleted (DD-224); stored only when
-	 * on. A reset turns it off.
-	 */
-	developerMode?: true
 }
 
 /** Krabi only. */
@@ -27,16 +22,14 @@ export const defaultSettings = (): Settings => ({
  * Narrows untrusted data to `Settings`, falling back to the default.
  *
  * An empty list is kept as written: turning every location off is a real answer, and
- * treating it as "nothing stored" would silently switch Krabi back on.
+ * treating it as "nothing stored" would silently switch Krabi back on. A `developerMode` an
+ * older version stored is dropped: Developer mode now lasts one visit (DD-229).
  */
 export function toSettings(value: unknown): Settings {
 	if (typeof value !== "object" || value === null) return defaultSettings()
-	const developer =
-		(value as { developerMode?: unknown }).developerMode === true ? { developerMode: true as const } : {}
 	const stored = (value as { purchaseLocations?: unknown }).purchaseLocations
-	if (!Array.isArray(stored)) return { ...defaultSettings(), ...developer }
+	if (!Array.isArray(stored)) return defaultSettings()
 	return {
 		purchaseLocations: stored.map(toLocation).filter((location): location is Location => location !== null),
-		...developer,
 	}
 }

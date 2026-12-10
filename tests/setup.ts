@@ -3,6 +3,7 @@ import { afterEach, beforeEach } from "vitest"
 import { resetLocale } from "#lib/i18n/index"
 import { MIGRATION_KEY } from "#lib/storage/migrate-locations"
 import { SEED_KEY } from "#lib/storage/seed-locations"
+import { setDeveloperMode } from "#lib/ui/developer-mode.svelte"
 
 /**
  * Runs before every test in the suite, in every file: the locale singleton and
@@ -13,6 +14,8 @@ import { SEED_KEY } from "#lib/storage/seed-locations"
  */
 beforeEach(() => {
 	resetLocale()
+	// Developer mode lives in module memory for the visit, so it would leak between tests too.
+	setDeveloperMode(false)
 	try {
 		localStorage.clear()
 	} catch {

@@ -1,5 +1,7 @@
 export const en = {
 	"nav.brand": "cc-tracking",
+	"nav.developerMode": "Dev mode",
+	"nav.developerModeHint": "Developer mode is on until the page reloads",
 	"nav.home": "Home",
 	"nav.transactions": "Transactions",
 	"nav.pages": "Pages",
@@ -509,10 +511,10 @@ export const en = {
 	"reset.error": "Could not reset your data.",
 	"settings.developer.title": "Developer",
 	"settings.developer.mode": "Developer mode",
-	"settings.developer.hint": "Lets you edit and delete saved lists and the purchases they made.",
+	"settings.developer.hint":
+		"Lets you edit and delete saved lists and the purchases they made. Turns off when the page reloads.",
 	"settings.developer.on": "On",
 	"settings.developer.off": "Off",
-	"settings.developer.error": "Could not change Developer mode.",
 	"purge.older": "Delete purchases older than",
 	"purge.age.6m": "6 months",
 	"purge.age.1y": "1 year",

@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-10: Saved lists are locked, and a draft can be shared and sent from its panel
+## 2026-12-10: Saved lists are locked, a draft can be shared and sent from its panel, and Developer mode lasts one visit
 
 ### Features
 
@@ -28,6 +28,9 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - Every question before a delete names paid money that would become credit, for example
   "฿3,000 already paid on KTC becomes credit."
 - While a list line's _Delete_ asks, only _Delete_ and _Cancel_ show.
+- _Developer mode_ now turns itself off when the page reloads or the app is closed; moving
+  between pages keeps it on. While it is on, the header shows _Dev mode_ after the date, which
+  opens Settings.
 
 ### Decisions
 
@@ -35,6 +38,8 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   mistakes, behind Developer mode.
 - The quick _Mark as sent_ follows the edit page's rules, so both ways of sending give the
   same list.
+- Developer mode lasts one visit and shows in the header, so a saved list is never left
+  unlocked by mistake.
 
 ### Technical
 
@@ -44,6 +49,9 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - Backups are version 5, to carry the links. Restore still reads versions 3, 4 and 5.
 - New actions: `sendDraftList`, `mergeSameDayLists` for saved lists, `deleteSavedList`,
   `deletePurchaseRecord`, `saveEditedPurchase`. The ledger's _Open list_ follows `listId`.
+- Developer mode lives in module memory (`#lib/ui/developer-mode.svelte`), no longer in
+  `Settings`; a stored `developerMode` is ignored by `toSettings`. The header mark is the
+  `DevModeMark` island, persisted across navigation (DD-229). `settings.developer.error` is gone.
 
 ## 2026-12-10: The spender's reply bar matches the draft list's
 

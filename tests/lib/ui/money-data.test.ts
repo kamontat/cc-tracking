@@ -3,6 +3,7 @@ import type { Card, Purchase } from "#lib/domain/types"
 import { expect, test } from "vitest"
 
 import { InMemoryRepository } from "#lib/storage/repository"
+import { setDeveloperMode } from "#lib/ui/developer-mode.svelte"
 import { loadMoneyData } from "#lib/ui/money-data"
 
 const TODAY = "2026-10-31"
@@ -96,9 +97,9 @@ test("a saved list reads through its purchases: an edited amount shows, a delete
 	])
 })
 
-test("developer mode comes from the settings, off by default", async () => {
+test("developer mode comes from this visit's switch, off by default", async () => {
 	const repo = new InMemoryRepository()
 	expect((await loadMoneyData(repo, TODAY)).developerMode).toBe(false)
-	await repo.saveSettings({ purchaseLocations: [], developerMode: true })
+	setDeveloperMode(true)
 	expect((await loadMoneyData(repo, TODAY)).developerMode).toBe(true)
 })
