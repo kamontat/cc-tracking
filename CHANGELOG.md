@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-10: Saved lists are locked, a draft can be shared and sent from its panel, and Developer mode lasts one visit
+## 2026-12-10: Saved lists are locked, a draft can be shared and sent from its panel, Developer mode lasts one visit, and a list's page reads as one receipt
 
 ### Features
 
@@ -19,15 +19,30 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   _Delete list_, and _Merge_ joins other saved lists of the same day into one. Purchases move
   with their lines, so their _From list_ link follows the merged list.
 - A draft's panel now has _Copy text_ and _Save image_ across the top, then _Mark as sent_ and
-  _Edit_. _Mark as sent_ asks once more; when a list already waits for the spender that day, it
+  _Edit list_. _Mark as sent_ asks once more; when a list already waits for the spender that day, it
   asks _Merge_ or _Keep separate_ instead. Cards with no amount are left out; a draft with no
   amount can't be shared or sent and says why.
+- A list's page (new or draft) now reads as one receipt: the purchase date as a chip that
+  opens the date picker, a row per card, _+ Add a card_, and the count with the total, all in
+  one panel. Beside it, _Send it in the chat_ holds _Copy text_ and _Save image_; under that,
+  _Save as draft_ and _Mark as sent_ sit in one bar, which stays above the tabs on a phone.
+- When a list would join another of the same day, the question now opens as a sheet that
+  lists each list it would merge, with its card count and total.
+- _Spender's reply_ shows how many cards are answered, with a bar, and each row has its own
+  ✓ / ✕ to answer a card without opening it. A card's sheet puts the amount paid first, the
+  width of the sheet, with _Original ฿X_ and _Use_ under it, and names the card's holder
+  in its heading.
+- The ⋯ menu on a list's page offers _Merge_ when other lists of its kind share its day.
 
 ### Improvements
 
 - Every question before a delete names paid money that would become credit, for example
   "฿3,000 already paid on KTC becomes credit."
 - While a list line's _Delete_ asks, only _Delete_ and _Cancel_ show.
+- A waiting list's buttons say what they record: _All bought_ (first, the main button) saves
+  every line at its planned amount, after one more _Save N purchases_; _Record reply_ opens
+  the reply page for what differed. While either _All bought_ or _Mark as sent_ asks, only
+  its own buttons show, with the question under them.
 - _Developer mode_ now turns itself off when the page reloads or the app is closed; moving
   between pages keeps it on. While it is on, the header shows _Dev mode_ after the date, which
   opens Settings.
@@ -40,18 +55,24 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   same list.
 - Developer mode lasts one visit and shows in the header, so a saved list is never left
   unlocked by mistake.
+- The list page's layout and the reply's card sheet were each picked from a mockup of three
+  options. _Edit list_, _All bought_ and _Record reply_ replace _Edit_, _Confirm_ and _Modify_,
+  which in Thai named two different buttons _แก้ไข_.
 
 ### Technical
 
 - Purchases carry `listId` and saved lines carry `purchaseId`; a saved list is read live
   through its purchases (`liveLists`). Older data is linked once at startup and after a
-  restore (DC-19). PRD DD-224 to DD-228 are new.
+  restore (DC-19). PRD DD-224 to DD-228 and DD-230 are new.
 - Backups are version 5, to carry the links. Restore still reads versions 3, 4 and 5.
 - New actions: `sendDraftList`, `mergeSameDayLists` for saved lists, `deleteSavedList`,
   `deletePurchaseRecord`, `saveEditedPurchase`. The ledger's _Open list_ follows `listId`.
 - Developer mode lives in module memory (`#lib/ui/developer-mode.svelte`), no longer in
   `Settings`; a stored `developerMode` is ignored by `toSettings`. The header mark is the
   `DevModeMark` island, persisted across navigation (DD-229). `settings.developer.error` is gone.
+- `Sheet` takes a `trail` snippet after its heading's words. The builder's two-save bar is
+  `.action-bar[data-bar="saves"]` in `app.css`. A new `calendar` icon. `TwoStepButtons`'s list
+  _Confirm_ is the primary variant.
 
 ## 2026-12-10: The spender's reply bar matches the draft list's
 
