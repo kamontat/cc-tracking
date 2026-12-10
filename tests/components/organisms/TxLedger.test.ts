@@ -608,9 +608,9 @@ test("Upcoming rows open in place: a waiting list with Confirm and Modify, a pla
 	expect(sentence(root)).toBe("Sent 30 Oct. Confirm saves every line as made.")
 	const reply = shown(root)?.querySelector("[data-action=record-reply]")
 	expect(reply?.getAttribute("href")).toBe("/transactions/lists/edit?list=w1")
-	expect(reply?.textContent?.trim()).toBe("Modify")
+	expect(reply?.textContent?.trim()).toBe("Record reply")
 	expect(reply?.getAttribute("data-variant")).toBe("quiet")
-	expect(text(shown(root) as HTMLElement, "[data-action=confirm-list]")).toBe("Confirm")
+	expect(text(shown(root) as HTMLElement, "[data-action=confirm-list]")).toBe("All bought")
 	// Confirm is the primary step, first in the row.
 	const listButtons = [...(shown(root)?.querySelectorAll(".a-btns > a, .a-btns > button") ?? [])]
 	expect(listButtons.map((b) => b.getAttribute("data-action"))).toEqual(["confirm-list", "record-reply"])
@@ -690,6 +690,9 @@ test("Confirm swaps in place for Save and Cancel, and Cancel writes nothing", as
 		"Save all 4 as made?",
 	)
 	expect(root.querySelector("[data-action=confirm-list]")).toBeNull()
+	// While it asks, Record reply steps aside.
+	expect(root.querySelector('[data-row="list:w1"] [data-action=record-reply]')).toBeNull()
+	expect(text(root, "[data-action=save-list]")).toBe("Save 4 purchases")
 	;(root.querySelector("[data-action=cancel-confirm]") as HTMLElement).click()
 	await settle()
 	expect(saved).toEqual([])
@@ -716,7 +719,7 @@ test("Upcoming reads in Thai", async () => {
 	})
 	expect(text(root, ".a-title")).toBe("รอคำตอบรายการรูดบัตรวันที่ 30 ต.ค. 2026")
 	expect(root.querySelector(".tag")).toBeNull()
-	expect(text(root, "[data-action=confirm-list]")).toBe("ยืนยัน")
+	expect(text(root, "[data-action=confirm-list]")).toBe("ซื้อครบตามแผน")
 })
 
 test("no Upcoming section when nothing is upcoming", async () => {

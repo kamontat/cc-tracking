@@ -272,9 +272,12 @@
 						say={words.say}>
 						{#snippet actions()}
 							<TwoStepButtons {steps} kind="list" {list} onconfirm={() => onconfirmlist?.(list)} />
-							<a class="btn" data-variant="quiet" data-action="record-reply" href={listPageAddress(list)}
-								>{tr("row.recordReply")}</a
-							>
+							<!-- While All bought asks, only its Save and Cancel show. -->
+							{#if steps.list !== list.id}
+								<a class="btn" data-variant="quiet" data-action="record-reply" href={listPageAddress(list)}
+									>{tr("row.recordReply")}</a
+								>
+							{/if}
 						{/snippet}
 					</ActionRow>
 				{/each}

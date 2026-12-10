@@ -167,7 +167,7 @@ test("a draft: its date, status and cards in the head; its lines and total; Edit
 	expect($('[data-action="send-list"]')?.hasAttribute("data-variant")).toBe(false)
 	const go = $<HTMLAnchorElement>('[data-action="edit"]')
 	expect(go?.localName).toBe("a")
-	expect(text(go)).toBe("Edit")
+	expect(text(go)).toBe("Edit list")
 	expect(go?.getAttribute("href")).toBe("/transactions/lists/edit?list=d1")
 	expect(go?.getAttribute("data-variant")).toBe("quiet")
 	await openMenu()
@@ -237,6 +237,9 @@ describe("Mark as sent on a draft", () => {
 		const { changes } = await show(repo, "/transactions/lists?list=d1")
 		await press('[data-action="send-list"]')
 		expect(text($(".send-ask p"))).toBe("Mark this list as sent? It waits for the spender's reply.")
+		// The question sits under its buttons, and nothing else is offered while it asks.
+		expect($(".send-ask")?.lastElementChild?.localName).toBe("p")
+		expect(actions()).toEqual([null])
 		expect(document.activeElement).toBe($('[data-action="confirm-send"]'))
 		await press('[data-action="cancel-send"]')
 		expect($(".send-ask")).toBeNull()
@@ -255,7 +258,7 @@ describe("Mark as sent on a draft", () => {
 	test("with no amount on it, the button is off and says why", async () => {
 		await show(await stocked([{ ...DRAFT, lines: [{ cardId: "7", amount: 0 }] }]), "/transactions/lists?list=d1")
 		expect($<HTMLButtonElement>('[data-action="send-list"]')?.disabled).toBe(true)
-		expect(text($(".send-hint"))).toBe("Add an amount with Edit to mark it sent.")
+		expect(text($(".send-hint"))).toBe("Add an amount with Edit list to mark it sent.")
 	})
 
 	test("when a list already waits on its day, asks to merge or keep separate", async () => {
@@ -287,7 +290,7 @@ describe("Mark as sent on a draft", () => {
 	})
 })
 
-test("a waiting list offers a two-step Confirm (primary) and Modify at the edit page (quiet)", async () => {
+test("a waiting list offers a two-step All bought (primary) and Record reply at the edit page (quiet)", async () => {
 	const repo = await stocked()
 	const { changes } = await show(repo, "/transactions/lists?list=w1")
 	expect(detail()).toBe("Waiting for the spender · 1 card")
@@ -295,8 +298,18 @@ test("a waiting list offers a two-step Confirm (primary) and Modify at the edit 
 	expect($('[data-action="confirm-list"]')?.hasAttribute("data-variant")).toBe(false)
 	const modify = $('[data-action="record-reply"]')
 	expect(modify?.getAttribute("href")).toBe("/transactions/lists/edit?list=w1")
-	expect(modify?.textContent?.trim()).toBe("Modify")
+	expect(modify?.textContent?.trim()).toBe("Record reply")
 	expect(modify?.getAttribute("data-variant")).toBe("quiet")
+	expect(text($('[data-action="confirm-list"]'))).toBe("All bought")
+	// While it asks, only its Save and Cancel show, the question under them.
+	await press('[data-action="confirm-list"]')
+	expect(actions()).toEqual([null])
+	expect($('[data-action="record-reply"]')).toBeNull()
+	expect(text($('[data-action="save-list"]'))).toBe("Save 1 purchase")
+	expect(text($(".list-ask"))).toBe("Save it as made?")
+	await press('[data-action="cancel-confirm"]')
+	expect(actions()).toEqual(["confirm-list", "record-reply"])
+	expect($(".list-ask")).toBeNull()
 	await openMenu()
 	expect(menu()).toEqual(["duplicate", "to-draft", "cancel-list"])
 	await openMenu()

@@ -79,7 +79,7 @@
 					)
 					onconfirm()
 				}}>
-				{tr("row.save")}
+				{list.lines.length === 1 ? tr("reply.save.one") : tr("reply.save.many", { count: list.lines.length })}
 			</button><button
 				type="button"
 				data-variant="quiet"
