@@ -749,14 +749,14 @@
 		position: relative;
 		display: inline-flex;
 		align-items: center;
-		gap: var(--cc-space-2);
-		padding: var(--cc-space-2) var(--cc-space-3);
-		font-size: var(--cc-text-md);
-		font-weight: 650;
+		gap: var(--cc-space-1);
+		padding: var(--cc-space-1) var(--cc-space-2);
+		font-size: var(--cc-text-sm);
+		font-weight: 600;
 		color: var(--cc-text);
 		white-space: nowrap;
 		background: var(--cc-surface-sunken);
-		border-radius: var(--cc-radius-sm);
+		border-radius: var(--cc-radius-xs);
 	}
 
 	.date-chip:hover {
@@ -768,8 +768,8 @@
 	}
 
 	.date-chip :global(.icon) {
-		inline-size: var(--cc-icon-size-sm);
-		block-size: var(--cc-icon-size-sm);
+		inline-size: var(--cc-text-sm);
+		block-size: var(--cc-text-sm);
 		color: var(--cc-accent);
 	}
 

@@ -510,15 +510,20 @@
 		overflow: clip;
 	}
 
+	/* Two lines beside the card's words: its toggle by the name, its sum by the muted line. */
 	.lines > .line {
 		display: grid;
+		grid-template-areas:
+			"open toggle"
+			"open sum";
 		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
-		gap: var(--cc-space-3);
+		gap: 0 var(--cc-space-3);
 		padding: var(--cc-space-3) 0;
 	}
 
 	.line > .open {
+		grid-area: open;
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
 		align-items: center;
@@ -555,9 +560,7 @@
 	}
 
 	.answer {
-		display: grid;
-		justify-items: end;
-		gap: var(--cc-space-1);
+		display: contents;
 	}
 
 	.what {
@@ -601,8 +604,13 @@
 		text-decoration: line-through;
 	}
 
+	/* The sum on the muted line's line: its size and height. */
 	.answer .sum {
-		font-size: var(--cc-text-sm);
+		grid-area: sum;
+		justify-self: end;
+		align-self: start;
+		font-size: var(--cc-text-xs);
+		line-height: 1.35;
 	}
 
 	/* One card in the sheet: where it is on the list, its orders, and Done at the foot. One track
@@ -820,8 +828,24 @@
 		opacity: 0.4;
 	}
 
-	/* The row's toggle: the sheet's, with icons only. */
+	/* The row's toggle: the sheet's, small, with icons only, as tall as the name's line. */
+	.toggle.quick {
+		grid-area: toggle;
+		justify-self: end;
+		align-self: end;
+		gap: 0;
+		padding: calc(var(--cc-space-1) / 2);
+		border-radius: var(--cc-radius-pill);
+	}
+
 	.toggle.quick button {
-		padding: var(--cc-space-1) var(--cc-space-3);
+		block-size: calc(var(--cc-text-md) * 1.35);
+		padding: 0 var(--cc-space-2);
+		border-radius: var(--cc-radius-pill);
+	}
+
+	.toggle.quick button :global(.icon) {
+		inline-size: var(--cc-text-sm);
+		block-size: var(--cc-text-sm);
 	}
 </style>

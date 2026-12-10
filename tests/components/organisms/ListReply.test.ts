@@ -1,5 +1,6 @@
 import type { Card, LimitGroup, ListLine, OwnerRecord, PurchaseList } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { createRawSnippet, flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
 import { afterEach, expect, test } from "vitest"
@@ -439,6 +440,13 @@ test("the move checkbox closes the receipt; Save sits in the side panel", async 
 	expect(main?.querySelectorAll(".line[data-card]")).toHaveLength(3)
 	expect(main?.querySelector('.row-panel.lines > .move:last-child [data-field="move"]')).toBe(move())
 	expect(side?.querySelector('.action-bar [data-action="save-reply"]')).toBeInstanceOf(HTMLElement)
+})
+
+test("a row's toggle is the small one, its sum on the line of the row's words", async () => {
+	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListReply.svelte`, "utf8")
+	// Two rows on the row: the name beside the toggle, the words beside the sum (checked by eye).
+	expect(source).toMatch(/\.lines > \.line\s*\{[^}]*grid-template-areas:\s*"open toggle"\s*"open sum"/)
+	expect(source).toMatch(/\.toggle\.quick button\s*\{[^}]*padding: 0 var\(--cc-space-2\)/)
 })
 
 test("a row answers its card at once: Made marks every order made, Not made every one not", async () => {

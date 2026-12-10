@@ -456,6 +456,24 @@ test("duplicate copies the stored draft into a new one dated today and leaves fo
 	expect(visited).toEqual(["/transactions/lists/edit?list=l-new"])
 })
 
+test("with other drafts on its day, the ⋯ offers Merge, which merges the stored drafts and reopens this one", async () => {
+	const { repo, visited } = await setupDraft(async (r) => {
+		await r.savePurchaseList(draft("d1", ["A"]))
+		await r.savePurchaseList(draft("d2", ["B"]))
+		await r.savePurchaseList(draft("d3", ["C"], { date: "2026-11-03" }))
+	})
+	$(".sub-header .more")?.click()
+	await settle()
+	const items = [...document.querySelectorAll(".sub-header .more-menu button")]
+	expect(items.map((b) => b.getAttribute("data-action"))).toEqual(["duplicate", "merge", "delete-draft"])
+	expect(flatText(items[1])).toBe("Merge with 1 other list")
+	await click(document, "merge")
+	const lists = await stored(repo)
+	expect(lists.map((l) => l.id).sort()).toEqual(["d1", "d3"])
+	expect(lists.find((l) => l.id === "d1")?.lines.map((l) => l.cardId)).toEqual(["A", "B"])
+	expect(visited).toEqual(["/transactions/lists/edit?list=d1"])
+})
+
 test("a draft sent or saved elsewhere is not deleted", async () => {
 	const { repo, visited } = await setupDraft(draftWith(["A"]))
 	const elsewhere = sent("d1", ["A"])
@@ -628,7 +646,7 @@ test("saving a draft on a day that has one asks to merge, and Merge adds this li
 	expect(mergeAsk()).toContain("There is already a draft for")
 	expect(await stored(repo)).toEqual([existing])
 	expect(visited).toEqual([])
-	await click(document, "merge")
+	await click($("[data-merge-ask]") ?? document, "merge")
 	expect(await stored(repo)).toEqual([
 		{
 			...existing,
@@ -679,7 +697,7 @@ test("a reopened draft merges into the other same-day draft and goes", async () 
 		await r.savePurchaseList(draft("d2", ["B"]))
 	})
 	await click(document, "save-draft")
-	await click(document, "merge")
+	await click($("[data-merge-ask]") ?? document, "merge")
 	const lists = await stored(repo)
 	expect(lists.map((l) => l.id)).toEqual(["d2"])
 	expect(lists[0]?.lines.map((l) => l.cardId)).toEqual(["B", "A"])
@@ -691,7 +709,7 @@ test("marking sent on a day with a waiting list asks to add these orders to it",
 	await typeAmounts({ A: "125" })
 	await click(document, "mark-sent")
 	expect(mergeAsk()).toContain("already waiting for the spender")
-	await click(document, "merge")
+	await click($("[data-merge-ask]") ?? document, "merge")
 	expect(await stored(repo)).toEqual([
 		{
 			...waiting,
@@ -786,7 +804,7 @@ describe("the builder on its own addresses (RD-26)", () => {
 		const { visited } = await fresh("?cards=A", (r) => r.savePurchaseList(existing))
 		await typeAmount("A", "125")
 		await click(document, "save-draft")
-		await click(document, "merge")
+		await click($("[data-merge-ask]") ?? document, "merge")
 		expect(visited).toEqual(["/transactions/lists?list=d0"])
 	})
 

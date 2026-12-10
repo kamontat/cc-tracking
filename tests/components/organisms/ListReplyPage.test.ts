@@ -15,6 +15,7 @@ import {
 	elsewhereLink,
 	openCard,
 	saved,
+	sent,
 	settle,
 	setupPage,
 	stored,
@@ -322,6 +323,24 @@ test("the sub-header's ⋯ holds Duplicate, Move back to draft and Cancel list; 
 	expect(items.map((b) => b.getAttribute("data-action"))).toEqual(["duplicate", "to-draft", "cancel-list"])
 	expect(items.map((b) => b.textContent?.trim())).toEqual(["Duplicate", "Move back to draft", "Cancel list"])
 	expect(items[2]?.getAttribute("data-variant")).toBe("danger")
+})
+
+test("with other waiting lists on its day, the ⋯ offers Merge, which merges them and reopens this reply", async () => {
+	const { root, repo, visited } = await setup({
+		before: async (r) => {
+			await withW1(r)
+			await r.savePurchaseList(sent("w2", ["B"]))
+		},
+	})
+	await openMenu(root)
+	const items = [...root.querySelectorAll(".sub-header .more-menu button")]
+	expect(items.map((b) => b.getAttribute("data-action"))).toEqual(["duplicate", "merge", "to-draft", "cancel-list"])
+	expect(items[1]?.textContent?.trim()).toBe("Merge with 1 other list")
+	await click(root, "merge")
+	const lists = await stored(repo)
+	expect(lists.map((l) => l.id)).toEqual(["w1"])
+	expect(lists[0]?.lines.map((l) => l.cardId)).toContain("B")
+	expect(visited).toEqual(["/transactions/lists/edit?list=w1"])
 })
 
 test("cancel list asks once more, then removes the waiting list, buys nothing and leaves for the Lists tab", async () => {

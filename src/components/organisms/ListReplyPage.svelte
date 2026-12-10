@@ -15,12 +15,13 @@
 	import ListElsewhere from "#components/organisms/ListElsewhere.svelte"
 	import ListReply from "#components/organisms/ListReply.svelte"
 	import { headerDate, today } from "#lib/domain/date"
+	import { mergeCandidates } from "#lib/domain/purchase-list"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { browserBar } from "#lib/ui/address-bar"
 	import { EDIT_LIST_ADDRESS, listEditAddress, listKey, listPageAddress } from "#lib/ui/list-address"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
-	import { cancelWaitingList, duplicateStoredList, moveListToDraft } from "#lib/ui/row-actions"
+	import { cancelWaitingList, duplicateStoredList, mergeSameDayLists, moveListToDraft } from "#lib/ui/row-actions"
 	import { writeListReply } from "#lib/ui/save-list-reply"
 	import { openRepository } from "#lib/ui/startup"
 	import { LISTS_ADDRESS } from "#lib/ui/tx-query"
@@ -148,11 +149,30 @@
 		if (done) navigate(to())
 	}
 
+	/** How many other waiting lists share this one's day (DD-187). */
+	const others = $derived(list && shown ? mergeCandidates(list, shown.lists).length : 0)
+
 	/** The sub-header's ⋯ menu. */
 	const menuItems = $derived.by((): MoreItem[] => {
 		void lang
 		const listId = id ?? ""
 		let copy = ""
+		// _Merge_ (DD-220): this list takes in the others of its day, and the reply opens again on it.
+		const merge: MoreItem[] =
+			others > 0
+				? [
+						{
+							action: "merge",
+							label: others === 1 ? t("row.merge.one") : t("row.merge.many", { count: others }),
+							onselect: () =>
+								void leaveAfter(
+									(store) => mergeSameDayLists(store, listId),
+									"purchaseList.error.merge",
+									() => listEditAddress(listId),
+								),
+						},
+					]
+				: []
 		return [
 			{
 				action: "duplicate",
@@ -166,6 +186,7 @@
 						() => listEditAddress(copy),
 					),
 			},
+			...merge,
 			{
 				action: "to-draft",
 				label: t("row.toDraft"),

@@ -23,7 +23,7 @@
 	import { composeList, keptLines, lineAmount, listLines } from "#lib/domain/list-entry"
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { plannedOf } from "#lib/domain/pay"
-	import { mergeLists } from "#lib/domain/purchase-list"
+	import { mergeCandidates, mergeLists } from "#lib/domain/purchase-list"
 	import { messageOf } from "#lib/i18n/error"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { browserBar } from "#lib/ui/address-bar"
@@ -40,7 +40,7 @@
 	import { browserShare, countWords, imageName, shareTable, shareText } from "#lib/ui/list-share"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
-	import { deleteDraftList, duplicateStoredList, storedDraft } from "#lib/ui/row-actions"
+	import { deleteDraftList, duplicateStoredList, mergeSameDayLists, storedDraft } from "#lib/ui/row-actions"
 	import { openRepository } from "#lib/ui/startup"
 	import { LISTS_ADDRESS } from "#lib/ui/tx-query"
 
@@ -457,11 +457,44 @@
 		if (copy) navigate(listEditAddress(copy))
 	}
 
+	/**
+	 * _Merge_ (DD-220): the stored draft takes in the other drafts of its day, as the list panel's
+	 * does, then this page opens again on it. What was typed since it was stored is not part of it.
+	 */
+	const mergeStored = async () => {
+		const id = editingId
+		const store = repo
+		if (!id || !store) return
+		let merged = false
+		await page.guard(async () => {
+			await mergeSameDayLists(store, id)
+			merged = true
+		}, "purchaseList.error.merge")
+		if (merged) navigate(listEditAddress(id))
+	}
+
+	/** How many other drafts share the stored draft's day. */
+	const others = $derived.by(() => {
+		const stored = data?.lists.find((l) => l.id === editingId)
+		return stored && data ? mergeCandidates(stored, data.lists).length : 0
+	})
+
 	/** A draft's ⋯ menu in the sub-header. */
 	const menuItems = $derived.by((): MoreItem[] => {
 		void lang
+		const merge: MoreItem[] =
+			others > 0
+				? [
+						{
+							action: "merge",
+							label: others === 1 ? t("row.merge.one") : t("row.merge.many", { count: others }),
+							onselect: () => void mergeStored(),
+						},
+					]
+				: []
 		return [
 			{ action: "duplicate", label: t("row.duplicate"), onselect: () => void duplicate() },
+			...merge,
 			{
 				action: "delete-draft",
 				label: t("purchaseList.deleteDraft"),
