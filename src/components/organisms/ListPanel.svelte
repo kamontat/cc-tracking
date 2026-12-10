@@ -658,99 +658,103 @@
 					</div>
 				</section>
 				{#if current.status !== "saved"}
-					{#if current.status === "draft" && (share.copy || share.saveImage)}
-						<div class="list-share">
-							{#if share.copy}
-								<button
-									type="button"
-									data-variant="quiet"
-									data-action="copy"
-									disabled={!canSend}
-									onclick={() => void copyText(current)}>
-									<SvgIcon name="copy" />{tr("backup.copy")}
-								</button>
-							{/if}
-							{#if share.saveImage}
-								<button
-									type="button"
-									data-variant="quiet"
-									data-action="save-image"
-									disabled={!canSend}
-									onclick={() => void saveImage(current)}>
-									<SvgIcon name="image" />{tr("purchaseList.saveImage")}
-								</button>
-							{/if}
-						</div>
-						<p
-							class="list-share-status"
-							role="status"
-							data-failed={shareStatus?.kind === "copy-failed" || shareStatus?.kind === "image-failed"
-								? ""
-								: undefined}>
-							{shareSaid}
-						</p>
-					{/if}
-					<div class="list-actions">
-						{#if current.status === "draft"}
-							{#if sendAsk}
-								<div class="send-ask">
-									<p>{sendText}</p>
-									{#if sendAsk === "merge"}
-										<button
-											type="button"
-											data-action="merge-send"
-											data-for={current.id}
-											disabled={busy}
-											onclick={() => void send(current, true)}>
-											{tr("purchaseList.merge")}
-										</button>
+					<div class="list-next">
+						{#if current.status === "draft" && (share.copy || share.saveImage)}
+							<div class="list-share-block">
+								<div class="list-share">
+									{#if share.copy}
 										<button
 											type="button"
 											data-variant="quiet"
-											data-action="keep-separate"
-											disabled={busy}
-											onclick={() => void send(current, false)}>
-											{tr("purchaseList.keepSeparate")}
-										</button>
-									{:else}
-										<button
-											type="button"
-											data-action="confirm-send"
-											data-for={current.id}
-											disabled={busy}
-											onclick={() => void send(current, false)}>
-											{tr("purchaseList.markSent")}
+											data-action="copy"
+											disabled={!canSend}
+											onclick={() => void copyText(current)}>
+											<SvgIcon name="copy" />{tr("backup.copy")}
 										</button>
 									{/if}
+									{#if share.saveImage}
+										<button
+											type="button"
+											data-variant="quiet"
+											data-action="save-image"
+											disabled={!canSend}
+											onclick={() => void saveImage(current)}>
+											<SvgIcon name="image" />{tr("purchaseList.saveImage")}
+										</button>
+									{/if}
+								</div>
+								<p
+									class="list-share-status"
+									role="status"
+									data-failed={shareStatus?.kind === "copy-failed" || shareStatus?.kind === "image-failed"
+										? ""
+										: undefined}>
+									{shareSaid}
+								</p>
+							</div>
+						{/if}
+						<div class="list-actions">
+							{#if current.status === "draft"}
+								{#if sendAsk}
+									<div class="send-ask">
+										<p>{sendText}</p>
+										{#if sendAsk === "merge"}
+											<button
+												type="button"
+												data-action="merge-send"
+												data-for={current.id}
+												disabled={busy}
+												onclick={() => void send(current, true)}>
+												{tr("purchaseList.merge")}
+											</button>
+											<button
+												type="button"
+												data-variant="quiet"
+												data-action="keep-separate"
+												disabled={busy}
+												onclick={() => void send(current, false)}>
+												{tr("purchaseList.keepSeparate")}
+											</button>
+										{:else}
+											<button
+												type="button"
+												data-action="confirm-send"
+												data-for={current.id}
+												disabled={busy}
+												onclick={() => void send(current, false)}>
+												{tr("purchaseList.markSent")}
+											</button>
+										{/if}
+										<button
+											type="button"
+											data-variant="quiet"
+											data-action="cancel-send"
+											onclick={() => cancelSend(current)}>
+											{tr("common.cancel")}
+										</button>
+									</div>
+								{:else}
 									<button
 										type="button"
-										data-variant="quiet"
-										data-action="cancel-send"
-										onclick={() => cancelSend(current)}>
-										{tr("common.cancel")}
+										data-action="send-list"
+										data-for={current.id}
+										disabled={!canSend || busy}
+										onclick={() => startSend(current)}>
+										{tr("purchaseList.markSent")}
 									</button>
-								</div>
+									<a class="btn" data-variant="quiet" data-action="edit" href={listEditAddress(current.id)}
+										>{tr("common.edit")}</a
+									>
+								{/if}
 							{:else}
-								<button
-									type="button"
-									data-action="send-list"
-									data-for={current.id}
-									disabled={!canSend || busy}
-									onclick={() => startSend(current)}>
-									{tr("purchaseList.markSent")}
-								</button>
-								<a class="btn" data-variant="quiet" data-action="edit" href={listEditAddress(current.id)}
-									>{tr("common.edit")}</a
-								>
+								<a class="btn" data-action="record-reply" href={listEditAddress(current.id)}>{tr("row.recordReply")}</a>
+								<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
 							{/if}
-						{:else}
-							<a class="btn" data-action="record-reply" href={listEditAddress(current.id)}>{tr("row.recordReply")}</a>
-							<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
+						</div>
+						{#if current.status === "draft" && !canSend}
+							<p class="send-hint">{tr("purchaseList.sendNeedsAmount")}</p>
 						{/if}
 					</div>
-					{#if current.status === "draft" && !canSend}
-						<p class="send-hint">{tr("purchaseList.sendNeedsAmount")}</p>
-					{/if}
 				{/if}
 			</div>
 		{/if}
@@ -857,9 +861,31 @@
 	}
 
 	/* A draft's Copy text and Save image, under its next step. */
-	.list-share {
+	/* The next step: a draft's share row, ruled off, over its buttons, closer than the sections. */
+	.list-next {
 		display: flex;
-		flex-direction: row;
+		flex-direction: column;
+		gap: var(--cc-space-3);
+	}
+
+	.list-share-block {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cc-space-2);
+		padding-block-end: var(--cc-space-3);
+		border-block-end: var(--cc-border-width) solid var(--cc-border);
+	}
+
+	/* Copy text and Save image across the full width, each half of it. */
+	.list-share {
+		display: grid;
+		grid-auto-columns: minmax(0, 1fr);
+		grid-auto-flow: column;
+		gap: var(--cc-space-2);
+	}
+
+	.list-share button {
+		justify-content: center;
 	}
 
 	.list-share-status {

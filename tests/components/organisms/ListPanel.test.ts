@@ -191,6 +191,10 @@ describe("sharing a draft", () => {
 		// Above Mark as sent and Edit.
 		const below = $(".list-actions")
 		expect(below && $(".list-share")?.compareDocumentPosition(below)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+		// One block with the next step, the share row ruled off above it (its status inside).
+		expect($(".list-share-block")?.parentElement).toBe(below?.parentElement)
+		expect($(".list-share-block")?.parentElement?.classList.contains("list-next")).toBe(true)
+		expect($(".list-share-block .list-share-status")).not.toBeNull()
 		await press('.list-share [data-action="copy"]')
 		expect(calls.copy).toEqual([shareText(shared())])
 		expect(text($(".list-share-status"))).toBe("Copied. Paste it into the chat with the spender.")
