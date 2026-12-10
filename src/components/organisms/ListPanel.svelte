@@ -528,22 +528,31 @@
 										{/each}
 									{/snippet}
 									{#snippet actions()}
-										<button
-											type="button"
-											data-variant="quiet"
-											data-action="open-card"
-											onclick={() => panel.deeper({ kind: "card", id: line.cardId })}>
-											{tr("row.openCard")}
-										</button>
-										{#if purchase}
+										<!-- While Delete asks, only its Delete and Cancel show. -->
+										{@const deleting = !!purchase && steps.plan === `buy:${purchase.cardId}:${purchase.id}`}
+										{#if !deleting}
 											<button
 												type="button"
 												data-variant="quiet"
-												data-action="edit-purchase"
-												onclick={() =>
-													panel.deeper({ kind: "card", id: purchase.cardId }, { name: "purchase", arg: purchase.id })}>
-												{tr("common.edit")}
+												data-action="open-card"
+												onclick={() => panel.deeper({ kind: "card", id: line.cardId })}>
+												{tr("row.openCard")}
 											</button>
+										{/if}
+										{#if purchase}
+											{#if !deleting}
+												<button
+													type="button"
+													data-variant="quiet"
+													data-action="edit-purchase"
+													onclick={() =>
+														panel.deeper(
+															{ kind: "card", id: purchase.cardId },
+															{ name: "purchase", arg: purchase.id },
+														)}>
+													{tr("common.edit")}
+												</button>
+											{/if}
 											<TwoStepButtons
 												{steps}
 												kind="buy"

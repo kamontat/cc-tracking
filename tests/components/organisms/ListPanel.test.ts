@@ -332,6 +332,11 @@ describe("a saved list linked to its purchases", () => {
 		$<HTMLButtonElement>('.list-lines [data-row="line:s2:0"] button.a-hit')?.click()
 		await settle()
 		await press('.list-lines [data-row="line:s2:0"] [data-action="delete"]')
+		// While Delete asks, only Delete and Cancel show.
+		const asking = $('.list-lines [data-row="line:s2:0"]')
+		expect(
+			[...(asking?.querySelectorAll(".a-details button") ?? [])].map((b) => b.getAttribute("data-action")),
+		).toEqual(["confirm-delete", "cancel-delete"])
 		await press('.list-lines [data-row="line:s2:0"] [data-action="confirm-delete"]')
 		expect(await repo.listPurchases("7")).toEqual([])
 		expect((await repo.listPurchaseLists())[0]?.lines[0]?.actual).toBe(95_00)
