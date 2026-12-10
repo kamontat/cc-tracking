@@ -920,7 +920,6 @@ export const th: Catalog = {
 	"reply.figure.planned": "ยอดที่วางไว้",
 	"reply.position": "บัตรที่ {n} จาก {count}",
 	"reply.usePlanned": "ใช้ยอดที่วางไว้ {amount}",
-	"reply.planned": "วางไว้ {amount}",
 	"reply.wasMade": "ซื้อแล้วหรือยัง",
 	"reply.made": "ซื้อแล้ว",
 	"reply.notMade": "ไม่ได้ซื้อ",

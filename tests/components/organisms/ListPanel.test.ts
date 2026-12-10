@@ -241,7 +241,7 @@ test("a saved list: what was bought, and the unmade lines marked Moved, with no 
 	expect(detail()).toBe("Saved · 2 cards")
 	const lines = $$(".list-lines [data-card]")
 	expect(text(lines[0])).toContain("฿90.00")
-	expect(text(lines[0])).toContain("planned ฿100.00")
+	expect(text(lines[0])).toContain("was ฿100.00")
 	expect(text(lines[1])).toContain("Moved")
 	expect(text(lines[1])).not.toContain("Not made")
 	expect(text($(".list-total"))).toBe("Total ฿90.00")

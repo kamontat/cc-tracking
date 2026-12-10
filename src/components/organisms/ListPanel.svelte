@@ -413,7 +413,7 @@
 				note: line.note,
 				planned:
 					saved && bought(line) && real !== line.amount
-						? t("reply.planned", { amount: formatAmount(line.amount) })
+						? t("reply.was", { amount: formatAmount(line.amount) })
 						: undefined,
 				amount: saved
 					? bought(line)

@@ -924,7 +924,6 @@ export const en = {
 	"reply.figure.planned": "Planned",
 	"reply.position": "Card {n} of {count}",
 	"reply.usePlanned": "Use planned {amount}",
-	"reply.planned": "planned {amount}",
 	"reply.wasMade": "Was it made?",
 	"reply.made": "Made",
 	"reply.notMade": "Not made",
