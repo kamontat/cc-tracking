@@ -22,6 +22,8 @@
 		heading: string
 		/** Drawn inside the heading before its words: a card's chip, say. */
 		lead?: Snippet
+		/** Drawn inside the heading after its words: a card's holder, say. */
+		trail?: Snippet
 		/**
 		 * Held open: Escape, the backdrop and Close do nothing, so a page that would refuse to close
 		 * (a save in flight) never sees its sheet slide away first.
@@ -34,7 +36,7 @@
 		children: Snippet
 	}
 
-	const { heading, lead, held = false, wide = false, onclose, children }: Props = $props()
+	const { heading, lead, trail, held = false, wide = false, onclose, children }: Props = $props()
 
 	const uid = $props.id()
 	const headingId = `${uid}-heading`
@@ -124,8 +126,12 @@
 	<div class="body">
 		<span class="grab" aria-hidden="true"></span>
 		<header>
-			{#if lead}
-				<h2 id={headingId} data-lead="">{@render lead()}<span class="words">{heading}</span></h2>
+			{#if lead || trail}
+				<h2 id={headingId} data-lead="">
+					{@render lead?.()}<span class="words">{heading}</span>{#if trail}
+						{" "}{@render trail()}
+					{/if}
+				</h2>
 			{:else}
 				<h2 id={headingId}>{heading}</h2>
 			{/if}

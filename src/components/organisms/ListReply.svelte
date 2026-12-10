@@ -12,7 +12,7 @@
 	import { lineAmount, withNote } from "#lib/domain/list-entry"
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardLine, cardName, groupColor } from "#lib/ui/card-label"
+	import { cardHolder, cardLine, cardName, groupColor } from "#lib/ui/card-label"
 
 	/**
 	 * The spender's reply to a sent list, drawn as the builder is (DD-195): a row per card in one
@@ -172,6 +172,12 @@
 	}
 
 	/** A card's `id) name`, re-read when the language changes (a missing card's dash is translated). */
+	/** The open card's holder, named in the sheet's heading after the card (RD-30). */
+	const sheetHolder = $derived.by(() => {
+		const card = sheet ? byId.get(sheet) : undefined
+		return card ? cardHolder(card, groups, owners) : null
+	})
+
 	const panelLabel = (id: string) => {
 		void lang
 		return cardLine(id, byId.get(id), { short: true })
@@ -293,19 +299,17 @@
 							type="button"
 							data-variant="quiet"
 							data-answer="made"
-							aria-label={tr("reply.made")}
 							aria-pressed={answer.made === true ? "true" : "false"}
 							onclick={() => answerMade(index)}>
-							<SvgIcon name="check" />
+							<SvgIcon name="check" />{tr("reply.made")}
 						</button>
 						<button
 							type="button"
 							data-variant="quiet"
 							data-answer="not-made"
-							aria-label={tr("reply.notMade")}
 							aria-pressed={answer.made === false ? "true" : "false"}
 							onclick={() => setAnswer(index, { made: false })}>
-							<SvgIcon name="close" />
+							<SvgIcon name="close" />{tr("reply.notMade")}
 						</button>
 					</fieldset>
 				</div>
@@ -459,6 +463,11 @@
 			<span class="mini" data-g={groupColor(sheetView.card, groups) ?? undefined} aria-hidden="true"
 				>{sheetView.card?.last4 ?? ""}</span
 			>
+		{/snippet}
+		{#snippet trail()}
+			{#if sheetHolder}
+				<span class="holder">{sheetHolder}</span>
+			{/if}
 		{/snippet}
 		{@render cardStep(sheetView)}
 	</Sheet>
@@ -764,14 +773,20 @@
 
 	.plan {
 		display: inline-flex;
+		flex-direction: row;
 		flex-wrap: wrap;
-		align-items: center;
+		align-items: baseline;
 		gap: var(--cc-space-2);
 	}
 
+	/* A link on the plan's line: no button box, so its words sit on the plan's baseline. */
 	.plan button {
+		min-block-size: 0;
+		block-size: auto;
 		padding: 0;
 		font-size: var(--cc-text-sm);
+		font-weight: 600;
+		line-height: inherit;
 		color: var(--cc-accent);
 		background: none;
 		border: 0;
@@ -855,23 +870,53 @@
 		border-radius: var(--cc-radius-pill);
 	}
 
-	.toggle.small {
-		gap: 0;
-		padding: calc(var(--cc-space-1) / 2);
-		border-radius: var(--cc-radius-pill);
-	}
-
-	.toggle.quick button,
-	.toggle.small button {
+	.toggle.quick button {
 		block-size: calc(var(--cc-text-md) * 1.35);
 		padding: 0 var(--cc-space-2);
 		border-radius: var(--cc-radius-pill);
 	}
 
-	.toggle.quick button :global(.icon),
-	.toggle.small button :global(.icon) {
+	.toggle.quick button :global(.icon) {
 		inline-size: var(--cc-text-sm);
 		block-size: var(--cc-text-sm);
+	}
+
+	/* The sheet's toggle: worded, a control's height, and the picked half filled solid, so the
+	   answer reads at a glance. */
+	.toggle.small {
+		gap: var(--cc-space-1);
+		padding: var(--cc-space-1);
+		border-radius: var(--cc-radius-pill);
+	}
+
+	.toggle.small button {
+		block-size: var(--cc-control-size);
+		padding: 0 var(--cc-space-3);
+		font-weight: 600;
+		border-radius: var(--cc-radius-pill);
+	}
+
+	.toggle.small button[data-answer="made"][aria-pressed="true"] {
+		color: var(--cc-accent-text);
+		background: var(--cc-accent);
+		border-color: var(--cc-accent);
+	}
+
+	.toggle.small button[data-answer="not-made"][aria-pressed="true"] {
+		color: var(--cc-accent-text);
+		background: var(--cc-danger);
+		border-color: var(--cc-danger);
+	}
+
+	/* The open card's holder beside its name in the sheet's heading. */
+	.holder {
+		flex: none;
+		padding: 0 var(--cc-space-2);
+		font-size: var(--cc-text-xs);
+		font-weight: 600;
+		color: var(--cc-text-muted);
+		border: var(--cc-border-width) solid var(--cc-border);
+		border-radius: var(--cc-radius-pill);
 	}
 
 	/* Made: the amount field the sheet's width, its figure taking what the ฿ leaves. */

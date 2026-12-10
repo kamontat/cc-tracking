@@ -197,6 +197,13 @@ test("the sheet steps to the card before or after", async () => {
 	expect(sheetOf("B")).toBeInstanceOf(HTMLElement)
 })
 
+test("the sheet's heading names the card's holder after its words", async () => {
+	await show(w1, { cards: [{ ...card("A"), supplementary: true, owner: "RI" }, card("B")] })
+	const heading = (await open("A")).closest("dialog")?.querySelector("h2")
+	expect(flat(heading?.querySelector(".holder"))).toBe("RI")
+	expect(heading?.lastElementChild?.classList.contains("holder")).toBe(true)
+})
+
 test("a card alone on the list has no place to step to", async () => {
 	await show({ ...w1, lines: [{ cardId: "A", amount: 100 }] })
 	expect((await open("A")).querySelector(".position")).toBeNull()
@@ -225,9 +232,9 @@ test("Made and Not made are the row's small toggle: quiet icon buttons named by 
 	expect(made.closest("fieldset.pair.toggle.small")).toBeInstanceOf(HTMLElement)
 	// It heads the order, beside what the order is.
 	expect(made.closest(".order-top")).toBeInstanceOf(HTMLElement)
-	expect(flat(made)).toBe("")
-	expect(made.getAttribute("aria-label")).toBe("Made")
-	expect(notMade.getAttribute("aria-label")).toBe("Not made")
+	// Worded as well as drawn, so the sheet's toggle stands out from the row's.
+	expect(flat(made)).toBe("Made")
+	expect(flat(notMade)).toBe("Not made")
 	expect(made.getAttribute("data-variant")).toBe("quiet")
 	expect(notMade.getAttribute("data-variant")).toBe("quiet")
 	expect(made.querySelector("svg.icon")).toBeInstanceOf(SVGElement)
@@ -269,6 +276,10 @@ test("a real amount off the plan offers the planned one back", async () => {
 	const use = (await orderOf("A")).querySelector<HTMLButtonElement>('[data-action="use-planned"]')
 	expect(flat(use)).toBe("Use planned")
 	expect(use?.closest(".under")).toBeInstanceOf(HTMLElement)
+	// A link on the plan's line, not a button's box beside it.
+	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListReply.svelte`, "utf8")
+	expect(source).toMatch(/\.plan\s*\{[^}]*align-items: baseline/)
+	expect(source).toMatch(/\.plan button\s*\{[^}]*min-block-size: 0/)
 	expect(use?.getAttribute("data-variant")).toBe("quiet")
 	use?.click()
 	await settle()
@@ -395,7 +406,7 @@ test("answers survive a language switch", async () => {
 	expect((await answerButton("B", "not-made")).getAttribute("aria-pressed")).toBe("true")
 	expect((await answerButton("A", "made")).getAttribute("aria-pressed")).toBe("true")
 	expect((await actual("A"))?.value).toBe("13000")
-	expect((await answerButton("A", "made")).getAttribute("aria-label")).toBe("ซื้อแล้ว")
+	expect(flat(await answerButton("A", "made"))).toBe("ซื้อแล้ว")
 	expect((await answerButton("C", "made")).getAttribute("aria-pressed")).toBe("false")
 })
 
@@ -462,7 +473,7 @@ test("a row's toggle is the small one, its sum on the line of the row's words", 
 	const source = await readFile(`${import.meta.dirname}/../../../src/components/organisms/ListReply.svelte`, "utf8")
 	// Two rows on the row: the name beside the toggle, the words beside the sum (checked by eye).
 	expect(source).toMatch(/\.lines > \.line\s*\{[^}]*grid-template-areas:\s*"open toggle"\s*"open sum"/)
-	expect(source).toMatch(/\.toggle\.small button\s*\{[^}]*padding: 0 var\(--cc-space-2\)/)
+	expect(source).toMatch(/\.toggle\.quick button\s*\{[^}]*padding: 0 var\(--cc-space-2\)/)
 })
 
 test("a row answers its card at once: Made marks every order made, Not made every one not", async () => {

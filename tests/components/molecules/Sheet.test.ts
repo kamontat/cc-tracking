@@ -205,3 +205,20 @@ test("a lead goes before the heading's words, inside the heading", () => {
 	expect(heading?.firstElementChild?.classList.contains("mini")).toBe(true)
 	expect(heading?.querySelector(".words")?.textContent).toBe("s1) CardX")
 })
+
+test("a trail goes after the heading's words, inside the heading", () => {
+	mounted = mount(Sheet, {
+		target: document.body,
+		props: {
+			heading: "s1) CardX",
+			trail: createRawSnippet(() => ({ render: () => `<span class="holder">RI</span>` })),
+			onclose: () => {},
+			children: body,
+		},
+	}) as Instance
+	flushSync()
+	const heading = dialog().querySelector("h2")
+	expect(heading?.lastElementChild?.classList.contains("holder")).toBe(true)
+	expect(heading?.querySelector(".words")?.textContent).toBe("s1) CardX")
+	expect(heading?.textContent).toBe("s1) CardX RI")
+})
