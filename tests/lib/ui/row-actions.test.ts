@@ -1,6 +1,6 @@
 import type { Card, CardPayment, ListStatus, PurchaseList } from "#lib/domain/types"
 
-import { expect, test } from "vitest"
+import { describe, expect, test } from "vitest"
 
 import { InMemoryRepository } from "#lib/storage/repository"
 import { loadMoneyData } from "#lib/ui/money-data"
@@ -112,11 +112,57 @@ test("mergeSameDayLists refuses when nothing shares the list's day and status", 
 	expect((await repo.listPurchaseLists()).length).toBe(2)
 })
 
-test("mergeSameDayLists refuses a saved list", async () => {
-	const repo = await setup()
-	await repo.savePurchaseList(list("saved"))
-	await repo.savePurchaseList({ ...list("saved"), id: "l2" })
-	await expect(mergeSameDayLists(repo, "l1")).rejects.toThrow()
+describe("merging saved lists", () => {
+	const saved = (id: string, amount: number): PurchaseList => ({
+		...list("saved"),
+		id,
+		lines: [{ cardId: "A", amount, made: true, purchaseId: `${id}-0` }],
+	})
+	const stocked = async () => {
+		const repo = await setup()
+		for (const [id, amount] of [
+			["l1", 500_00],
+			["l2", 200_00],
+		] as const) {
+			await repo.savePurchaseList(saved(id, amount))
+			await repo.savePurchase({ id: `${id}-0`, cardId: "A", date: TODAY, amount, note: "", listId: id })
+		}
+		return repo
+	}
+
+	test("is refused outside developer mode, and nothing is written", async () => {
+		const repo = await stocked()
+		await expect(mergeSameDayLists(repo, "l1")).rejects.toThrow("card.error.purchaseLocked")
+		expect((await repo.listPurchaseLists()).length).toBe(2)
+	})
+
+	test("in developer mode, joins the lines and moves the other list's purchases onto it", async () => {
+		const repo = await stocked()
+		await mergeSameDayLists(repo, "l1", true)
+		const stored = await repo.listPurchaseLists()
+		expect(stored.map((l) => l.id)).toEqual(["l1"])
+		expect(stored[0]?.lines.map((l) => l.purchaseId)).toEqual(["l1-0", "l2-0"])
+		expect((await repo.listPurchases("A")).map((p) => [p.id, p.listId])).toEqual([
+			["l1-0", "l1"],
+			["l2-0", "l1"],
+		])
+		const data = await loadMoneyData(repo, TODAY)
+		expect(data.lists[0]?.lines.some((l) => l.gone)).toBe(false)
+	})
+
+	test("one stopped after writing the merged list finishes on a second try", async () => {
+		const repo = await stocked()
+		// The merged list was written, then the run stopped.
+		await repo.savePurchaseList({
+			...saved("l1", 500_00),
+			lines: [...saved("l1", 500_00).lines, ...saved("l2", 200_00).lines],
+		})
+		await mergeSameDayLists(repo, "l1", true)
+		const stored = await repo.listPurchaseLists()
+		expect(stored.map((l) => l.id)).toEqual(["l1"])
+		expect(stored[0]?.lines).toHaveLength(2)
+		expect((await repo.listPurchases("A")).every((p) => p.listId === "l1")).toBe(true)
+	})
 })
 
 test("duplicateStoredList writes a draft copy dated today and returns its id", async () => {

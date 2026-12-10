@@ -51,16 +51,28 @@ export async function deleteDraftList(repo: Repository, id: string): Promise<voi
 
 /**
  * Merges every other list on the same day with the same status (drafts, or lists waiting for
- * the spender) into the stored list `id` (DD-187). The merged list is written before the others
- * go, so a failure part-way leaves a line twice rather than losing it.
+ * the spender, or saved lists in Developer mode, DD-227) into the stored list `id` (DD-187). The
+ * merged list is written before the others go, so a failure part-way leaves a line twice rather
+ * than losing it.
  */
-export async function mergeSameDayLists(repo: Repository, id: string): Promise<void> {
+export async function mergeSameDayLists(repo: Repository, id: string, developerMode = false): Promise<void> {
 	const lists = await repo.listPurchaseLists()
 	const into = lists.find((l) => l.id === id)
 	if (!into) throw new MessageError("purchaseList.missing")
+	if (into.status === "saved" && !developerMode) throw new MessageError("card.error.purchaseLocked")
 	const others = mergeCandidates(into, lists)
 	if (others.length === 0) throw new MessageError("purchaseList.error.nothingToMerge")
+	// The merged list first, then the purchases pointed at it, then the others gone: a run that
+	// stops partway leaves a line on two lists, and running it again finishes (DD-227).
 	await repo.savePurchaseList(mergeLists(into, others))
+	if (into.status === "saved") {
+		const moving = new Set(others.map((other) => other.id))
+		for (const card of await repo.listCards()) {
+			for (const purchase of await repo.listPurchases(card.id)) {
+				if (purchase.listId && moving.has(purchase.listId)) await repo.savePurchase({ ...purchase, listId: into.id })
+			}
+		}
+	}
 	for (const other of others) await repo.deletePurchaseList(other.id)
 }
 

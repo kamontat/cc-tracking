@@ -858,6 +858,8 @@ export const th: Catalog = {
 	"purchaseList.openSaved": "ดูใบรายการที่บันทึกแล้ว",
 	"purchaseList.deleteDraft": "ลบฉบับร่าง",
 	"purchaseList.deleteSaved": "ลบรายการ",
+	"purchaseList.mergeSavedAsk.one": "รวมรายการที่บันทึกแล้วอีกใบของวันนี้เข้ากับใบนี้หรือไม่ ย้อนกลับไม่ได้",
+	"purchaseList.mergeSavedAsk.many": "รวมรายการที่บันทึกแล้วอีก {count} ใบของวันนี้เข้ากับใบนี้หรือไม่ ย้อนกลับไม่ได้",
 	"purchaseList.deleteSavedAsk.none": "ลบรายการนี้หรือไม่ ไม่เหลือรายการใช้จ่ายแล้ว ย้อนกลับไม่ได้",
 	"purchaseList.deleteSavedAsk.one": "ลบรายการนี้และรายการใช้จ่าย ({total}) หรือไม่ ย้อนกลับไม่ได้",
 	"purchaseList.deleteSavedAsk.many": "ลบรายการนี้และรายการใช้จ่าย {count} รายการ ({total}) หรือไม่ ย้อนกลับไม่ได้",

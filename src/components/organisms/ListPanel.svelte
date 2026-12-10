@@ -180,7 +180,7 @@
 		)
 
 	const merge = (target: PurchaseList) =>
-		write((store) => mergeSameDayLists(store, target.id), "purchaseList.error.merge")
+		write((store) => mergeSameDayLists(store, target.id, data?.developerMode === true), "purchaseList.error.merge")
 
 	const cancel = (target: PurchaseList) =>
 		write(
@@ -256,6 +256,15 @@
 			items.push({
 				action: "merge",
 				label: others === 1 ? t("row.merge.one") : t("row.merge.many", { count: others }),
+				// Saved lists can't be pulled apart again, so their merge asks once more (DD-227).
+				...(current.status === "saved"
+					? {
+							ask:
+								others === 1
+									? t("purchaseList.mergeSavedAsk.one")
+									: t("purchaseList.mergeSavedAsk.many", { count: others }),
+						}
+					: {}),
 				onselect: () => void merge(current),
 			})
 		if (current.status === "draft")
@@ -390,7 +399,10 @@
 		return creditNote([purchase])
 	}
 
-	const others = $derived(list && data && list.status !== "saved" ? mergeCandidates(list, data.lists).length : 0)
+	/** Lists that can merge into this one; a saved list merges only in Developer mode (DD-227). */
+	const others = $derived(
+		list && data && (list.status !== "saved" || data.developerMode) ? mergeCandidates(list, data.lists).length : 0,
+	)
 
 	const onRetry = () => {
 		if (startupFailure) location.reload()

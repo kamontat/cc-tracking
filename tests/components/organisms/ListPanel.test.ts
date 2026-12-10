@@ -281,6 +281,40 @@ describe("a saved list linked to its purchases", () => {
 		expect(history.now()).toBe("/transactions/lists?card=12.3")
 	})
 
+	test("Merge joins a same-day saved list only in developer mode, its purchases following", async () => {
+		const other: PurchaseList = {
+			id: "s3",
+			date: "2026-10-29",
+			status: "saved",
+			lines: [{ cardId: "12.3", amount: 40_00, made: true, purchaseId: "s3-0" }],
+		}
+		const locked = await linked(false)
+		await locked.savePurchaseList(other)
+		await show(locked, "/transactions/lists?list=s2")
+		await openMenu()
+		expect(menu()).toEqual(["duplicate"])
+		unmount(mounted as ReturnType<typeof mount>)
+		mounted = undefined
+		stop?.()
+		document.body.innerHTML = ""
+
+		const repo = await linked(true)
+		await repo.savePurchaseList(other)
+		await repo.savePurchase({ id: "s3-0", cardId: "12.3", date: "2026-10-29", amount: 40_00, note: "", listId: "s3" })
+		const { changes } = await show(repo, "/transactions/lists?list=s2")
+		await openMenu()
+		expect(menu()).toEqual(["duplicate", "merge", "delete-list"])
+		await press('.more-menu [data-action="merge"]')
+		expect(text($(".more-menu .ask"))).toBe("Merge the other saved list of this day into this one? It can't be undone.")
+		expect((await repo.listPurchaseLists()).length).toBe(2)
+		await press('.more-menu [data-action="confirm"]')
+		expect((await repo.listPurchaseLists()).map((l) => l.id)).toEqual(["s2"])
+		expect((await repo.listPurchases("12.3"))[0]?.listId).toBe("s2")
+		expect(changes()).toBe(1)
+		expect($$(".list-lines .a-wrap")).toHaveLength(4)
+		expect(text($(".list-total"))).toBe("Total ฿135.00")
+	})
+
 	test("in developer mode, Edit opens the purchase in its card's panel", async () => {
 		const { history, panel } = await show(await linked(true), "/transactions/lists?list=s2")
 		$<HTMLButtonElement>('.list-lines [data-row="line:s2:0"] button.a-hit')?.click()

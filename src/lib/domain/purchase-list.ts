@@ -1,6 +1,7 @@
 import type { ListLine, PlainDate, Purchase, PurchaseList } from "#lib/domain/types"
 
 import { addDays } from "#lib/domain/date"
+import { linkedLines } from "#lib/domain/saved-list"
 
 /** Whether a saved list's line counts: made, and its purchase not deleted. */
 export const bought = (line: ListLine): boolean => line.made === true && !line.gone
@@ -87,25 +88,34 @@ export function saveReply(
 }
 
 /** Only a draft or a list waiting for the spender can take in another. */
-const mergeable = (list: PurchaseList): boolean => list.status === "draft" || list.status === "sent"
-
-/** The other lists `list` can merge with: the same date and the same status, a draft or waiting (DD-187). */
+/**
+ * The other lists `list` can merge with: the same date and the same status (DD-187). Saved lists
+ * merge too, though only in Developer mode (DD-227), which the caller checks.
+ */
 export function mergeCandidates(list: PurchaseList, lists: PurchaseList[]): PurchaseList[] {
-	if (!mergeable(list)) return []
 	return lists.filter((l) => l.id !== list.id && l.date === list.date && l.status === list.status)
 }
 
 /**
  * `into` with every order of `others` added: a card's orders stay together, cards in the order
  * first seen, and a card's blank draft line (no amount, no note) goes once it has a real order.
- * Merged waiting lists keep the earliest sent time. Throws for lists that may not merge.
+ * Merged waiting lists keep the earliest sent time. Saved lines keep their purchase
+ * (`linkedLines`), a line whose purchase `into` already holds is left out (so a merge that
+ * stopped can run again), and the merged list keeps `movedTo` only when every list with an
+ * unmade line has one (DD-227). Throws for lists of another day or status.
  */
 export function mergeLists(into: PurchaseList, others: PurchaseList[]): PurchaseList {
-	if (!mergeable(into) || others.some((l) => l.date !== into.date || l.status !== into.status)) {
-		throw new Error("only same-day drafts, or same-day waiting lists, merge")
+	if (others.some((l) => l.date !== into.date || l.status !== into.status)) {
+		throw new Error("only lists of the same day and status merge")
 	}
+	const all = [into, ...others]
+	const seen = new Set<string>()
 	const byCard = new Map<string, ListLine[]>()
-	for (const line of [into, ...others].flatMap((l) => l.lines)) {
+	for (const line of all.flatMap(linkedLines)) {
+		if (line.purchaseId) {
+			if (seen.has(line.purchaseId)) continue
+			seen.add(line.purchaseId)
+		}
 		byCard.set(line.cardId, [...(byCard.get(line.cardId) ?? []), line])
 	}
 	const blank = (line: ListLine) => line.amount === 0 && !line.note
@@ -113,8 +123,11 @@ export function mergeLists(into: PurchaseList, others: PurchaseList[]): Purchase
 		const real = orders.filter((line) => !blank(line))
 		return real.length > 0 ? real : orders.slice(0, 1)
 	})
-	const sent = [into, ...others].flatMap((l) => (l.sentAt ? [l.sentAt] : [])).sort()
-	return { ...into, lines, ...(sent[0] ? { sentAt: sent[0] } : {}) }
+	const sent = all.flatMap((l) => (l.sentAt ? [l.sentAt] : [])).sort()
+	const { movedTo: _movedTo, ...rest } = into
+	const unmade = all.filter((l) => l.lines.some((line) => line.made === false))
+	const movedTo = unmade.length > 0 && unmade.every((l) => l.movedTo) ? unmade[0]?.movedTo : undefined
+	return { ...rest, lines, ...(sent[0] ? { sentAt: sent[0] } : {}), ...(movedTo ? { movedTo } : {}) }
 }
 
 /**

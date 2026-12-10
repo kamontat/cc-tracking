@@ -860,6 +860,9 @@ export const en = {
 	"purchaseList.openSaved": "See the saved list",
 	"purchaseList.deleteDraft": "Delete draft",
 	"purchaseList.deleteSaved": "Delete list",
+	"purchaseList.mergeSavedAsk.one": "Merge the other saved list of this day into this one? It can't be undone.",
+	"purchaseList.mergeSavedAsk.many":
+		"Merge the {count} other saved lists of this day into this one? It can't be undone.",
 	"purchaseList.deleteSavedAsk.none": "Delete this list? It has no purchases left. It can't be undone.",
 	"purchaseList.deleteSavedAsk.one": "Delete this list and its purchase ({total})? It can't be undone.",
 	"purchaseList.deleteSavedAsk.many": "Delete this list and its {count} purchases ({total})? It can't be undone.",
