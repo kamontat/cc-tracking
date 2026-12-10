@@ -17,7 +17,8 @@
 	 * row with purchases or payments is a button with `aria-expanded` that unfolds them: date,
 	 * note, amount, *Edit* and *Delete*. *Delete* swaps in place for *Delete ฿X?* with *Delete* and
 	 * *Keep* (UI-09), and focus follows the swap. Calls `oneditpurchase` and `ondeletepurchase`,
-	 * each with `{ purchase }`.
+	 * each with `{ purchase }`. A purchase locked to a saved list (DD-224) has neither: a quiet
+	 * *From list · D* link to the list stands in their place.
 	 */
 	interface Props {
 		statements?: LedgerStatement[]
@@ -26,9 +27,20 @@
 		oneditpurchase?: ((detail: { purchase: Purchase }) => void) | undefined
 		/** The second *Delete* on a purchase: the page deletes it and reloads the statements. */
 		ondeletepurchase?: ((detail: { purchase: Purchase }) => void) | undefined
+		/** The saved list a purchase is locked to, its day and address; null when it is not locked. */
+		lockedBy?: ((purchase: Purchase) => { date: string; href: string } | null) | undefined
+		/** What else deleting a purchase does (its list, credit), said under the second *Delete*. */
+		deleteNote?: ((purchase: Purchase) => string) | undefined
 	}
 
-	const { statements = [], today = "", oneditpurchase, ondeletepurchase }: Props = $props()
+	const {
+		statements = [],
+		today = "",
+		oneditpurchase,
+		ondeletepurchase,
+		lockedBy = () => null,
+		deleteNote = () => "",
+	}: Props = $props()
 
 	type Tag = { urgency?: "overdue" | "soon"; tone?: "ok"; text: string }
 	type PaymentLine = { kind: "payment"; payment: CardPayment; amount: number }
@@ -212,12 +224,22 @@
 {#snippet purchaseLine(purchase: Purchase, period: string)}
 	{@const amount = formatAmount(purchase.amount)}
 	{@const date = displayDate(purchase.date, lang)}
+	{@const lock = lockedBy(purchase)}
+	{@const note = asking?.id === purchase.id ? deleteNote(purchase) : ""}
 	<li class="purchase" data-purchase={purchase.id}>
 		<span class="pdate">{date}</span>
 		<span class="pnote">{purchase.note}</span>
 		<span class="pamount" data-numeric>{amount}</span>
 		<span class="pactions">
-			{#if asking?.id === purchase.id}
+			{#if lock}
+				<a
+					class="from-list"
+					data-action="open-list"
+					href={lock.href}
+					aria-label={tr("card.purchase.fromListOne", { date: lock.date })}
+					>{tr("card.purchase.fromList", { date: lock.date })}</a
+				>
+			{:else if asking?.id === purchase.id}
 				<span class="ask">{tr("card.purchase.deleteAsk", { amount })}</span>
 				<button
 					type="button"
@@ -252,6 +274,9 @@
 				</button>
 			{/if}
 		</span>
+		{#if note}
+			<small class="ask-note">{note}</small>
+		{/if}
 	</li>
 {/snippet}
 
@@ -567,6 +592,22 @@
 
 	.ask {
 		font-weight: 600;
+	}
+
+	/* What else the delete does (its list, the credit it leaves), on its own line under the row. */
+	.ask-note {
+		grid-column: 1 / -1;
+		justify-self: end;
+		font-size: var(--cc-text-xs);
+		text-align: end;
+		color: var(--cc-text-muted);
+	}
+
+	/* A purchase locked to its saved list: a quiet link to the list where the buttons would be. */
+	.from-list {
+		font-size: var(--cc-text-xs);
+		white-space: nowrap;
+		color: var(--cc-text-muted);
 	}
 
 	/* The buttons take their own line under the date, note and amount, unless the panel is wide

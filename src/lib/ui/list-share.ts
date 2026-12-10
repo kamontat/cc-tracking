@@ -2,7 +2,7 @@ import type { Card, ListStatus, PlainDate, PurchaseList } from "#lib/domain/type
 
 import { headerDate } from "#lib/domain/date"
 import { formatAmount } from "#lib/domain/money"
-import { listCount, listTotal } from "#lib/domain/purchase-list"
+import { bought, listCount, listTotal } from "#lib/domain/purchase-list"
 import { MessageError } from "#lib/i18n/error"
 import { getLocale, type Params, t } from "#lib/i18n/index"
 import { cardLine } from "#lib/ui/card-label"
@@ -57,13 +57,15 @@ export function shareTable(
 		const name = card ? `${card.name} (${card.last4})` : t("common.none")
 		const amount = !saved
 			? formatAmount(line.amount)
-			: line.made
-				? formatAmount(line.actual ?? line.amount)
-				: t(list.movedTo ? "reply.moved" : "reply.notMade")
+			: line.gone
+				? t("reply.deleted")
+				: line.made
+					? formatAmount(line.actual ?? line.amount)
+					: t(list.movedTo ? "reply.moved" : "reply.notMade")
 		return [line.cardId, name, amount]
 	})
 	const total = listTotal({ ...list, id: "", status: list.status ?? "draft" })
-	const counted = listCount(saved ? list.lines.filter((line) => line.made) : list.lines)
+	const counted = listCount(saved ? list.lines.filter(bought) : list.lines)
 	return {
 		title: t("purchaseList.title"),
 		date: headerDate(list.date, getLocale(), true),

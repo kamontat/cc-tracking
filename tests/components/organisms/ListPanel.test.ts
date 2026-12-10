@@ -1,7 +1,7 @@
 import type { Card, PurchaseList } from "#lib/domain/types"
 
 import { flushSync, mount, unmount } from "svelte"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, describe, expect, test } from "vitest"
 
 import ListPanel from "#components/organisms/ListPanel.svelte"
 import { setLocale } from "#lib/i18n/index"
@@ -197,6 +197,98 @@ test("a saved list whose unmade lines stayed says Not made", async () => {
 	const { movedTo: _, ...stayed } = SAVED
 	await show(await stocked([stayed]), "/transactions/lists?list=s1")
 	expect(text($$(".list-lines [data-card]")[1])).toContain("Not made")
+})
+
+describe("a saved list linked to its purchases", () => {
+	const LINKED: PurchaseList = {
+		id: "s2",
+		date: "2026-10-29",
+		status: "saved",
+		lines: [
+			{ cardId: "7", amount: 100_00, made: true, purchaseId: "s2-0" },
+			{ cardId: "12.3", amount: 200_00, made: true, purchaseId: "s2-1", actual: 210_00 },
+			{ cardId: "7", amount: 50_00, made: false },
+		],
+	}
+	const linked = async (developerMode: boolean) => {
+		const repo = await stocked([LINKED])
+		await repo.savePurchase({ id: "s2-0", cardId: "7", date: "2026-10-30", amount: 95_00, note: "fuel", listId: "s2" })
+		if (developerMode) await repo.saveSettings({ purchaseLocations: ["krabi"], developerMode: true })
+		return repo
+	}
+
+	test("reads each line through its purchase: an edit shows, a deleted one says what it cost", async () => {
+		await show(await linked(false), "/transactions/lists?list=s2")
+		const lines = $$(".list-lines [data-card]")
+		expect(text(lines[0])).toContain("฿95.00")
+		expect(text(lines[0])).toContain("fuel")
+		expect(text(lines[0])).toContain("bought Fri, 30 Oct")
+		expect(text(lines[1])).toContain("Deleted · was ฿210.00")
+		expect(text($(".list-total"))).toBe("Total ฿95.00")
+		expect(text($('[data-tone="ok"]'))).toContain("Saved 1 purchase, ฿95.00")
+	})
+
+	test("is locked: no Delete list in ⋯, and each line still just opens its card", async () => {
+		await show(await linked(false), "/transactions/lists?list=s2")
+		await openMenu()
+		expect(menu()).toEqual(["duplicate"])
+		expect($('.list-lines [data-action="delete"]')).toBeNull()
+		expect($(".list-lines button.set-row[data-card]")).not.toBeNull()
+	})
+
+	test("in developer mode, Delete list asks with its count, then deletes the list and its purchases", async () => {
+		const repo = await linked(true)
+		const { changes } = await show(repo, "/transactions/lists?list=s2")
+		await openMenu()
+		await press('.more-menu [data-action="delete-list"]')
+		expect(text($(".more-menu .ask"))).toBe("Delete this list and its purchase (฿95.00)? It can't be undone.")
+		await press('.more-menu [data-action="confirm"]')
+		expect(await repo.listPurchaseLists()).toEqual([])
+		expect(await repo.listPurchases("7")).toEqual([])
+		expect(changes()).toBe(1)
+		expect($(".detail-panel")).toBeNull()
+	})
+
+	test("in developer mode, a line opens in place to Open card, Edit and a two-step Delete", async () => {
+		const repo = await linked(true)
+		const { history } = await show(repo, "/transactions/lists?list=s2")
+		const head = $<HTMLButtonElement>('.list-lines [data-row="line:s2:0"] button.a-hit')
+		expect(head?.getAttribute("aria-expanded")).toBe("false")
+		head?.click()
+		await settle()
+		const row = $('.list-lines [data-row="line:s2:0"]')
+		expect(row?.querySelector('[data-action="open-card"]')).not.toBeNull()
+		expect(row?.querySelector('[data-action="edit-purchase"]')).not.toBeNull()
+		// A deleted line has nothing left to edit or delete.
+		$<HTMLButtonElement>('.list-lines [data-row="line:s2:1"] button.a-hit')?.click()
+		await settle()
+		const gone = $('.list-lines [data-row="line:s2:1"]')
+		expect(gone?.querySelector('[data-action="edit-purchase"]')).toBeNull()
+		expect(gone?.querySelector('[data-action="delete"]')).toBeNull()
+
+		$<HTMLButtonElement>('.list-lines [data-row="line:s2:0"] button.a-hit')?.click()
+		await settle()
+		await press('.list-lines [data-row="line:s2:0"] [data-action="delete"]')
+		await press('.list-lines [data-row="line:s2:0"] [data-action="confirm-delete"]')
+		expect(await repo.listPurchases("7")).toEqual([])
+		expect((await repo.listPurchaseLists())[0]?.lines[0]?.actual).toBe(95_00)
+		const deleted = text($('.list-lines [data-row="line:s2:0"] .a-hit'))
+		expect(deleted).toContain("was ฿95.00")
+		expect(deleted).toContain("Deleted")
+		expect(deleted).not.toContain("Deleted · was")
+
+		await press('.list-lines [data-row="line:s2:1"] [data-action="open-card"]')
+		expect(history.now()).toBe("/transactions/lists?card=12.3")
+	})
+
+	test("in developer mode, Edit opens the purchase in its card's panel", async () => {
+		const { history, panel } = await show(await linked(true), "/transactions/lists?list=s2")
+		$<HTMLButtonElement>('.list-lines [data-row="line:s2:0"] button.a-hit')?.click()
+		await settle()
+		await press('.list-lines [data-row="line:s2:0"] [data-action="edit-purchase"]')
+		expect(history.now()).toBe("/transactions/lists?card=7")
+		expect(panel.view?.form).toEqual({ name: "purchase", arg: "s2-0" })
+	})
 })
 
 test("a line opens its card's panel a step deeper, so Back returns to the list", async () => {

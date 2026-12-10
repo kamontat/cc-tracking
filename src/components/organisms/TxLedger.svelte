@@ -22,7 +22,7 @@
 	import { displayDate, headerDate } from "#lib/domain/date"
 	import { formatAmount, MINUS } from "#lib/domain/money"
 	import { listTotal } from "#lib/domain/purchase-list"
-	import { entryAmount, entryDate, listIdOf, type TxEntry } from "#lib/domain/transactions"
+	import { entryAmount, entryDate, type TxEntry } from "#lib/domain/transactions"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { cardLine, groupColor } from "#lib/ui/card-label"
 	import { entryId, paymentDrawer, planId, purchaseDrawer, shownGroups } from "#lib/ui/ledger-drawer"
@@ -133,7 +133,7 @@
 
 	const listOf = (entry: TxEntry): PurchaseList | undefined => {
 		if (entry.kind !== "purchase") return undefined
-		const listId = listIdOf(entry.purchase.id)
+		const listId = entry.purchase.listId
 		return listId ? lists.find((l) => l.id === listId) : undefined
 	}
 

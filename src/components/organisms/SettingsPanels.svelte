@@ -129,6 +129,8 @@
 	}
 
 	let repo = $state<Repository | null>(null)
+	/** Whether a saved list and its purchases may be edited and deleted (DD-224). */
+	let developerMode = $state(false)
 	let locations = $state<LocationRecord[]>([])
 	let owners = $state<OwnerRecord[]>([])
 	/** What the store holds, counted afresh after every load, reset and purge. */
@@ -154,7 +156,14 @@
 	const page = createPageState({
 		fetch: async () => {
 			if (!repo) return
-			;[locations, owners] = await Promise.all([repo.listLocations(), repo.listOwners()])
+			const [stored, ownerRecords, settings] = await Promise.all([
+				repo.listLocations(),
+				repo.listOwners(),
+				repo.getSettings(),
+			])
+			locations = stored
+			owners = ownerRecords
+			developerMode = settings.developerMode === true
 			await countData(repo)
 		},
 		fallbackKey: "settings.error.read",
@@ -174,6 +183,15 @@
 		const store = repo
 		return store ? page.guard(() => action(store), messageKey) : Promise.resolve()
 	}
+
+	/** Turns developer mode on or off, keeping every other setting as stored (DD-224). */
+	const onDeveloper = () =>
+		guard(async (store) => {
+			const { developerMode: _was, ...rest } = await store.getSettings()
+			const next = !developerMode
+			await store.saveSettings(next ? { ...rest, developerMode: true } : rest)
+			developerMode = next
+		}, "settings.developer.error")
 
 	const onExport = () =>
 		guard(async (store) => {
@@ -244,6 +262,7 @@
 			storage.removeItem(OWNERS_SEED_KEY)
 			await seedOwners(store, storage)
 			owners = await store.listOwners()
+			developerMode = (await store.getSettings()).developerMode === true
 			await countData(store)
 			rewritten++
 			resetDone = true
@@ -482,6 +501,26 @@
 							openSheet = null
 						}} />
 				{/if}
+			</section>
+			<section class="set-section" data-section="developer">
+				<h2>{tr("settings.developer.title")}</h2>
+				<div class="set">
+					<button
+						class="set-row"
+						type="button"
+						role="switch"
+						data-row="developer-mode"
+						aria-checked={developerMode ? "true" : "false"}
+						disabled={!repo}
+						onclick={onDeveloper}>
+						<span class="set-row__text"
+							>{tr("settings.developer.mode")}<small class="set-row__sub">{tr("settings.developer.hint")}</small></span
+						>
+						<span class="set-row__action" data-variant={developerMode ? "danger" : "quiet"}
+							>{tr(developerMode ? "settings.developer.on" : "settings.developer.off")}</span
+						>
+					</button>
+				</div>
 			</section>
 			<section class="set-section" data-section="about">
 				<h2>{tr("about.title")}</h2>

@@ -49,6 +49,10 @@ const purchase = (id: string, amount: number, note = "", c = card("A")) =>
 		card: c,
 	}) as TxEntry
 
+/** A purchase a saved list made: it carries its list's id. */
+const onList = (entry: TxEntry, listId: string): TxEntry =>
+	entry.kind === "purchase" ? { ...entry, purchase: { ...entry.purchase, listId } } : entry
+
 const payment = (id: string, amount: number, status: CardPayment["status"] = "paid", c = card("A")): CardPayment => ({
 	id,
 	cardId: c.id,
@@ -218,7 +222,7 @@ test("an opened purchase on an open statement draws its billing cycle and says t
 	const { entries, ledgers: books } = ledgers()
 	const fromList = { ...list("L1"), date: "2026-10-29" as const }
 	const listed = purchase("L1-0", 300_00, "gift")
-	if (listed.kind === "purchase") listed.purchase.date = "2026-10-29"
+	if (listed.kind === "purchase") Object.assign(listed.purchase, { date: "2026-10-29", listId: "L1" })
 	const { root, calls } = await show({
 		entries: [...entries, listed],
 		lists: [fromList],
@@ -371,6 +375,13 @@ test("an opened row is a drawer under the text: its cycle or parts, then the foo
 	)
 	// The details never turn into a row of details and buttons at 900px.
 	expect(css).not.toMatch(/\.a-details\s*\{[^}]*flex-direction: row/)
+})
+
+test("a purchase is on a list by its listId, not by how its id reads", async () => {
+	const named = purchase("L1-0", 100_00)
+	const { root } = await show({ entries: [named], lists: [{ ...list("L1"), date: "2026-10-31" as const }] })
+	await tap("buy:A:L1-0")
+	expect(root.querySelector("[data-action=open-list]")).toBeNull()
 })
 
 test("a purchase named like a list id opens to its card alone when no such list exists", async () => {
@@ -713,7 +724,7 @@ test("no Upcoming section when nothing is upcoming", async () => {
 
 test("Thai words after a language switch", async () => {
 	const { root } = await show({
-		entries: [purchase("L1-1", 100_00)],
+		entries: [onList(purchase("L1-1", 100_00), "L1")],
 		lists: [{ ...list("L1"), date: "2026-10-29" }],
 	})
 	setLocale("th")
@@ -724,7 +735,7 @@ test("Thai words after a language switch", async () => {
 test("rows name the card in the panel form and say which list a purchase came from", async () => {
 	const c = { ...card("A"), limitGroupId: "g2" }
 	const { root } = await show({
-		groups: byDay([purchase("L1-1", 100_00, "", c), purchase("zz", 10_00, "", c)]),
+		groups: byDay([onList(purchase("L1-1", 100_00, "", c), "L1"), purchase("zz", 10_00, "", c)]),
 		lists: [{ ...list("L1"), date: "2026-10-29" }],
 		limitGroups: [
 			{ id: "g1", name: "One", limit: 1, color: "blue" },

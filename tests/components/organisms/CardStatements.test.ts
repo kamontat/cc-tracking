@@ -1,7 +1,7 @@
 import type { LedgerStatement, Purchase } from "#lib/domain/types"
 
 import { readFile } from "node:fs/promises"
-import { flushSync, mount, unmount } from "svelte"
+import { type ComponentProps, flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
 import { afterEach, expect, test } from "vitest"
 
@@ -105,7 +105,7 @@ interface Shown {
  * Mounts the statements; `set` changes a prop afterwards, as the page would on a reload. The
  * props read through a `SvelteMap`, so a change reaches the mounted component.
  */
-const show = async (initial: Shown = {}) => {
+const show = async (initial: Shown = {}, extra: Partial<ComponentProps<typeof CardStatements>> = {}) => {
 	document.body.innerHTML = ""
 	const values = new SvelteMap<string, unknown>(
 		Object.entries({ statements: [current, dueSoon, quietA, quietB, paid], today: TODAY, ...initial }),
@@ -123,6 +123,7 @@ const show = async (initial: Shown = {}) => {
 			},
 			oneditpurchase: ({ purchase }: { purchase: Purchase }) => edited.push(purchase.id),
 			ondeletepurchase: ({ purchase }: { purchase: Purchase }) => deleted.push(purchase.id),
+			...extra,
 		},
 	})
 	await settle()
@@ -293,6 +294,35 @@ test("Delete swaps to Delete ฿X? with Delete and Keep, and focus follows the s
 	await press(root, "p1", "delete-purchase")
 	await press(root, "p1", "confirm-delete")
 	expect(deleted).toEqual(["p1"])
+})
+
+test("a purchase locked to a saved list shows where it came from, with no Edit or Delete", async () => {
+	const { root } = await show(
+		{},
+		{ lockedBy: (p: Purchase) => (p.id === "p1" ? { date: "1 Oct", href: "/transactions/lists?list=l1" } : null) },
+	)
+	await unfold(root, "2026-10")
+	const locked = root.querySelector('[data-purchase="p1"]')
+	const tag = locked?.querySelector<HTMLAnchorElement>("a[data-action='open-list']")
+	expect(text(tag)).toBe("From list · 1 Oct")
+	expect(tag?.getAttribute("href")).toBe("/transactions/lists?list=l1")
+	expect(locked?.querySelector('[data-action="edit-purchase"]')).toBeNull()
+	expect(locked?.querySelector('[data-action="delete-purchase"]')).toBeNull()
+	// One entered by hand keeps both.
+	expect(root.querySelector('[data-purchase="p2"] [data-action="delete-purchase"]')).not.toBeNull()
+})
+
+test("the second Delete says what else the delete does, when the page has words for it", async () => {
+	const { root } = await show(
+		{},
+		{ deleteNote: (p: Purchase) => (p.id === "p1" ? "It's on the saved list for 1 Oct." : "") },
+	)
+	await unfold(root, "2026-10")
+	await press(root, "p1", "delete-purchase")
+	expect(text(root.querySelector('[data-purchase="p1"] .ask-note'))).toBe("It's on the saved list for 1 Oct.")
+	await press(root, "p1", "keep")
+	await press(root, "p2", "delete-purchase")
+	expect(root.querySelector('[data-purchase="p2"] .ask-note')).toBeNull()
 })
 
 test("folding a statement drops its half-done delete", async () => {

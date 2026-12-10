@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Card, CardPayment, PurchaseList } from "#lib/domain/types"
+	import type { Card, CardPayment, Purchase, PurchaseList } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { TwoStep } from "#lib/ui/two-step.svelte"
 
@@ -12,7 +12,8 @@
 
 	/**
 	 * The buttons that ask twice before they write (UI-09, DD-110), drawn from a shared `TwoStep`:
-	 * a planned payment's *Paid* and *Delete* (`plan`), a paid payment's *Delete* (`paid`), or a
+	 * a planned payment's *Paid* and *Delete* (`plan`), a paid payment's *Delete* (`paid`), a saved
+	 * list's purchase's *Delete* in Developer mode (`buy`, keyed `buy:<card>:<id>`), or a
 	 * waiting list's *Confirm* (`list`). *Delete* swaps in place for an asking *Delete* (its label
 	 * "Delete ฿X to NAME?") and *Cancel*; *Confirm* swaps for *Save* and *Cancel*. Only the second
 	 * step calls back. The buttons are bare, for the row's `.a-btns`; a swap's pair sits in a
@@ -21,6 +22,7 @@
 	type Props = { steps: TwoStep } & (
 		| { kind: "plan"; payment: CardPayment; card: Card | undefined; onpaid: () => void; onremove: () => void }
 		| { kind: "paid"; payment: CardPayment; card: Card | undefined; onremove: () => void }
+		| { kind: "buy"; purchase: Purchase; card: Card | undefined; onremove: () => void }
 		| { kind: "list"; list: PurchaseList; onconfirm: () => void }
 	)
 
@@ -95,8 +97,9 @@
 		>
 	{/if}
 {:else}
-	{@const { steps, payment, card, onremove } = props}
-	{@const key = planKey(payment)}
+	{@const { steps, card, onremove } = props}
+	{@const record = props.kind === "buy" ? props.purchase : props.payment}
+	{@const key = props.kind === "buy" ? `buy:${planKey(record)}` : planKey(record)}
 	{#if steps.plan === key}
 		<span class="a-swap" data-confirming={key}
 			><button
@@ -104,9 +107,9 @@
 				data-variant="danger"
 				data-action="confirm-delete"
 				data-for={key}
-				aria-label={tr("tx.confirmDelete", {
-					amount: formatAmount(payment.amount),
-					card: cardName(payment.cardId, card),
+				aria-label={tr(props.kind === "buy" ? "purchaseList.deletePurchaseAsk" : "tx.confirmDelete", {
+					amount: formatAmount(record.amount),
+					card: cardName(record.cardId, card),
 				})}
 				onclick={() => {
 					// If the write fails the row stays: focus then lands on its *Delete*.
