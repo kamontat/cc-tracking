@@ -134,15 +134,15 @@ const sectionsIn = (root: HTMLElement, column: string) =>
 		section.getAttribute("data-section"),
 	)
 
-test("lays the sections out in two columns: display, locations and owners, and backup, then your data, reset and about", async () => {
+test("lays the sections out in two columns: display, your data, locations and owners, and backup, then experiments, reset, developer and about", async () => {
 	const root = await show()
 
-	expect(sectionsIn(root, "main")).toEqual(["display", "locations", "backup"])
+	expect(sectionsIn(root, "main")).toEqual(["display", "data", "locations", "backup"])
 	// Locations and owners are one list: a row each, in the same panel.
 	expect(
 		[...root.querySelectorAll('[data-section="locations"] .set > .set-row')].map((r) => r.getAttribute("data-row")),
 	).toEqual(["locations", "owners"])
-	expect(sectionsIn(root, "side")).toEqual(["data", "reset", "experiments", "developer", "about"])
+	expect(sectionsIn(root, "side")).toEqual(["experiments", "reset", "developer", "about"])
 	for (const section of root.querySelectorAll("section.set-section")) {
 		expect(section.querySelector(":scope > h2")).not.toBeNull()
 		expect(section.querySelector(":scope > .set")).not.toBeNull()
@@ -157,11 +157,11 @@ test("names each section in the chosen language", async () => {
 	const headings = () => [...root.querySelectorAll("section.set-section > h2")].map((h) => h.textContent?.trim())
 	expect(headings()).toEqual([
 		"Display",
+		"Your data",
 		"Locations and owners",
 		"Backup",
-		"Your data",
-		"Reset",
 		"Experiments",
+		"Reset",
 		"Developer",
 		"About",
 	])
