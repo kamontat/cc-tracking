@@ -9,7 +9,7 @@ import CardSections from "#components/molecules/CardSections.svelte"
 import { setLocale } from "#lib/i18n/index"
 
 /**
- * A list of cards in Cards' sections (DD-192), shared by Cards, Home's _Owed_ and _Ready to use_:
+ * A list of cards in Cards' sections (DD-192), shared by Cards and Home's _Owed_:
  * a head per section with its count, or one flat grid under an optional line.
  */
 let mounted: ReturnType<typeof mount> | undefined

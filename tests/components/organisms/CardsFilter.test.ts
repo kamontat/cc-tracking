@@ -77,6 +77,7 @@ test("offers Kept in, Account holder and Sort by, counting cards live", () => {
 	expect([...root.querySelectorAll("legend")].map((l) => text(l))).toEqual([
 		"Kept in",
 		"Account holder",
+		"Status",
 		"Usage",
 		"Balance",
 		"Sort by",
@@ -103,9 +104,16 @@ test("offers Kept in, Account holder and Sort by, counting cards live", () => {
 		"Due date",
 		"Used",
 	])
-	expect([...root.querySelectorAll("[data-usage]")].map((b) => text(b))).toEqual(["Used", "Not used"])
+	expect([...root.querySelectorAll("[data-usage]")].map((b) => text(b))).toEqual([
+		"Used this statement",
+		"Not used this statement",
+		"Used before",
+		"Never used",
+	])
+	expect([...root.querySelectorAll("[data-status]")].map((b) => text(b))).toEqual(["Ready to use"])
 	expect([...root.querySelectorAll("[data-state]")].map((b) => text(b))).toEqual([
 		"Owes",
+		"Owes this statement",
 		"Overdue",
 		"Due in 7 days",
 		"Has credit",
@@ -166,6 +174,8 @@ test("apply lets the sheet go, then hands back the draft view", async () => {
 	click("[data-by=limit]")
 	click("[data-usage=unused]")
 	click("[data-state=credit]")
+	click("[data-status=ready]")
+	expect(root.querySelector("[data-status=ready]")?.getAttribute("aria-pressed")).toBe("true")
 	expect(root.querySelector("[data-usage=unused]")?.getAttribute("aria-pressed")).toBe("true")
 	expect(root.querySelector("[data-sort=room]")?.getAttribute("aria-pressed")).toBe("true")
 	expect(root.querySelector("[data-dir=desc]")?.getAttribute("aria-pressed")).toBe("true")
@@ -178,6 +188,7 @@ test("apply lets the sheet go, then hands back the draft view", async () => {
 			owners: ["RI"],
 			usage: ["unused"],
 			states: ["credit"],
+			status: ["ready"],
 			sort: "room",
 			dir: "desc",
 			by: "limit",
@@ -201,6 +212,7 @@ test("Clear all resets the draft but keeps the search", async () => {
 			owners: ["KC"],
 			usage: ["used"],
 			states: ["owes"],
+			status: ["ready"],
 			sort: "name",
 			dir: "desc",
 			by: "holder",

@@ -12,8 +12,8 @@
 	import { roomLevel, roomNote, roomShare } from "#lib/ui/room-note"
 
 	/**
-	 * One card tile (DD-151): every list of cards -- Home's *Ready to use*, the add-a-card sheet
-	 * and the Cards page -- draws the same tile and fills its lines for the page. With an `href`
+	 * One card tile (DD-151): every list of cards -- the add-a-card sheet and the Cards page --
+	 * draws the same tile and fills its lines for the page. With an `href`
 	 * it is an `a.tile` that opens the card; without, a `button.tile`, the picker's toggle. Line 1
 	 * is `id) name` and the corner; line 2 the group's room and its word (`roomNote`), and the
 	 * aside; line 3 the facts. A rail along the bottom edge shows the group's used share, grey,

@@ -3,6 +3,7 @@ import {
 	CARDS_GROUPS,
 	CARDS_SORTS,
 	CARDS_STATES,
+	CARDS_STATUSES,
 	CARDS_USAGES,
 	type CardFilter,
 	type CardsGroup,
@@ -28,8 +29,8 @@ const known = (ids: readonly string[], values: string[]): string[] =>
 	[...new Set(values)].filter((value) => ids.includes(value))
 
 /**
- * The search and the `f.locations` and `f.owners` filters every list of cards shares (Cards,
- * Home's _Owed_ and _Ready to use_, RD-29). An `f.locations` is kept only when it is one of
+ * The search and the `f.locations` and `f.owners` filters every list of cards shares (Cards and
+ * Home's _Owed_, RD-29). An `f.locations` is kept only when it is one of
  * `locationIds`, and an `f.owners` when it is one of `ownerIds`, the stored records' ids.
  */
 export function readCardFilter(
@@ -52,10 +53,10 @@ export function writeCardFilter(p: URLSearchParams, filter: CardFilter): void {
 }
 
 /**
- * The Cards tab's state from `/cards?q=&f.locations=&f.owners=&f.usage=&f.states=&sort=&dir=&by=` (RD-29);
+ * The Cards tab's state from `/cards?q=&f.locations=&f.owners=&f.status=&f.usage=&f.states=&sort=&dir=&by=` (RD-29);
  * unknown values read as defaults, and a missing `dir` as the sort's own (`CARDS_DIRS`). An
  * `f.locations` is kept only when it is one of `locationIds`, an `f.owners` one of `ownerIds`;
- * `f.usage` and `f.states` read in `CARDS_USAGES`' and `CARDS_STATES`' order, once each.
+ * `f.status`, `f.usage` and `f.states` read in `CARDS_STATUSES`', `CARDS_USAGES`' and `CARDS_STATES`' order, once each.
  */
 export function readCardsView(
 	search: string,
@@ -67,20 +68,23 @@ export function readCardsView(
 	const field = CARDS_SORTS.includes(sort as CardsSort) ? (sort as CardsSort) : DEFAULT_CARDS_VIEW.sort
 	const usage = p.getAll("f.usage")
 	const states = p.getAll("f.states")
+	const status = p.getAll("f.status")
 	return {
 		...readCardFilter(p, locationIds, ownerIds),
 		usage: CARDS_USAGES.filter((value) => usage.includes(value)),
 		states: CARDS_STATES.filter((value) => states.includes(value)),
+		status: CARDS_STATUSES.filter((value) => status.includes(value)),
 		sort: field,
 		dir: readDir(p.get("dir"), field, CARDS_DIRS),
 		by: CARDS_GROUPS.includes(p.get("by") as CardsGroup) ? (p.get("by") as CardsGroup) : DEFAULT_CARDS_VIEW.by,
 	}
 }
 
-/** `""` for the defaults, else `?` and the fields that differ, `f.locations`, `f.owners`, `f.usage` and `f.states` repeated. */
+/** `""` for the defaults, else `?` and the fields that differ, `f.locations`, `f.owners`, `f.status`, `f.usage` and `f.states` repeated. */
 export function writeCardsView(view: CardsView): string {
 	const p = new URLSearchParams()
 	writeCardFilter(p, view)
+	for (const status of view.status) p.append("f.status", status)
 	for (const usage of view.usage) p.append("f.usage", usage)
 	for (const state of view.states) p.append("f.states", state)
 	if (view.sort !== DEFAULT_CARDS_VIEW.sort) p.set("sort", view.sort)

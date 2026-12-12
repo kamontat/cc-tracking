@@ -9,8 +9,8 @@ import CardTile from "#components/molecules/CardTile.svelte"
 import { setLocale } from "#lib/i18n/index"
 
 /**
- * One card tile (DD-151): `id) name` and its corner, the group's room and its word, the aside, the facts, and a rail in the group's use. The Cards page, Home's
- * *Ready to use* and the pickers fill it each their own way.
+ * One card tile (DD-151): `id) name` and its corner, the group's room and its word, the aside, the facts, and a rail in the group's use. The Cards page and the
+ * pickers fill it each their own way.
  */
 let mounted: ReturnType<typeof mount> | undefined
 
