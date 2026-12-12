@@ -30,6 +30,7 @@ test("round trip with repeated f.locations and f.owners", () => {
 		owners: ["KC", "RI"],
 		usage: [],
 		states: [],
+		status: [],
 		sort: "close",
 		dir: "desc",
 		by: "holder",
@@ -46,6 +47,25 @@ test("f.usage repeats, read in the usages' order once each; unknown ones are ign
 	expect(writeCardsView(view)).toBe("?f.usage=used&f.usage=unused")
 	expect(readCardsView("?f.usage=unused&f.usage=zzz&f.usage=used&f.usage=used", [])).toEqual(view)
 	expect(readCardsView("?f.usage=unused", []).usage).toEqual(["unused"])
+})
+
+test("f.usage keeps used and unused as before, with current and idle for the open statement", () => {
+	const view: CardsView = { ...DEFAULT_CARDS_VIEW, usage: ["current", "idle", "used", "unused"] }
+	expect(writeCardsView(view)).toBe("?f.usage=current&f.usage=idle&f.usage=used&f.usage=unused")
+	expect(readCardsView("?f.usage=unused&f.usage=idle&f.usage=used&f.usage=current", [])).toEqual(view)
+})
+
+test("f.status=ready survives a round trip; unknown ones are ignored", () => {
+	const view: CardsView = { ...DEFAULT_CARDS_VIEW, status: ["ready"] }
+	expect(writeCardsView(view)).toBe("?f.status=ready")
+	expect(readCardsView("?f.status=ready&f.status=zzz&f.status=ready", [])).toEqual(view)
+	expect(readCardsView("?f.status=zzz", []).status).toEqual([])
+})
+
+test("f.states=open survives a round trip", () => {
+	const view: CardsView = { ...DEFAULT_CARDS_VIEW, states: ["owes", "open"] }
+	expect(writeCardsView(view)).toBe("?f.states=owes&f.states=open")
+	expect(readCardsView("?f.states=open&f.states=owes", [])).toEqual(view)
 })
 
 test("f.states repeats, read in the states' order once each; unknown ones are ignored", () => {

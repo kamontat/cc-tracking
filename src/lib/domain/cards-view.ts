@@ -1,6 +1,7 @@
 import type { GroupRoom } from "#lib/domain/room"
-import type { Card, CardLedger, LimitGroup, PlainDate } from "#lib/domain/types"
+import type { Card, CardLedger, LimitGroup, LocationRecord, PlainDate } from "#lib/domain/types"
 
+import { canPurchase } from "#lib/domain/card"
 import { closeDateOf, dueDateOf } from "#lib/domain/cycle"
 import { compareDates, today as todayOf } from "#lib/domain/date"
 import { ledgerUrgency, nextBill } from "#lib/domain/ledger"
@@ -28,22 +29,31 @@ export const CARDS_DIRS: Record<CardsSort, SortDir> = {
 	used: "desc",
 }
 
-/** Whether a card has ever been used: `used` has at least one purchase, `unused` none. */
-export type CardsUsage = "used" | "unused"
+/**
+ * How a card has been used; a card is in two at once. `current`: a purchase on its open statement;
+ * `idle`: none there yet; `used`: a purchase on any statement, ever; `unused`: never one.
+ */
+export type CardsUsage = "current" | "idle" | "used" | "unused"
 
-export const CARDS_USAGES: readonly CardsUsage[] = ["used", "unused"]
+export const CARDS_USAGES: readonly CardsUsage[] = ["current", "idle", "used", "unused"]
 
 /**
- * Where a card's balance stands; a card can be in more than one. `owes`: it owes now; `overdue`
+ * Where a card's balance stands; a card can be in more than one. `owes`: it owes now; `open`: its
+ * open statement still has money left; `overdue`
  * and `soon`: its oldest unpaid bill is past due, or due within 7 days (`ledgerUrgency`, as on
  * _Owed_); `credit`: it holds credit.
  */
-export type CardsState = "owes" | "overdue" | "soon" | "credit"
+export type CardsState = "owes" | "open" | "overdue" | "soon" | "credit"
 
-export const CARDS_STATES: readonly CardsState[] = ["owes", "overdue", "soon", "credit"]
+export const CARDS_STATES: readonly CardsState[] = ["owes", "open", "overdue", "soon", "credit"]
+
+/** What a card can do now. `ready`: it can take a purchase (DR-12): unarchived, kept where purchases are taken. */
+export type CardsStatus = "ready"
+
+export const CARDS_STATUSES: readonly CardsStatus[] = ["ready"]
 
 /**
- * What narrows any list of cards (Cards, Home's _Owed_ and _Ready to use_, RD-29): the search,
+ * What narrows any list of cards (Cards and Home's _Owed_, RD-29): the search,
  * the places and the account holders. An empty list means "any".
  */
 export type CardFilter = {
@@ -52,8 +62,8 @@ export type CardFilter = {
 	owners: Owner[]
 }
 
-/** What narrows the Cards page: Cards' search, places and holders, whether a card was used, and its balance (any of each). */
-export type CardsFilter = CardFilter & { usage: CardsUsage[]; states: CardsState[] }
+/** What narrows the Cards page: Cards' search, places and holders, how a card was used, its balance and its status (any of each). */
+export type CardsFilter = CardFilter & { usage: CardsUsage[]; states: CardsState[]; status: CardsStatus[] }
 
 /** What the Cards page sections its cards by: place (the default), account holder, limit group, or not at all. */
 export type CardsGroup = "place" | "holder" | "limit" | "none"
@@ -71,6 +81,7 @@ export const DEFAULT_CARDS_VIEW: CardsView = {
 	owners: [],
 	usage: [],
 	states: [],
+	status: [],
 	sort: "card",
 	dir: "asc",
 	by: "place",
@@ -254,9 +265,15 @@ export function filterCards<T>(items: T[], cardOf: (item: T) => Card, groups: Li
 	})
 }
 
-/** `used` when any of the card's statements holds a purchase, paid off or not; else `unused`. */
-export function usageOf(ledger?: CardLedger): CardsUsage {
-	return ledger?.statements.some((s) => s.purchases.length > 0) ? "used" : "unused"
+/**
+ * The card's two `CardsUsage`s: `current` or `idle` by whether its open statement holds a purchase,
+ * then `used` or `unused` by whether any statement does, paid off or not.
+ */
+export function usagesOf(ledger?: CardLedger): CardsUsage[] {
+	const statements = ledger?.statements ?? []
+	const current = statements.some((s) => s.open && s.purchases.length > 0)
+	const used = statements.some((s) => s.purchases.length > 0)
+	return [current ? "current" : "idle", used ? "used" : "unused"]
 }
 
 /** Every `CardsState` the card's ledger is in today, in `CARDS_STATES`' order; none without a ledger. */
@@ -266,6 +283,7 @@ export function cardStates(ledger: CardLedger | undefined, today: PlainDate): Ca
 	const urgency = bill ? ledgerUrgency(bill, today) : null
 	return CARDS_STATES.filter((state) => {
 		if (state === "owes") return ledger.owed > 0
+		if (state === "open") return ledger.statements.some((s) => s.open && s.remaining > 0)
 		if (state === "credit") return ledger.credit > 0
 		return urgency === state
 	})
@@ -280,11 +298,13 @@ export function cardsResults(
 	today: PlainDate = todayOf(new Date()),
 	ledgers: ReadonlyMap<string, CardLedger> = new Map(),
 	ownerOrder?: readonly Owner[],
+	locations: LocationRecord[] = [],
 ): CardsResults {
 	// A card in no stored group is invalid data (RD-27): left out, like one kept at no stored place.
 	const matches = filterCards(cards, (c) => c, groups, view).filter((c) => {
 		const ledger = ledgers.get(c.id)
-		if (view.usage.length > 0 && !view.usage.includes(usageOf(ledger))) return false
+		if (view.status.includes("ready") && (c.archived || !canPurchase(c, locations))) return false
+		if (view.usage.length > 0 && !usagesOf(ledger).some((usage) => view.usage.includes(usage))) return false
 		return view.states.length === 0 || cardStates(ledger, today).some((state) => view.states.includes(state))
 	})
 	const compare = directed(sortKey(view.sort, rooms, today, ledgers), view.dir, byId)

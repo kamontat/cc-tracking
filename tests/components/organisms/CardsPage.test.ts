@@ -399,11 +399,26 @@ test("Usage and the used sort are applied from the sheet, kept in the address, a
 	await exit()
 	expect(address.now()).toBe("/cards?f.usage=used&sort=used&by=none")
 	expect(shownTiles()).toEqual(["B"])
-	expect(flat($('[data-chip="usage:used"]'))).toBe("Used ×")
+	expect(flat($('[data-chip="usage:used"]'))).toBe("Used before ×")
 	expect(flat($('[data-action="sort"]'))).toContain("Most used")
 	await press('[data-chip="usage:used"]')
 	expect(address.now()).toBe("/cards?sort=used&by=none")
 	expect(shownTiles()).toEqual(["B", "A"])
+})
+
+test("Ready to use keeps the unarchived cards kept where purchases are taken, as a chip in the address", async () => {
+	const { address } = await setup("/cards?by=none")
+	expect(shownTiles()).toEqual(["A", "B"])
+	await press('[data-action="filter"]')
+	await press('dialog [data-status="ready"]')
+	await press("dialog [data-action=apply]")
+	await exit()
+	expect(address.now()).toBe("/cards?f.status=ready&by=none")
+	expect(shownTiles()).toEqual(["A"])
+	expect($("details.archive")).toBeNull()
+	expect(flat($('[data-chip="status:ready"]'))).toBe("Ready to use ×")
+	await press('[data-chip="status:ready"]')
+	expect(address.now()).toBe("/cards?by=none")
 })
 
 test("the glance panels sum the shown cards, follow the filter, and each section heads its own totals", async () => {

@@ -76,7 +76,7 @@ const byId = (a: ReadyRow, b: ReadyRow): number => (a.card.id < b.card.id ? -1 :
 
 /**
  * A new array of the ready rows in `sort`'s order, ties by card id. Room, close and due run as
- * on _Ready to use_ (`sortReady`, DD-191); *least* puts the smallest 12-statement total first and
+ * in `sortReady` (DD-191); *least* puts the smallest 12-statement total first and
  * *idle* the card used longest ago, one never used first of all.
  */
 export function sortPick(rows: ReadyRow[], sort: PickSort, usage: Map<string, CardUsage>): ReadyRow[] {

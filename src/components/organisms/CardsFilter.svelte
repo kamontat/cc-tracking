@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { CardsState, CardsUsage, CardsView } from "#lib/domain/cards-view"
+	import type { CardsState, CardsStatus, CardsUsage, CardsView } from "#lib/domain/cards-view"
 	import type { LocationRecord, OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { SheetTab } from "#lib/ui/sheet-tab"
@@ -8,15 +8,23 @@
 
 	import FilterChips from "#components/molecules/FilterChips.svelte"
 	import CardListFilter from "#components/organisms/CardListFilter.svelte"
-	import { CARDS_DIRS, CARDS_SORTS, CARDS_STATES, CARDS_USAGES, DEFAULT_CARDS_VIEW } from "#lib/domain/cards-view"
+	import {
+		CARDS_DIRS,
+		CARDS_SORTS,
+		CARDS_STATES,
+		CARDS_STATUSES,
+		CARDS_USAGES,
+		DEFAULT_CARDS_VIEW,
+	} from "#lib/domain/cards-view"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { toggled } from "#lib/ui/toggle"
 
 	/**
 	 * The Cards page's filter sheet: the sheet every list of cards shares (`CardListFilter`) under
-	 * the heading *Filter cards*, with Cards' sorts and a *Usage* section (*Used*, *Not used*: a card
-	 * with a purchase or with none; neither or both is any) and a *Balance* section (*Owes*,
-	 * *Overdue*, *Due in 7 days*, *Has credit*; any of the picked ones).
+	 * the heading *Filter cards*, with Cards' sorts, a *Status* section (*Ready to use*: a card that
+	 * can take a purchase now), a *Usage* section (*Used this statement*, *Not used this statement*,
+	 * *Used before*, *Never used*) and a *Balance* section (*Owes*, *Owes this statement*, *Overdue*,
+	 * *Due in 7 days*, *Has credit*); in each, any of the picked ones, and none is any.
 	 * Only the apply button hands the draft back, once the sheet has slid away (`onapply`). Close,
 	 * Escape and the backdrop call `onclose`.
 	 */
@@ -50,6 +58,11 @@
 		return CARDS_USAGES.map((value) => ({ value, label: t(`cards.usage.${value}`) }))
 	})
 
+	const statusOptions = $derived.by(() => {
+		void lang
+		return CARDS_STATUSES.map((value) => ({ value, label: t(`cards.status.${value}`) }))
+	})
+
 	const stateOptions = $derived.by(() => {
 		void lang
 		return CARDS_STATES.map((value) => ({ value, label: t(`cards.state.${value}`) }))
@@ -75,6 +88,12 @@
 	{onapply}
 	{onclose}>
 	{#snippet filters(draft: CardsView, set: (patch: Partial<CardsView>) => void)}
+		<FilterChips
+			legend={tr("cards.filter.status")}
+			name="status"
+			options={statusOptions}
+			selected={draft.status}
+			ontoggle={(status: string) => set({ status: toggled(draft.status, status as CardsStatus) })} />
 		<FilterChips
 			legend={tr("cards.filter.usage")}
 			name="usage"

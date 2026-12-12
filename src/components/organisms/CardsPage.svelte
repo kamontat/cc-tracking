@@ -39,7 +39,7 @@
 	 * *Filter* and *+ Add card* at its end), the sort and group chips and the filter chips, the glance
 	 * panels over the shown cards (DD-210), then the results. The page's static head holds the title and the tabs (_Cards · Limits_, `PageTabs`);
 	 * the limit groups are the Limits tab's (`LimitsPage`). The view lives in the address
-	 * (`?q=&f.locations=&f.owners=&f.usage=&f.states=&sort=&dir=&by=`, RD-29), rewritten in place as it
+	 * (`?q=&f.locations=&f.owners=&f.status=&f.usage=&f.states=&sort=&dir=&by=`, RD-29), rewritten in place as it
 	 * changes. Everything here is the reader's data (PRD DD-172).
 	 *
 	 * A card opens in its detail panel (RD-23, `CardPanel`) at `?card=<id>`, beside the list from
@@ -146,6 +146,11 @@
 				label: ownerName(owner, data?.money.owners),
 				clear: () => change({ owners: view.owners.filter((o) => o !== owner) }),
 			})),
+			...view.status.map((status) => ({
+				key: `status:${status}`,
+				label: t(`cards.status.${status}`),
+				clear: () => change({ status: view.status.filter((s) => s !== status) }),
+			})),
 			...view.usage.map((usage) => ({
 				key: `usage:${usage}`,
 				label: t(`cards.usage.${usage}`),
@@ -175,7 +180,17 @@
 
 	const results = $derived(
 		data
-			? cardsResults(data.money.cards, data.money.groups, data.rooms, view, order, now, data.money.ledgers, ownerOrder)
+			? cardsResults(
+					data.money.cards,
+					data.money.groups,
+					data.rooms,
+					view,
+					order,
+					now,
+					data.money.ledgers,
+					ownerOrder,
+					data.money.locations,
+				)
 			: null,
 	)
 
@@ -198,8 +213,17 @@
 
 	const countFor = (draft: CardsView) =>
 		data
-			? cardsResults(data.money.cards, data.money.groups, data.rooms, draft, order, now, data.money.ledgers, ownerOrder)
-					.count
+			? cardsResults(
+					data.money.cards,
+					data.money.groups,
+					data.rooms,
+					draft,
+					order,
+					now,
+					data.money.ledgers,
+					ownerOrder,
+					data.money.locations,
+				).count
 			: 0
 
 	const groupLabel = $derived.by(() => {
