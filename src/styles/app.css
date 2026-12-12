@@ -135,6 +135,17 @@ a:any-link:hover {
 	margin-inline-start: auto;
 }
 
+/* Experiments (DD-231): `BaseLayout`'s boot stamps `data-experiments` on the root while the switch
+   is on. An experiment's tab and page (`data-experiment`) show only then; the note that says how to
+   turn it on (`data-experiment-off`) only while it is off. */
+:root:not([data-experiments]) [data-experiment] {
+	display: none;
+}
+
+:root[data-experiments] [data-experiment-off] {
+	display: none;
+}
+
 /* Developer mode is on this visit (DD-229): a danger pill after the date, linking to its switch.
    The wrapper and the island step aside, so an off mark leaves no gap in the run. */
 .site-header__dev {

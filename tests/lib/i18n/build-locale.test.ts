@@ -25,6 +25,7 @@ test("an island's built frame reads English, like the static copy beside it", as
 		"Backup",
 		"Your data",
 		"Reset",
+		"Experiments",
 		"Developer",
 		"About",
 	])

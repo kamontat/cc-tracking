@@ -13,6 +13,7 @@ import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 import { SEED_KEY } from "#lib/storage/seed-locations"
 import { exportBackup, parseAnyBackup } from "#lib/storage/transfer-backup"
 import { developerMode, setDeveloperMode } from "#lib/ui/developer-mode.svelte"
+import { experiments } from "#lib/ui/experiments.svelte"
 import { fakeHistory } from "../../lib/ui/fake-history"
 
 /**
@@ -141,7 +142,7 @@ test("lays the sections out in two columns: display, locations and owners, and b
 	expect(
 		[...root.querySelectorAll('[data-section="locations"] .set > .set-row')].map((r) => r.getAttribute("data-row")),
 	).toEqual(["locations", "owners"])
-	expect(sectionsIn(root, "side")).toEqual(["data", "reset", "developer", "about"])
+	expect(sectionsIn(root, "side")).toEqual(["data", "reset", "experiments", "developer", "about"])
 	for (const section of root.querySelectorAll("section.set-section")) {
 		expect(section.querySelector(":scope > h2")).not.toBeNull()
 		expect(section.querySelector(":scope > .set")).not.toBeNull()
@@ -154,7 +155,16 @@ test("names each section in the chosen language", async () => {
 	const root = await show()
 
 	const headings = () => [...root.querySelectorAll("section.set-section > h2")].map((h) => h.textContent?.trim())
-	expect(headings()).toEqual(["Display", "Locations and owners", "Backup", "Your data", "Reset", "Developer", "About"])
+	expect(headings()).toEqual([
+		"Display",
+		"Locations and owners",
+		"Backup",
+		"Your data",
+		"Reset",
+		"Experiments",
+		"Developer",
+		"About",
+	])
 	setLocale("th")
 	flushSync()
 	expect(headings()).not.toContain("Backup")
@@ -373,6 +383,44 @@ test("Developer mode is a switch, off by default, that turns on and off for this
 	await press(row(root, "developer-mode"))
 	expect(row(root, "developer-mode").getAttribute("aria-checked")).toBe("false")
 	expect(developerMode.on).toBe(false)
+})
+
+test("Experiments is a switch, off by default, remembered in this browser and kept by a reset", async () => {
+	const repo = await populated(new InMemoryRepository())
+	const settings = await repo.getSettings()
+	const root = await show(repo)
+	const toggle = row(root, "experiments")
+
+	expect(toggle.getAttribute("role")).toBe("switch")
+	expect(toggle.getAttribute("aria-checked")).toBe("false")
+	expect(flat(toggle)).toContain("Experiments")
+	expect(flat(toggle)).toContain("Off")
+
+	await press(toggle)
+	expect(row(root, "experiments").getAttribute("aria-checked")).toBe("true")
+	expect(flat(row(root, "experiments"))).toContain("On")
+	expect(experiments.on).toBe(true)
+	expect(localStorage.getItem("cc:experiments")).toBe("on")
+	expect(document.documentElement.hasAttribute("data-experiments")).toBe(true)
+	// A device preference, like the theme: never in the stored settings or a backup.
+	expect(await repo.getSettings()).toEqual(settings)
+
+	// Like the theme, _Delete all data_ leaves it as it is.
+	await click(root, "reset")
+	await click(root, "delete-everything")
+	expect(row(root, "experiments").getAttribute("aria-checked")).toBe("true")
+	expect(localStorage.getItem("cc:experiments")).toBe("on")
+
+	await press(row(root, "experiments"))
+	expect(row(root, "experiments").getAttribute("aria-checked")).toBe("false")
+	expect(experiments.on).toBe(false)
+	expect(document.documentElement.hasAttribute("data-experiments")).toBe(false)
+})
+
+test("Experiments shows on when the page opens with it stored on", async () => {
+	localStorage.setItem("cc:experiments", "on")
+	const root = await show(new InMemoryRepository())
+	expect(row(root, "experiments").getAttribute("aria-checked")).toBe("true")
 })
 
 test("Developer mode shows on when the page opens while it is already on this visit", async () => {

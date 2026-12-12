@@ -94,3 +94,25 @@ test("a failing location never breaks the page", async () => {
 	).not.toThrow()
 	expect(root.getAttribute("data-theme")).toBe("dark")
 })
+
+const runExperiments = (text: string, getItem: () => string | null) => {
+	const root = document.createElement("html")
+	new Function("localStorage", "document", "location", text)({ getItem }, { documentElement: root }, { hostname: "x" })
+	return root.hasAttribute("data-experiments")
+}
+
+// Experiments (DD-231) are stamped before paint, so an experiment's tab never flashes in or out.
+test("stored Experiments are stamped before paint, as readExperiments() reads them", async () => {
+	const text = await bootText()
+	expect(runExperiments(text, () => "on")).toBe(true)
+	for (const saved of ["off", "yes", null])
+		expect(
+			runExperiments(text, () => saved),
+			String(saved),
+		).toBe(false)
+	expect(
+		runExperiments(text, () => {
+			throw new Error("SecurityError")
+		}),
+	).toBe(false)
+})

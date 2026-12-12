@@ -70,6 +70,27 @@ describe("PageTabs", () => {
 		expect(rule("\\.page-tabs__title")).toMatch(/flex: none/)
 	})
 
+	test("marks an experiment's tab, which the global CSS hides while Experiments is off (DD-231)", async () => {
+		const doc = parseHtml(
+			await (await createContainer()).renderToString(PageTabs, {
+				props: {
+					title: "nav.transactions",
+					label: "tx.tabs",
+					tabs: [
+						{ href: "/transactions", label: "tx.tab.ledger" },
+						{ href: "/transactions/trends", label: "tx.tab.trends", experiment: true },
+					],
+					current: "/transactions",
+				},
+			}),
+		)
+		const links = [...doc.querySelectorAll("nav a")]
+		expect(links.map((a) => a.hasAttribute("data-experiment"))).toEqual([false, true])
+		const app = await readFile("src/styles/app.css", "utf8")
+		expect(app).toMatch(/:root:not\(\[data-experiments\]\) \[data-experiment\] \{\s*display: none;/)
+		expect(app).toMatch(/:root\[data-experiments\] \[data-experiment-off\] \{\s*display: none;/)
+	})
+
 	test("holds nothing in the nav but the links", async () => {
 		const nav = (await render("/cards")).querySelector("nav")
 		expect([...(nav?.children ?? [])].every((child) => child.tagName === "A")).toBe(true)

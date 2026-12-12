@@ -4,6 +4,7 @@ import { resetLocale } from "#lib/i18n/index"
 import { MIGRATION_KEY } from "#lib/storage/migrate-locations"
 import { SEED_KEY } from "#lib/storage/seed-locations"
 import { setDeveloperMode } from "#lib/ui/developer-mode.svelte"
+import { applyExperiments } from "#lib/ui/experiments.svelte"
 
 /**
  * Runs before every test in the suite, in every file: the locale singleton and
@@ -21,6 +22,8 @@ beforeEach(() => {
 	} catch {
 		// A blocked or unavailable store is exercised deliberately by some tests.
 	}
+	// Experiments is read from the store into module memory; read it again from the empty store.
+	applyExperiments()
 })
 
 /**

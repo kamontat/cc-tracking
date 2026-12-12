@@ -90,6 +90,22 @@ describe("group colour tokens", () => {
 	})
 })
 
+// The Trends charts (DD-232): purchases orange, payments blue, a pair that stays apart for
+// colour-blind readers (unlike red and green), each 3:1 against the surface in every theme.
+describe("chart series tokens", () => {
+	for (const [label, body] of Object.entries(blocks)) {
+		test(`${label} defines purchases and payments, readable on the surface`, () => {
+			const surface = (value(body, "surface") ?? value(blocks.light, "surface")) as string
+			const darkSurface = value(blocks["dark (system)"], "surface") as string
+			for (const name of ["chart-buy", "chart-pay"]) {
+				const hex = value(body, name)
+				expect(hex, name).toMatch(/^#[0-9a-f]{6}$/)
+				expect(contrast(hex as string, label === "light" ? surface : darkSurface)).toBeGreaterThanOrEqual(3)
+			}
+		})
+	}
+})
+
 test("every token in tokens.css is used somewhere", async () => {
 	let source = ""
 	for await (const path of glob("src/**/*.{css,astro,svelte,ts}")) source += await readFile(path, "utf8")

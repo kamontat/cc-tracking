@@ -70,6 +70,13 @@ describe("readRecord", () => {
 		expect(isRecordId("limit", "any-uuid")).toBe(true)
 		expect(isRecordId("list", "")).toBe(false)
 	})
+
+	test("a period is a real YYYY-MM, as the Trends tab opens a month (DD-232)", () => {
+		expect(readRecord("?period=2026-11", ["card", "period"])).toEqual({ kind: "period", id: "2026-11" })
+		expect(readRecord("?period=2026-13", ["card", "period"])).toBeNull()
+		expect(readRecord("?period=nov", ["card", "period"])).toBeNull()
+		expect(readRecord("?period=2026-11&card=5", ["card", "period"])).toEqual({ kind: "card", id: "5" })
+	})
 })
 
 describe("withRecord", () => {

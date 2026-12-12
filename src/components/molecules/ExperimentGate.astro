@@ -1,0 +1,37 @@
+---
+import { en } from "#lib/i18n/en"
+
+/**
+ * An experiment's page body (DD-231): while Experiments is off, a note saying so and linking to
+ * its switch in Settings; while it is on, the slot. Static: app.css shows one or the other from
+ * `<html data-experiments>`, which the boot script stamps before paint, so neither flashes. The
+ * slot stays in the document while hidden; its island still mounts.
+ */
+---
+
+<p class="experiment-note" data-experiment-off>
+	<span data-i18n="experiment.off">{en["experiment.off"]}</span>
+	<a class="btn" data-variant="quiet" href="/settings" data-i18n="experiment.offLink">{en["experiment.offLink"]}</a>
+</p>
+<div class="experiment-gate" data-experiment><slot /></div>
+
+<style>
+	.experiment-note {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--cc-space-3);
+		align-items: center;
+		justify-content: space-between;
+		margin: 0;
+		padding: var(--cc-space-4);
+		color: var(--cc-text-muted);
+		background: var(--cc-surface);
+		border: var(--cc-border-width) solid var(--cc-border);
+		border-radius: var(--cc-radius-md);
+	}
+
+	/* Steps aside, so the island lays out as the page's own child. */
+	.experiment-gate {
+		display: contents;
+	}
+</style>
