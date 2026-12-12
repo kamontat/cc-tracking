@@ -44,7 +44,8 @@
 
 	/**
 	 * The Settings page's island (RD-19): its sections in `.set` panels, Display, Locations and
-	 * owners and Backup in the main column, Your data, Reset and About beside them from 900px. The
+	 * owners, Experiments and Developer in the main column, Your data, Backup, Reset and About
+	 * beside them from 900px (CD-11). The
 	 * Locations and Owners rows each open their editor in the detail panel beside the page
 	 * (`?panel=locations`, `?panel=owners`, RD-17, RD-30), whose writes sum the rows up again; the
 	 * Data summary row opens what the store holds (`?panel=data`, RD-31). Display and About come in as slots, since they need none of the reader's data; the rest reads or writes the store,
@@ -376,6 +377,70 @@
 					</a>
 				</div>
 			</section>
+			<section class="set-section" data-section="experiments">
+				<h2>{tr("settings.experiments.title")}</h2>
+				<div class="set">
+					{#each EXPERIMENTS as name (name)}
+						{@const on = experiments.on(name)}
+						<button
+							class="set-row"
+							type="button"
+							role="switch"
+							data-row="experiment-{name}"
+							aria-checked={on ? "true" : "false"}
+							onclick={() => setExperiment(name, !on)}>
+							<span class="set-row__text"
+								>{tr(`settings.experiments.${name}`)}<small class="set-row__sub"
+									>{tr(`settings.experiments.${name}.hint`)}</small
+								></span
+							>
+							<span class="set-row__action" data-variant={on ? undefined : "quiet"}
+								>{tr(on ? "settings.developer.on" : "settings.developer.off")}</span
+							>
+						</button>
+					{/each}
+				</div>
+			</section>
+			<section class="set-section" data-section="developer">
+				<h2>{tr("settings.developer.title")}</h2>
+				<div class="set">
+					<button
+						class="set-row"
+						type="button"
+						role="switch"
+						data-row="developer-mode"
+						aria-checked={developerMode.on ? "true" : "false"}
+						disabled={!repo}
+						onclick={onDeveloper}>
+						<span class="set-row__text"
+							>{tr("settings.developer.mode")}<small class="set-row__sub">{tr("settings.developer.hint")}</small></span
+						>
+						<span class="set-row__action" data-variant={developerMode.on ? "danger" : "quiet"}
+							>{tr(developerMode.on ? "settings.developer.on" : "settings.developer.off")}</span
+						>
+					</button>
+				</div>
+			</section>
+		</div>
+		<div class="settings-grid__side">
+			<section class="set-section" data-section="data">
+				<h2>{tr("settings.data.title")}</h2>
+				<div class="set">
+					<a
+						class="set-row"
+						data-row="data"
+						href="/settings?panel=data"
+						aria-current={current === "data" ? "true" : undefined}
+						onclick={onRow("data")}>
+						<span class="set-row__text set-row__text--grow"
+							>{tr("settings.data.open")}<small class="set-row__sub">{dataLine}</small>{#if dataUse}
+								<StorageMeter share={dataUse.share} level={dataUse.level} label={dataMeterLabel} />
+							{/if}</span
+						>
+						<span class="set-row__chev" aria-hidden="true">›</span>
+					</a>
+				</div>
+			</section>
 			<section class="set-section" data-section="backup">
 				<h2>{tr("backup.title")}</h2>
 				<div class="set">
@@ -419,26 +484,6 @@
 							openSheet = null
 						}} />
 				{/if}
-			</section>
-		</div>
-		<div class="settings-grid__side">
-			<section class="set-section" data-section="data">
-				<h2>{tr("settings.data.title")}</h2>
-				<div class="set">
-					<a
-						class="set-row"
-						data-row="data"
-						href="/settings?panel=data"
-						aria-current={current === "data" ? "true" : undefined}
-						onclick={onRow("data")}>
-						<span class="set-row__text set-row__text--grow"
-							>{tr("settings.data.open")}<small class="set-row__sub">{dataLine}</small>{#if dataUse}
-								<StorageMeter share={dataUse.share} level={dataUse.level} label={dataMeterLabel} />
-							{/if}</span
-						>
-						<span class="set-row__chev" aria-hidden="true">›</span>
-					</a>
-				</div>
 			</section>
 			<section class="set-section" data-section="reset">
 				<h2>{tr("reset.title")}</h2>
@@ -492,50 +537,6 @@
 							openSheet = null
 						}} />
 				{/if}
-			</section>
-			<section class="set-section" data-section="experiments">
-				<h2>{tr("settings.experiments.title")}</h2>
-				<div class="set">
-					{#each EXPERIMENTS as name (name)}
-						{@const on = experiments.on(name)}
-						<button
-							class="set-row"
-							type="button"
-							role="switch"
-							data-row="experiment-{name}"
-							aria-checked={on ? "true" : "false"}
-							onclick={() => setExperiment(name, !on)}>
-							<span class="set-row__text"
-								>{tr(`settings.experiments.${name}`)}<small class="set-row__sub"
-									>{tr(`settings.experiments.${name}.hint`)}</small
-								></span
-							>
-							<span class="set-row__action" data-variant={on ? undefined : "quiet"}
-								>{tr(on ? "settings.developer.on" : "settings.developer.off")}</span
-							>
-						</button>
-					{/each}
-				</div>
-			</section>
-			<section class="set-section" data-section="developer">
-				<h2>{tr("settings.developer.title")}</h2>
-				<div class="set">
-					<button
-						class="set-row"
-						type="button"
-						role="switch"
-						data-row="developer-mode"
-						aria-checked={developerMode.on ? "true" : "false"}
-						disabled={!repo}
-						onclick={onDeveloper}>
-						<span class="set-row__text"
-							>{tr("settings.developer.mode")}<small class="set-row__sub">{tr("settings.developer.hint")}</small></span
-						>
-						<span class="set-row__action" data-variant={developerMode.on ? "danger" : "quiet"}
-							>{tr(developerMode.on ? "settings.developer.on" : "settings.developer.off")}</span
-						>
-					</button>
-				</div>
 			</section>
 			<section class="set-section" data-section="about">
 				<h2>{tr("about.title")}</h2>
