@@ -21,12 +21,12 @@ test("an island's built frame reads English, like the static copy beside it", as
 	const doc = parseHtml(await (await createContainer()).renderToString(SettingsPanels))
 	expect([...doc.querySelectorAll("section.set-section > h2")].map((h) => h.textContent?.trim())).toEqual([
 		"Display",
-		"Your data",
 		"Locations and owners",
-		"Backup",
 		"Experiments",
-		"Reset",
 		"Developer",
+		"Your data",
+		"Backup",
+		"Reset",
 		"About",
 	])
 })
