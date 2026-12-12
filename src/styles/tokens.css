@@ -124,6 +124,12 @@
 	--cc-chart-height: 5rem;
 	--cc-usage-open-opacity: 0.45;
 
+	/* The Trends charts (DD-232): their plot's height, the room at its start for the axis labels,
+	   and the widest a month's bar grows. */
+	--cc-trend-height: 11rem;
+	--cc-trend-axis: 2.75rem;
+	--cc-trend-bar-max: 1.25rem;
+
 	/* How wide an opened row's sentence wants to be before its buttons drop under it. */
 	--cc-foot-say: 18rem;
 
@@ -198,6 +204,9 @@
 	--cc-danger-surface: #f8e2e0;
 	/* 4.9:1 on --cc-surface-sunken, clearing AA's 4.5:1 for normal text. */
 	--cc-success: #2f7457;
+	/* The Trends charts (DD-232): purchases orange, payments blue, apart for colour-blind readers. */
+	--cc-chart-buy: #c0592f;
+	--cc-chart-pay: #3552b8;
 	/* Dark enough to stay readable on its own tint, not only on the surface. */
 	--cc-warning: #95591a;
 	--cc-warning-surface: #fbecd9;
@@ -299,6 +308,8 @@
 		--cc-danger: #ef8a86;
 		--cc-danger-surface: #3b1e1d;
 		--cc-success: #8ed7b4;
+		--cc-chart-buy: #d0703f;
+		--cc-chart-pay: #6f8ff0;
 		--cc-warning: #e7a55e;
 		--cc-warning-surface: #3a2a18;
 
@@ -371,6 +382,8 @@
 	--cc-danger: #ef8a86;
 	--cc-danger-surface: #3b1e1d;
 	--cc-success: #8ed7b4;
+	--cc-chart-buy: #d0703f;
+	--cc-chart-pay: #6f8ff0;
 	--cc-warning: #e7a55e;
 	--cc-warning-surface: #3a2a18;
 

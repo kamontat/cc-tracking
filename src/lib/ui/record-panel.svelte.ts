@@ -33,9 +33,10 @@ import { t } from "#lib/i18n/index"
 
 /**
  * The kinds of record with a panel, in the order their keys win (`card` first); `panel` is
- * Settings', `day` the _Owed_ tab's (a date, or `late` for the money already late).
+ * Settings', `day` the _Owed_ tab's (a date, or `late` for the money already late), `period` the
+ * _Trends_ tab's (`YYYY-MM`, DD-232).
  */
-export const RECORD_KINDS = ["card", "limit", "list", "day", "panel"] as const
+export const RECORD_KINDS = ["card", "limit", "list", "day", "period", "panel"] as const
 
 export type RecordKind = (typeof RECORD_KINDS)[number]
 
@@ -58,6 +59,7 @@ export const LATE_DAY = "late"
 export function isRecordId(kind: RecordKind, id: string): boolean {
 	if (kind === "card") return isCardId(id)
 	if (kind === "day") return id === LATE_DAY || isValidDate(id)
+	if (kind === "period") return /^\d{4}-(0[1-9]|1[0-2])$/.test(id)
 	return id !== ""
 }
 

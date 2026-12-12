@@ -35,6 +35,7 @@
 		summaryRows,
 	} from "#lib/ui/data-summary"
 	import { developerMode, setDeveloperMode } from "#lib/ui/developer-mode.svelte"
+	import { applyExperiments, EXPERIMENTS, experiments, setExperiment } from "#lib/ui/experiments.svelte"
 	import { createPageState } from "#lib/ui/page-state"
 	import { countsText } from "#lib/ui/record-counts"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
@@ -321,6 +322,8 @@
 		const unsubscribe = subscribe(() => {
 			lang = getLocale()
 		})
+		// The switch as stored now: another tab may have changed it since this module loaded.
+		applyExperiments()
 		const stopPanel = panel.start()
 		void (async () => {
 			const opened = await openOnce()
@@ -489,6 +492,30 @@
 							openSheet = null
 						}} />
 				{/if}
+			</section>
+			<section class="set-section" data-section="experiments">
+				<h2>{tr("settings.experiments.title")}</h2>
+				<div class="set">
+					{#each EXPERIMENTS as name (name)}
+						{@const on = experiments.on(name)}
+						<button
+							class="set-row"
+							type="button"
+							role="switch"
+							data-row="experiment-{name}"
+							aria-checked={on ? "true" : "false"}
+							onclick={() => setExperiment(name, !on)}>
+							<span class="set-row__text"
+								>{tr(`settings.experiments.${name}`)}<small class="set-row__sub"
+									>{tr(`settings.experiments.${name}.hint`)}</small
+								></span
+							>
+							<span class="set-row__action" data-variant={on ? undefined : "quiet"}
+								>{tr(on ? "settings.developer.on" : "settings.developer.off")}</span
+							>
+						</button>
+					{/each}
+				</div>
 			</section>
 			<section class="set-section" data-section="developer">
 				<h2>{tr("settings.developer.title")}</h2>

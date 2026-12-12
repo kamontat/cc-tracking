@@ -13,7 +13,8 @@ runs the other way.
 Keys marked _repeated_ may appear more than once (`?f.cards=a&f.cards=b`). Pages that rewrite their
 own address leave a key out while it holds its default, so the bare path is the default view.
 
-Tabs are paths, the open record is in the query (`card`, `limit`, `list`; Settings' `panel`),
+Tabs are paths, the open record is in the query (`card`, `limit`, `list`; _Owed_'s `day`,
+_Trends_' `period`, Settings' `panel`),
 filters are prefixed `f.` and search is `q` (PRD RD-22 to RD-29).
 
 ## Home
@@ -68,7 +69,8 @@ Back returns to the day. No day is open at first. Example:
 ### `/ready`
 
 _Ready to use_: every card that can take a purchase now, as card tiles, under Cards' control row
-and _Filter · Sort · Group_ sheet.
+and _Filter · Sort · Group_ sheet. An experiment (`ready`, DD-231): while its switch is off, the tab is
+hidden and the page says so, linking to `/settings`.
 
 | Key           | Values                             | Default | Notes                                                                                                |
 | ------------- | ---------------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
@@ -86,9 +88,10 @@ default left out, keeping `card`; a tile pushes `card`. Example:
 
 ## Transactions
 
-Two tabs, each its own page (RD-22): _Ledger_ at `/transactions` and _Lists_ at
-`/transactions/lists`, under the page title on every width. The tab bar lights Transactions for
-both, and for the list pages under `/transactions/lists/`. A filter takes `f.` (RD-29).
+Three tabs, each its own page (RD-22): _Ledger_ at `/transactions`, _Lists_ at
+`/transactions/lists` and, while its experiment switch is on (DD-231), _Trends_ at `/transactions/trends`,
+under the page title on every width. The tab bar lights Transactions for all of them, and for the
+list pages under `/transactions/lists/`. A filter takes `f.` (RD-29).
 
 ### `/transactions`
 
@@ -172,6 +175,30 @@ now the builder (each with `location.replace`). ‹ leads to the Lists tab.
 The reply's card sheet is not in the address either: opening a card's row pushes an entry with
 the address unchanged, so Back closes it; the card before or after changes nothing in history;
 _Done_ and Close step back over its entry.
+
+### `/transactions/trends`
+
+_Trends_ (DD-232), an experiment (DD-231): purchases, payments and what the cards owed, month by
+month, under the glance, as two charts. Cards' search and _Filter_, with no sort and no group. A
+month opens in the detail panel, as a day does on `/owed`. While its switch (`trends`) is off, the tab is
+hidden and the page says so, linking to `/settings`.
+
+| Key           | Values                            | Default               | Notes                                                                                                                     |
+| ------------- | --------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `q`           | text                              | empty                 | Search: the card's id, name, last 4 or comment, as on `/cards`.                                                           |
+| `f.locations` | stored location id, _repeated_    | any                   | Only cards kept there. An id with no stored location is dropped.                                                          |
+| `f.owners`    | stored owner id, _repeated_       | any                   | Only cards held by them, as on `/owed`.                                                                                   |
+| `f.range`     | `3`, `6`, `12`, `all`             | `12`                  | How many months, this one last; `all` runs from the first month with a purchase or a paid payment.                        |
+| `f.shows`     | `purchase`, `payment`, _repeated_ | `purchase`, `payment` | What the glance and the bars show. Written only when one is left out. None reads as the default.                          |
+| `period`      | `YYYY-MM`                         | none                  | Opens the month's panel (its cards, _Open in Ledger_). An invalid value opens nothing, and the key goes.                  |
+| `card`        | card id                           | none                  | Opens the card's panel (a card in a month's panel). Wins over `period`. An invalid id or a card not stored opens nothing. |
+
+A search or filter change rewrites the address (`replaceState`), keys at their default left out,
+keeping the open `period` or `card`. A month in either chart opens the panel the way a day does on
+`/owed`: pushing `period` from nothing, rewriting it when a panel is open; pressing the open month
+again, or ×, closes it. A card in the panel pushes `?card=<id>` in place of `period`, so Back
+returns to the month. _Open in Ledger_ goes to `/transactions?f.range=custom&f.from=<start>&f.to=<end>`.
+Example: `/transactions/trends?f.range=6&f.owners=KC&period=2026-11`.
 
 ## Cards
 

@@ -42,6 +42,7 @@ test("src/pages has every page", () => {
 		"transactions/lists.astro",
 		"transactions/lists/edit.astro",
 		"transactions/lists/new.astro",
+		"transactions/trends.astro",
 	])
 })
 
@@ -138,6 +139,7 @@ test("each page keeps the width it asks for", async () => {
 		"transactions/lists.astro": "page",
 		"transactions/lists/edit.astro": "page page--narrow",
 		"transactions/lists/new.astro": "page page--narrow",
+		"transactions/trends.astro": "page",
 	})
 })
 
@@ -163,6 +165,7 @@ test("each page marks its place in both navs, and none has a floating + New (it 
 		"transactions/lists.astro": "transactions",
 		"transactions/lists/edit.astro": "transactions",
 		"transactions/lists/new.astro": "transactions",
+		"transactions/trends.astro": "transactions",
 	})
 })
 
@@ -187,17 +190,22 @@ test("Cards and Limits head the page with the title and the Cards · Limits tabs
 	}
 })
 
-test("Ledger and Lists head the page with the title and the Ledger · Lists tabs, the one on show marked", async () => {
+test("Ledger, Lists and Trends head the page with the title and the Transactions tabs, the one on show marked", async () => {
 	for (const [page, current, island] of [
 		["transactions.astro", "/transactions", "TransactionsPage"],
 		["transactions/lists.astro", "/transactions/lists", "ListsPage"],
+		["transactions/trends.astro", "/transactions/trends", "TrendsPage"],
 	] as const) {
 		const doc = parseHtml(await render(page))
 		const main = doc.querySelector("main#page")
 		expect(main?.querySelector(".page-tabs h1")?.getAttribute("data-i18n"), page).toBe("nav.transactions")
 		expect(main?.querySelector(".page-tabs nav")?.getAttribute("data-i18n-aria-label")).toBe("tx.tabs")
 		const links = [...(main?.querySelectorAll(".page-tabs nav a") ?? [])]
-		expect(links.map((a) => a.getAttribute("href"))).toEqual(["/transactions", "/transactions/lists"])
+		expect(links.map((a) => a.getAttribute("href"))).toEqual([
+			"/transactions",
+			"/transactions/lists",
+			"/transactions/trends",
+		])
 		expect(main?.querySelector('.page-tabs nav a[aria-current="page"]')?.getAttribute("href"), page).toBe(current)
 		expect(main?.firstElementChild?.classList.contains("page-tabs")).toBe(true)
 		expect(await source(page)).toContain(`<${island} client:load`)
@@ -224,8 +232,28 @@ test("Needs you, Owed and Ready to use head the page with the title and Home's t
 		expect(main?.querySelector(".page-tabs nav")?.getAttribute("data-i18n-aria-label")).toBe("home.tabs")
 		const links = [...(main?.querySelectorAll(".page-tabs nav a") ?? [])]
 		expect(links.map((a) => a.getAttribute("href"))).toEqual(["/", "/owed", "/ready"])
+		expect(links.map((a) => a.getAttribute("data-experiment"))).toEqual([null, null, "ready"])
 		expect(main?.querySelector('.page-tabs nav a[aria-current="page"]')?.getAttribute("href"), page).toBe(current)
 		expect(main?.firstElementChild?.classList.contains("page-tabs")).toBe(true)
 		expect(await source(page)).toContain(`<${island} client:load`)
 	}
 })
+
+// Experiments (DD-231): Ready to use and Trends each show only while their own switch is on;
+// otherwise a note links to it.
+test.each([
+	["ready.astro", "ready"],
+	["transactions/trends.astro", "trends"],
+])("%s is the %s experiment, its island behind the gate", async (page, name) => {
+	const main = parseHtml(await render(page)).querySelector("main#page")
+	expect(main?.querySelector(`[data-experiment-off="${name}"] a`)?.getAttribute("href")).toBe("/settings")
+	expect(main?.querySelector(`[data-experiment="${name}"] astro-island`)).not.toBeNull()
+	expect(main?.querySelector('.page-tabs nav a[aria-current="page"]')?.getAttribute("data-experiment")).toBe(name)
+})
+
+test.each(["index.astro", "owed.astro", "transactions.astro", "cards.astro", "settings.astro"])(
+	"%s is no experiment",
+	async (page) => {
+		expect(parseHtml(await render(page)).querySelector("main#page [data-experiment-off]")).toBeNull()
+	},
+)

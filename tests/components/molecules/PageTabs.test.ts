@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest"
 
 import PageTabs from "#components/molecules/PageTabs.astro"
 import { en } from "#lib/i18n/en"
+import { EXPERIMENTS } from "#lib/ui/experiments.svelte"
 import { createContainer, parseHtml } from "../../container"
 
 const TABS = [
@@ -68,6 +69,32 @@ describe("PageTabs", () => {
 		expect(rule("nav")).toMatch(/scrollbar-width: none/)
 		expect(rule("\\.page-tabs__title")).toMatch(/font-size: var\(--cc-text-xl\)/)
 		expect(rule("\\.page-tabs__title")).toMatch(/flex: none/)
+	})
+
+	test("marks an experiment's tab by name, which the global CSS hides while that one is off (DD-231)", async () => {
+		const doc = parseHtml(
+			await (await createContainer()).renderToString(PageTabs, {
+				props: {
+					title: "nav.transactions",
+					label: "tx.tabs",
+					tabs: [
+						{ href: "/transactions", label: "tx.tab.ledger" },
+						{ href: "/transactions/trends", label: "tx.tab.trends", experiment: "trends" },
+					],
+					current: "/transactions",
+				},
+			}),
+		)
+		const links = [...doc.querySelectorAll("nav a")]
+		expect(links.map((a) => a.getAttribute("data-experiment"))).toEqual([null, "trends"])
+	})
+
+	test.each(EXPERIMENTS)("app.css hides %s, and its off note, each on its own switch", async (name) => {
+		const app = await readFile("src/styles/app.css", "utf8")
+		const hide = app.match(/([^{}]*)\{\s*display: none;\s*\}/g) ?? []
+		const hides = (selector: string) => hide.some((rule) => rule.includes(selector))
+		expect(hides(`:root:not([data-experiments~="${name}"]) [data-experiment="${name}"]`)).toBe(true)
+		expect(hides(`:root[data-experiments~="${name}"] [data-experiment-off="${name}"]`)).toBe(true)
 	})
 
 	test("holds nothing in the nav but the links", async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
 
+import { DEFAULT_TRENDS_VIEW } from "#lib/domain/trends"
 import {
 	DEFAULT_LEDGER_VIEW,
 	DEFAULT_LISTS_VIEW,
@@ -9,9 +10,47 @@ import {
 	type ListsView,
 	readLedgerView,
 	readListsView,
+	readTrendsView,
+	TRENDS_ADDRESS,
+	trendsLedgerLink,
 	writeLedgerView,
 	writeListsView,
+	writeTrendsView,
 } from "#lib/ui/tx-query"
+
+describe("the Trends tab's address (/transactions/trends, DD-232)", () => {
+	const places = ["krabi", "bangkok"]
+
+	test("is /transactions/trends, and its defaults write as an empty string and read back", () => {
+		expect(TRENDS_ADDRESS).toBe("/transactions/trends")
+		expect(writeTrendsView(DEFAULT_TRENDS_VIEW)).toBe("")
+		expect(readTrendsView("", places)).toEqual(DEFAULT_TRENDS_VIEW)
+	})
+
+	test("writes only what differs, and reads it back", () => {
+		const view = {
+			q: "kbank",
+			locations: ["bangkok"],
+			owners: ["NT"],
+			range: "all" as const,
+			shows: ["payment" as const],
+		}
+		const search = writeTrendsView(view)
+		expect(search).toBe("?q=kbank&f.locations=bangkok&f.owners=NT&f.range=all&f.shows=payment")
+		expect(readTrendsView(search, places)).toEqual(view)
+		expect(writeTrendsView({ ...DEFAULT_TRENDS_VIEW, range: 3 })).toBe("?f.range=3")
+	})
+
+	test("reads unknown values as the defaults", () => {
+		expect(readTrendsView("?f.range=7&f.shows=refund&f.locations=mars", places)).toEqual(DEFAULT_TRENDS_VIEW)
+	})
+
+	test("links a month to the ledger, over its dates", () => {
+		expect(trendsLedgerLink({ start: "2026-11-01", end: "2026-11-30" })).toBe(
+			"/transactions?f.range=custom&f.from=2026-11-01&f.to=2026-11-30",
+		)
+	})
+})
 
 describe("the Ledger tab's address (/transactions)", () => {
 	test("is /transactions, and its defaults write as an empty string and read back", () => {

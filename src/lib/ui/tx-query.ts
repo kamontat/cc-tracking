@@ -16,10 +16,13 @@ import {
 	type TxGroup,
 	type TxSort,
 } from "#lib/domain/transactions"
+import { DEFAULT_TRENDS_VIEW, TRENDS_KINDS, TRENDS_RANGES, type TrendsView } from "#lib/domain/trends"
+import { readCardFilter, writeCardFilter } from "#lib/ui/cards-query"
 
-/** Transactions' two tabs (RD-22): the ledger, and the purchase lists. */
+/** Transactions' tabs (RD-22): the ledger, the purchase lists, and the experiment Trends (DD-232). */
 export const LEDGER_ADDRESS = "/transactions"
 export const LISTS_ADDRESS = "/transactions/lists"
+export const TRENDS_ADDRESS = "/transactions/trends"
 
 /** The Ledger tab's list settings (`?q=&f.types=&f.cards=&f.range=&f.from=&f.to=&sort=&dir=&by=`). */
 export type LedgerView = {
@@ -128,3 +131,38 @@ export function writeListsView(view: ListsView): string {
 	if (view.by !== DEFAULT_LISTS_VIEW.by) p.set("by", view.by)
 	return query(p)
 }
+
+/**
+ * The _Trends_ tab (DD-232) from `/transactions/trends?q=&f.locations=&f.owners=&f.range=&f.shows=`;
+ * unknown values read as the defaults (`DEFAULT_TRENDS_VIEW`), an `f.locations` is kept only when it
+ * is one of `locationIds`, an `f.owners` one of `ownerIds`. The open month is the panel's (`?period=`).
+ */
+export function readTrendsView(
+	search: string,
+	locationIds: readonly string[],
+	ownerIds?: readonly string[],
+): TrendsView {
+	const p = new URLSearchParams(search)
+	const shows = TRENDS_KINDS.filter((kind) => p.getAll("f.shows").includes(kind))
+	return {
+		...readCardFilter(p, locationIds, ownerIds),
+		range: TRENDS_RANGES.find((r) => String(r) === p.get("f.range")) ?? DEFAULT_TRENDS_VIEW.range,
+		shows: shows.length > 0 ? shows : [...DEFAULT_TRENDS_VIEW.shows],
+	}
+}
+
+/** `""` for the defaults, else `?` and the keys that differ, the `f.` keys repeated. */
+export function writeTrendsView(view: TrendsView): string {
+	const p = new URLSearchParams()
+	writeCardFilter(p, view)
+	if (view.range !== DEFAULT_TRENDS_VIEW.range) p.set("f.range", String(view.range))
+	if (view.shows.length < TRENDS_KINDS.length) for (const kind of view.shows) p.append("f.shows", kind)
+	return query(p)
+}
+
+/** The Ledger over a month's dates: its purchases and payments, day by day. */
+export const trendsLedgerLink = (month: { start: PlainDate; end: PlainDate }): string =>
+	`${LEDGER_ADDRESS}${writeLedgerView({
+		...DEFAULT_LEDGER_VIEW,
+		filter: { ...DEFAULT_LEDGER_VIEW.filter, range: "custom", from: month.start, to: month.end },
+	})}`

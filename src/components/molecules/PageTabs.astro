@@ -10,7 +10,8 @@ import { en } from "#lib/i18n/en"
  * rule. Only the labels scroll sideways when they must, never wrapping; the same on every width. Each tab is a link to its own
  * address (RD-29), so Back, a bookmark or a pasted link reaches it; the one on show is marked
  * `aria-current="page"`. Static: every tab is its own page, so which one shows is known when the
- * page is built. Cards' (`CARDS_TABS`), Transactions' and Home's tabs all go through it.
+ * page is built. Cards' (`CARDS_TABS`), Transactions' and Home's tabs all go through it. An
+ * experiment's tab is marked `data-experiment="<name>"`, which app.css hides while that experiment is off (DD-231).
  */
 interface Props {
 	/** The page's title, a catalog key. */
@@ -31,7 +32,7 @@ const { title, label, tabs, current } = Astro.props
 	<span class="page-tabs__divider" aria-hidden="true"></span>
 	<nav class="page-tabs__nav" aria-label={en[label]} data-i18n-aria-label={label}>
 		{tabs.map((tab) => (
-			<a href={tab.href} aria-current={tab.href === current ? "page" : undefined}>
+			<a href={tab.href} aria-current={tab.href === current ? "page" : undefined} data-experiment={tab.experiment}>
 				<span data-i18n={tab.label}>{en[tab.label]}</span>
 			</a>
 		))}
