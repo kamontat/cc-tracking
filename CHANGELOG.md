@@ -4,6 +4,66 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-12: Experiments in Settings, with Ready to use and a new Trends tab
+
+### BREAKING CHANGES
+
+- _Ready to use_ is now an experiment and is off at first, so its tab is gone from Home. To get
+  it back, turn on _Settings_ > _Experiments_ > _Ready to use_. A saved link to `/ready` says
+  it is off and links to Settings.
+
+### Features
+
+- Settings has a new _Experiments_ section, with one switch for each feature still being tried
+  out: _Ready to use_ and _Trends_. Each is off at first and turns on or off on its own. This
+  browser remembers them; they are not part of a backup, and _Delete all data_ leaves them as
+  they are.
+- Transactions has a new _Trends_ tab, an experiment, laid out like _Owed_. It shows what you
+  bought on your cards, what you paid off them and what they owed, month by month: the totals
+  for the range (_Purchases_, _Payments_, _Net change_, _Owed now_), a chart of _Purchases and
+  payments_ for each month, and a line of what was _Owed across cards_ at each month's end.
+- _Filter_ on _Trends_ picks the _Range_ (3, 6 or 12 months, or everything), _Kept in_,
+  _Account holder_, and whether it _Shows_ purchases, payments or both.
+- Picking a month in either chart opens it beside the charts: its purchases, payments and what
+  was owed at its end, then each card that was used or paid that month. A card opens its own
+  panel, and _Open in Ledger_ shows that month's purchases and payments day by day.
+
+### Decisions
+
+- Each experiment has its own switch rather than one for them all, so you can try one without
+  the other.
+- The switches stay on in this browser, unlike _Developer mode_, which turns off on reload:
+  an experiment shows a new screen but changes no data.
+- _Trends_ counts a payment only once it is paid, since a planned one has moved no money. Its
+  balance is what the cards owe; the app does not track bank accounts, so there is no net
+  worth.
+- The _Trends_ layout follows _Owed_: totals, then the charts, with a month opening beside
+  them. Two other layouts were turned down: the balance line first with a row per month, and
+  bars of each month's net change beside where the purchases went.
+- Purchases are orange and payments blue in the chart, a pair that colour-blind readers can
+  also tell apart.
+
+### Technical
+
+- Experiments (DD-231): `EXPERIMENTS` (`ready`, `trends`) in `#lib/ui/experiments.svelte`
+  (`readExperiments`, `setExperiment`, `applyExperiments`, `experiments.on(name)`); the names
+  switched on are kept space-separated under `cc:experiments` in local storage.
+- `BaseLayout`'s boot script stamps `data-experiments="<names>"` on `<html>` before paint;
+  app.css hides `[data-experiment="<name>"]` while that name is missing and
+  `[data-experiment-off="<name>"]` while it is there, one rule pair per experiment.
+  `PageTab.experiment` marks a tab; the new `ExperimentGate` molecule wraps a page's island
+  with its off note.
+- Trends (DD-232): page `/transactions/trends`, island `TrendsPage`, with `TrendsFilter`,
+  `TrendsMonthPanel` and the `TrendsChart` molecule (`flow` bars or `owed` line, each month a
+  button). Domain `#lib/domain/trends` (`trendsMonths`, `trendsTotals`), words and axis in
+  `#lib/ui/trends-words` (`trendsGlance`, `chartScale`).
+- Query keys `q`, `f.locations`, `f.owners`, `f.range` (`3`, `6`, `12`, `all`) and `f.shows`
+  (`purchase`, `payment`) via `readTrendsView` and `writeTrendsView` in `#lib/ui/tx-query`.
+  The open month is the new `period` record kind (`?period=YYYY-MM`), so it never clears
+  _Owed_'s `month`. ENDPOINTS.md is updated.
+- New tokens `--cc-chart-buy`, `--cc-chart-pay`, `--cc-trend-height`, `--cc-trend-axis` and
+  `--cc-trend-bar-max`.
+
 ## 2026-12-10: Saved lists are locked, a draft can be shared and sent from its panel, Developer mode lasts one visit, and a list's page reads as one receipt
 
 ### Features
