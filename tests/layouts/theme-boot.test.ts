@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
+import { EXPERIMENTS, readExperiments } from "#lib/ui/experiments.svelte"
+
 /**
  * Every page (through BaseLayout) sets the saved theme before the first paint, or a reader who picked dark sees a
  * light flash while the bundle loads. The script is inline for that reason, and it must agree
@@ -98,21 +100,37 @@ test("a failing location never breaks the page", async () => {
 const runExperiments = (text: string, getItem: () => string | null) => {
 	const root = document.createElement("html")
 	new Function("localStorage", "document", "location", text)({ getItem }, { documentElement: root }, { hostname: "x" })
-	return root.hasAttribute("data-experiments")
+	return root.getAttribute("data-experiments")
 }
 
 // Experiments (DD-231) are stamped before paint, so an experiment's tab never flashes in or out.
-test("stored Experiments are stamped before paint, as readExperiments() reads them", async () => {
+test("the stored experiments are stamped before paint, as readExperiments() reads them", async () => {
 	const text = await bootText()
-	expect(runExperiments(text, () => "on")).toBe(true)
-	for (const saved of ["off", "yes", null])
+	for (const [saved, stamped] of [
+		["ready", "ready"],
+		["trends", "trends"],
+		["ready trends", "ready trends"],
+		["on trends rockets", "trends"],
+		["on", null],
+		["", null],
+		[null, null],
+	] as const) {
+		localStorage.clear()
+		if (saved !== null) localStorage.setItem("cc:experiments", saved)
 		expect(
 			runExperiments(text, () => saved),
 			String(saved),
-		).toBe(false)
+		).toBe(stamped)
+		expect(readExperiments().join(" ") || null, String(saved)).toBe(stamped)
+	}
 	expect(
 		runExperiments(text, () => {
 			throw new Error("SecurityError")
 		}),
-	).toBe(false)
+	).toBeNull()
+})
+
+test("the boot script knows every experiment", async () => {
+	const text = await bootText()
+	for (const name of EXPERIMENTS) expect(text).toContain(`name === "${name}"`)
 })

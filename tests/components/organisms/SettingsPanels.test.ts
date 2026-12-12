@@ -385,42 +385,55 @@ test("Developer mode is a switch, off by default, that turns on and off for this
 	expect(developerMode.on).toBe(false)
 })
 
-test("Experiments is a switch, off by default, remembered in this browser and kept by a reset", async () => {
+test("Experiments has a switch per experiment, Ready to use then Trends, each off by default", async () => {
+	const root = await show(new InMemoryRepository())
+	const rows = [...root.querySelectorAll<HTMLElement>('[data-section="experiments"] .set > .set-row')]
+	expect(rows.map((r) => r.dataset["row"])).toEqual(["experiment-ready", "experiment-trends"])
+	for (const r of rows) {
+		expect(r.getAttribute("role")).toBe("switch")
+		expect(r.getAttribute("aria-checked")).toBe("false")
+		expect(flat(r)).toContain("Off")
+	}
+	expect(flat(rows[0])).toContain("Ready to use")
+	expect(flat(rows[1])).toContain("Trends")
+})
+
+test("each experiment switches on its own, is remembered in this browser and kept by a reset", async () => {
 	const repo = await populated(new InMemoryRepository())
 	const settings = await repo.getSettings()
 	const root = await show(repo)
-	const toggle = row(root, "experiments")
 
-	expect(toggle.getAttribute("role")).toBe("switch")
-	expect(toggle.getAttribute("aria-checked")).toBe("false")
-	expect(flat(toggle)).toContain("Experiments")
-	expect(flat(toggle)).toContain("Off")
-
-	await press(toggle)
-	expect(row(root, "experiments").getAttribute("aria-checked")).toBe("true")
-	expect(flat(row(root, "experiments"))).toContain("On")
-	expect(experiments.on).toBe(true)
-	expect(localStorage.getItem("cc:experiments")).toBe("on")
-	expect(document.documentElement.hasAttribute("data-experiments")).toBe(true)
+	await press(row(root, "experiment-trends"))
+	expect(row(root, "experiment-trends").getAttribute("aria-checked")).toBe("true")
+	expect(flat(row(root, "experiment-trends"))).toContain("On")
+	expect(row(root, "experiment-ready").getAttribute("aria-checked")).toBe("false")
+	expect(experiments.on("trends")).toBe(true)
+	expect(experiments.on("ready")).toBe(false)
+	expect(localStorage.getItem("cc:experiments")).toBe("trends")
+	expect(document.documentElement.getAttribute("data-experiments")).toBe("trends")
 	// A device preference, like the theme: never in the stored settings or a backup.
 	expect(await repo.getSettings()).toEqual(settings)
 
-	// Like the theme, _Delete all data_ leaves it as it is.
+	await press(row(root, "experiment-ready"))
+	expect(document.documentElement.getAttribute("data-experiments")).toBe("ready trends")
+
+	// Like the theme, _Delete all data_ leaves them as they are.
 	await click(root, "reset")
 	await click(root, "delete-everything")
-	expect(row(root, "experiments").getAttribute("aria-checked")).toBe("true")
-	expect(localStorage.getItem("cc:experiments")).toBe("on")
+	expect(row(root, "experiment-ready").getAttribute("aria-checked")).toBe("true")
+	expect(localStorage.getItem("cc:experiments")).toBe("ready trends")
 
-	await press(row(root, "experiments"))
-	expect(row(root, "experiments").getAttribute("aria-checked")).toBe("false")
-	expect(experiments.on).toBe(false)
-	expect(document.documentElement.hasAttribute("data-experiments")).toBe(false)
+	await press(row(root, "experiment-trends"))
+	expect(row(root, "experiment-trends").getAttribute("aria-checked")).toBe("false")
+	expect(experiments.on("ready")).toBe(true)
+	expect(document.documentElement.getAttribute("data-experiments")).toBe("ready")
 })
 
-test("Experiments shows on when the page opens with it stored on", async () => {
-	localStorage.setItem("cc:experiments", "on")
+test("an experiment shows on when the page opens with it stored on", async () => {
+	localStorage.setItem("cc:experiments", "trends")
 	const root = await show(new InMemoryRepository())
-	expect(row(root, "experiments").getAttribute("aria-checked")).toBe("true")
+	expect(row(root, "experiment-trends").getAttribute("aria-checked")).toBe("true")
+	expect(row(root, "experiment-ready").getAttribute("aria-checked")).toBe("false")
 })
 
 test("Developer mode shows on when the page opens while it is already on this visit", async () => {

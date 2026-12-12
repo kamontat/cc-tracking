@@ -17,7 +17,7 @@ test("Transactions has Ledger, Lists and the experiment Trends, each its own add
 	expect(TRANSACTIONS_TABS).toEqual([
 		{ href: "/transactions", label: "tx.tab.ledger" },
 		{ href: "/transactions/lists", label: "tx.tab.lists" },
-		{ href: "/transactions/trends", label: "tx.tab.trends", experiment: true },
+		{ href: "/transactions/trends", label: "tx.tab.trends", experiment: "trends" },
 	])
 	expect(TRANSACTIONS_TABS.map((tab) => tab.href)).toEqual([LEDGER_ADDRESS, LISTS_ADDRESS, TRENDS_ADDRESS])
 })
@@ -26,7 +26,7 @@ test("Home has Needs you, Owed and the experiment Ready to use, each its own top
 	expect(HOME_TABS).toEqual([
 		{ href: "/", label: "home.tab.needs" },
 		{ href: "/owed", label: "home.tab.owed" },
-		{ href: "/ready", label: "home.tab.ready", experiment: true },
+		{ href: "/ready", label: "home.tab.ready", experiment: "ready" },
 	])
 	expect(HOME_TABS.map((tab) => tab.href)).toEqual([NEEDS_ADDRESS, OWED_ADDRESS, READY_ADDRESS])
 })

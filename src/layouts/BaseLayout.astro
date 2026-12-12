@@ -37,12 +37,14 @@ const { title, titleKey } = Astro.props
 				// Storage blocked: leave the theme to the device, as getTheme() does.
 			}
 			try {
-				// Experiments (PRD DD-231), as readExperiments() reads them: app.css shows an
-				// experiment's tab and page only under this stamp.
-				if (localStorage.getItem("cc:experiments") === "on")
-					document.documentElement.setAttribute("data-experiments", "")
+				// The experiments switched on (PRD DD-231), as readExperiments() reads them: app.css
+				// shows an experiment's tab and page only while its name is in this stamp.
+				const on = (localStorage.getItem("cc:experiments") ?? "")
+					.split(/\s+/)
+					.filter((name) => name === "ready" || name === "trends")
+				if (on.length > 0) document.documentElement.setAttribute("data-experiments", on.join(" "))
 			} catch {
-				// Storage blocked: experiments stay off, as readExperiments() reads it.
+				// Storage blocked: every experiment stays off, as readExperiments() reads it.
 			}
 			try {
 				// The build's tint, from the hostname (PRD DD-138).

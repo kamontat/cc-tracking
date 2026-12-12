@@ -7,10 +7,10 @@ import { TRANSACTIONS_TABS } from "#lib/ui/page-tabs"
 import { TRENDS_ADDRESS } from "#lib/ui/tx-query"
 ---
 
-<!-- Transactions, its Trends tab (RD-22, DD-232), an experiment (DD-231): the title and the tabs are static; the months are the reader's data, so they are an island, shown only while Experiments is on. -->
+<!-- Transactions, its Trends tab (RD-22, DD-232), an experiment (DD-231): the title and the tabs are static; the months are the reader's data, so they are an island, shown only while its experiment is on. -->
 <AppLayout title="Trends" titleKey="title.trends" tab="transactions">
 	<Fragment slot="main">
 		<PageTabs title="nav.transactions" label="tx.tabs" tabs={TRANSACTIONS_TABS} current={TRENDS_ADDRESS} />
-		<ExperimentGate><TrendsPage client:load /></ExperimentGate>
+		<ExperimentGate name="trends"><TrendsPage client:load /></ExperimentGate>
 	</Fragment>
 </AppLayout>

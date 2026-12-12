@@ -135,14 +135,17 @@ a:any-link:hover {
 	margin-inline-start: auto;
 }
 
-/* Experiments (DD-231): `BaseLayout`'s boot stamps `data-experiments` on the root while the switch
-   is on. An experiment's tab and page (`data-experiment`) show only then; the note that says how to
-   turn it on (`data-experiment-off`) only while it is off. */
-:root:not([data-experiments]) [data-experiment] {
+/* Experiments (DD-231): `BaseLayout`'s boot stamps the names switched on in `data-experiments` on
+   the root. Each experiment's tab and page (`data-experiment="<name>"`) show only while its name is
+   there; the note that says how to turn it on (`data-experiment-off="<name>"`) only while it is not.
+   One pair per experiment (`EXPERIMENTS`). */
+:root:not([data-experiments~="ready"]) [data-experiment="ready"],
+:root:not([data-experiments~="trends"]) [data-experiment="trends"] {
 	display: none;
 }
 
-:root[data-experiments] [data-experiment-off] {
+:root[data-experiments~="ready"] [data-experiment-off="ready"],
+:root[data-experiments~="trends"] [data-experiment-off="trends"] {
 	display: none;
 }
 

@@ -232,23 +232,24 @@ test("Needs you, Owed and Ready to use head the page with the title and Home's t
 		expect(main?.querySelector(".page-tabs nav")?.getAttribute("data-i18n-aria-label")).toBe("home.tabs")
 		const links = [...(main?.querySelectorAll(".page-tabs nav a") ?? [])]
 		expect(links.map((a) => a.getAttribute("href"))).toEqual(["/", "/owed", "/ready"])
-		expect(links.map((a) => a.hasAttribute("data-experiment"))).toEqual([false, false, true])
+		expect(links.map((a) => a.getAttribute("data-experiment"))).toEqual([null, null, "ready"])
 		expect(main?.querySelector('.page-tabs nav a[aria-current="page"]')?.getAttribute("href"), page).toBe(current)
 		expect(main?.firstElementChild?.classList.contains("page-tabs")).toBe(true)
 		expect(await source(page)).toContain(`<${island} client:load`)
 	}
 })
 
-// Experiments (DD-231): Ready to use and Trends show only while it is on; otherwise a note links to its switch.
-test.each(["ready.astro", "transactions/trends.astro"])(
-	"%s is an experiment, its island behind the gate",
-	async (page) => {
-		const main = parseHtml(await render(page)).querySelector("main#page")
-		expect(main?.querySelector("[data-experiment-off] a")?.getAttribute("href")).toBe("/settings")
-		expect(main?.querySelector("[data-experiment] astro-island")).not.toBeNull()
-		expect(main?.querySelector('.page-tabs nav a[aria-current="page"]')?.hasAttribute("data-experiment")).toBe(true)
-	},
-)
+// Experiments (DD-231): Ready to use and Trends each show only while their own switch is on;
+// otherwise a note links to it.
+test.each([
+	["ready.astro", "ready"],
+	["transactions/trends.astro", "trends"],
+])("%s is the %s experiment, its island behind the gate", async (page, name) => {
+	const main = parseHtml(await render(page)).querySelector("main#page")
+	expect(main?.querySelector(`[data-experiment-off="${name}"] a`)?.getAttribute("href")).toBe("/settings")
+	expect(main?.querySelector(`[data-experiment="${name}"] astro-island`)).not.toBeNull()
+	expect(main?.querySelector('.page-tabs nav a[aria-current="page"]')?.getAttribute("data-experiment")).toBe(name)
+})
 
 test.each(["index.astro", "owed.astro", "transactions.astro", "cards.astro", "settings.astro"])(
 	"%s is no experiment",

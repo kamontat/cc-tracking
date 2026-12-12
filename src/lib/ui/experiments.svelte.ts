@@ -1,52 +1,60 @@
 /*
- * Experiments (DD-231): features still being tried out, off by default. Unlike Developer mode
- * (DD-229) the switch is remembered in this browser, as the theme is, since an experiment unlocks
- * no data: it is never in the stored settings or a backup. `BaseLayout`'s boot script stamps
- * `<html data-experiments>` before paint, and app.css hides every `[data-experiment]` (a tab, an
- * experiment's page) while it is off and every `[data-experiment-off]` (the note that says how to
- * turn it on) while it is on, so static markup needs no JavaScript to follow it.
+ * Experiments (DD-231): features still being tried out, each behind its own switch, all off by
+ * default. Unlike Developer mode (DD-229) the switches are remembered in this browser, as the theme
+ * is, since an experiment unlocks no data: never in the stored settings or a backup. The store
+ * holds the names switched on (`cc:experiments`, space-separated). `BaseLayout`'s boot script
+ * stamps them on `<html data-experiments>` before paint, and app.css hides each
+ * `[data-experiment="<name>"]` (its tab, its page) while that one is off and each
+ * `[data-experiment-off="<name>"]` (the note that says how to turn it on) while it is on, so static
+ * markup needs no JavaScript to follow them.
  */
+
+/** Every experiment, in Settings' order: Home's _Ready to use_ and Transactions' _Trends_. */
+export const EXPERIMENTS = ["ready", "trends"] as const
+
+export type Experiment = (typeof EXPERIMENTS)[number]
 
 const STORAGE_KEY = "cc:experiments"
 
-/** Whether Experiments is stored on in this browser; a blocked store reads as off. */
-export function readExperiments(): boolean {
+/** The experiments stored on in this browser, in `EXPERIMENTS`' order; a blocked store reads as none. */
+export function readExperiments(): Experiment[] {
 	try {
-		return globalThis.localStorage?.getItem(STORAGE_KEY) === "on"
+		const words = (globalThis.localStorage?.getItem(STORAGE_KEY) ?? "").split(/\s+/)
+		return EXPERIMENTS.filter((name) => words.includes(name))
 	} catch {
-		return false
+		return []
 	}
 }
 
-let on = $state(readExperiments())
+let on = $state<Experiment[]>(readExperiments())
 
-/** Whether experiments show, as last read or set. */
+/** Which experiments show, as last read or set. */
 export const experiments = {
-	get on(): boolean {
-		return on
+	on(name: Experiment): boolean {
+		return on.includes(name)
 	},
 }
 
 const stamp = () => {
 	if (typeof document === "undefined") return
-	if (on) document.documentElement.setAttribute("data-experiments", "")
+	if (on.length > 0) document.documentElement.setAttribute("data-experiments", on.join(" "))
 	else document.documentElement.removeAttribute("data-experiments")
 }
 
-/** Reads the stored switch again and stamps the root, as the boot script does on a fresh page. */
+/** Reads the stored switches again and stamps the root, as the boot script does on a fresh page. */
 export function applyExperiments(): void {
 	on = readExperiments()
 	stamp()
 }
 
-/** Turns Experiments on or off in this browser, until it is switched again. */
-export function setExperiments(next: boolean): void {
+/** Turns one experiment on or off in this browser, leaving the others as they are. */
+export function setExperiment(name: Experiment, next: boolean): void {
+	on = EXPERIMENTS.filter((n) => (n === name ? next : on.includes(n)))
 	try {
-		if (next) globalThis.localStorage?.setItem(STORAGE_KEY, "on")
+		if (on.length > 0) globalThis.localStorage?.setItem(STORAGE_KEY, on.join(" "))
 		else globalThis.localStorage?.removeItem(STORAGE_KEY)
 	} catch (failure) {
 		console.error(failure)
 	}
-	on = next
 	stamp()
 }

@@ -69,7 +69,7 @@ Back returns to the day. No day is open at first. Example:
 ### `/ready`
 
 _Ready to use_: every card that can take a purchase now, as card tiles, under Cards' control row
-and _Filter · Sort · Group_ sheet. An experiment (DD-231): while Experiments is off, its tab is
+and _Filter · Sort · Group_ sheet. An experiment (`ready`, DD-231): while its switch is off, the tab is
 hidden and the page says so, linking to `/settings`.
 
 | Key           | Values                             | Default | Notes                                                                                                |
@@ -89,7 +89,7 @@ default left out, keeping `card`; a tile pushes `card`. Example:
 ## Transactions
 
 Three tabs, each its own page (RD-22): _Ledger_ at `/transactions`, _Lists_ at
-`/transactions/lists` and, while Experiments is on (DD-231), _Trends_ at `/transactions/trends`,
+`/transactions/lists` and, while its experiment switch is on (DD-231), _Trends_ at `/transactions/trends`,
 under the page title on every width. The tab bar lights Transactions for all of them, and for the
 list pages under `/transactions/lists/`. A filter takes `f.` (RD-29).
 
@@ -180,7 +180,7 @@ _Done_ and Close step back over its entry.
 
 _Trends_ (DD-232), an experiment (DD-231): purchases, payments and what the cards owed, month by
 month, under the glance, as two charts. Cards' search and _Filter_, with no sort and no group. A
-month opens in the detail panel, as a day does on `/owed`. While Experiments is off, the tab is
+month opens in the detail panel, as a day does on `/owed`. While its switch (`trends`) is off, the tab is
 hidden and the page says so, linking to `/settings`.
 
 | Key           | Values                            | Default               | Notes                                                                                                                     |

@@ -35,7 +35,7 @@
 		summaryRows,
 	} from "#lib/ui/data-summary"
 	import { developerMode, setDeveloperMode } from "#lib/ui/developer-mode.svelte"
-	import { applyExperiments, experiments, setExperiments } from "#lib/ui/experiments.svelte"
+	import { applyExperiments, EXPERIMENTS, experiments, setExperiment } from "#lib/ui/experiments.svelte"
 	import { createPageState } from "#lib/ui/page-state"
 	import { countsText } from "#lib/ui/record-counts"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
@@ -181,8 +181,6 @@
 
 	/** Turns Developer mode on or off (DD-224) for this visit only: nothing is stored (DD-229). */
 	const onDeveloper = () => setDeveloperMode(!developerMode.on)
-	/** Turns Experiments on or off (DD-231), remembered in this browser. */
-	const onExperiments = () => setExperiments(!experiments.on)
 
 	const onExport = () =>
 		guard(async (store) => {
@@ -498,22 +496,25 @@
 			<section class="set-section" data-section="experiments">
 				<h2>{tr("settings.experiments.title")}</h2>
 				<div class="set">
-					<button
-						class="set-row"
-						type="button"
-						role="switch"
-						data-row="experiments"
-						aria-checked={experiments.on ? "true" : "false"}
-						onclick={onExperiments}>
-						<span class="set-row__text"
-							>{tr("settings.experiments.mode")}<small class="set-row__sub"
-								>{tr("settings.experiments.hint")}</small
-							></span
-						>
-						<span class="set-row__action" data-variant={experiments.on ? undefined : "quiet"}
-							>{tr(experiments.on ? "settings.developer.on" : "settings.developer.off")}</span
-						>
-					</button>
+					{#each EXPERIMENTS as name (name)}
+						{@const on = experiments.on(name)}
+						<button
+							class="set-row"
+							type="button"
+							role="switch"
+							data-row="experiment-{name}"
+							aria-checked={on ? "true" : "false"}
+							onclick={() => setExperiment(name, !on)}>
+							<span class="set-row__text"
+								>{tr(`settings.experiments.${name}`)}<small class="set-row__sub"
+									>{tr(`settings.experiments.${name}.hint`)}</small
+								></span
+							>
+							<span class="set-row__action" data-variant={on ? undefined : "quiet"}
+								>{tr(on ? "settings.developer.on" : "settings.developer.off")}</span
+							>
+						</button>
+					{/each}
 				</div>
 			</section>
 			<section class="set-section" data-section="developer">

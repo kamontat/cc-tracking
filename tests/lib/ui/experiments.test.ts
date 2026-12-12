@@ -1,42 +1,52 @@
 import { beforeEach, expect, test } from "vitest"
 
-import { applyExperiments, experiments, readExperiments, setExperiments } from "#lib/ui/experiments.svelte"
+import { applyExperiments, EXPERIMENTS, experiments, readExperiments, setExperiment } from "#lib/ui/experiments.svelte"
 
 beforeEach(() => {
 	document.documentElement.removeAttribute("data-experiments")
 })
 
-test("is off until turned on", () => {
-	expect(readExperiments()).toBe(false)
-	expect(experiments.on).toBe(false)
+test("there is one switch per experiment: Ready to use and Trends", () => {
+	expect(EXPERIMENTS).toEqual(["ready", "trends"])
+})
+
+test("every experiment is off until turned on", () => {
+	expect(readExperiments()).toEqual([])
+	for (const name of EXPERIMENTS) expect(experiments.on(name)).toBe(false)
 	applyExperiments()
 	expect(document.documentElement.hasAttribute("data-experiments")).toBe(false)
 })
 
-test("turning it on stamps the root and is remembered", () => {
-	setExperiments(true)
-	expect(experiments.on).toBe(true)
-	expect(document.documentElement.hasAttribute("data-experiments")).toBe(true)
-	expect(localStorage.getItem("cc:experiments")).toBe("on")
-	expect(readExperiments()).toBe(true)
+test("turning one on stamps the root with it alone and is remembered", () => {
+	setExperiment("trends", true)
+	expect(experiments.on("trends")).toBe(true)
+	expect(experiments.on("ready")).toBe(false)
+	expect(document.documentElement.getAttribute("data-experiments")).toBe("trends")
+	expect(localStorage.getItem("cc:experiments")).toBe("trends")
+	expect(readExperiments()).toEqual(["trends"])
 })
 
-test("turning it off clears the stamp and the stored value", () => {
-	setExperiments(true)
-	setExperiments(false)
-	expect(experiments.on).toBe(false)
+test("each switch moves on its own, kept in the list's order", () => {
+	setExperiment("trends", true)
+	setExperiment("ready", true)
+	expect(document.documentElement.getAttribute("data-experiments")).toBe("ready trends")
+	expect(localStorage.getItem("cc:experiments")).toBe("ready trends")
+	setExperiment("ready", false)
+	expect(experiments.on("ready")).toBe(false)
+	expect(experiments.on("trends")).toBe(true)
+	setExperiment("trends", false)
 	expect(document.documentElement.hasAttribute("data-experiments")).toBe(false)
 	expect(localStorage.getItem("cc:experiments")).toBeNull()
 })
 
-test("an unknown stored value reads as off", () => {
-	localStorage.setItem("cc:experiments", "yes")
-	expect(readExperiments()).toBe(false)
+test("unknown stored words are dropped", () => {
+	localStorage.setItem("cc:experiments", "on trends rockets")
+	expect(readExperiments()).toEqual(["trends"])
 })
 
-test("a fresh page reads the stored value", () => {
-	localStorage.setItem("cc:experiments", "on")
+test("a fresh page reads the stored switches", () => {
+	localStorage.setItem("cc:experiments", "ready")
 	applyExperiments()
-	expect(experiments.on).toBe(true)
-	expect(document.documentElement.hasAttribute("data-experiments")).toBe(true)
+	expect(experiments.on("ready")).toBe(true)
+	expect(document.documentElement.getAttribute("data-experiments")).toBe("ready")
 })

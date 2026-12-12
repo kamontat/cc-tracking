@@ -1,23 +1,33 @@
 ---
+import type { Experiment } from "#lib/ui/experiments.svelte"
+
 import { en } from "#lib/i18n/en"
 
 /**
- * An experiment's page body (DD-231): while Experiments is off, a note saying so and linking to
- * its switch in Settings; while it is on, the slot. Static: app.css shows one or the other from
- * `<html data-experiments>`, which the boot script stamps before paint, so neither flashes. The
- * slot stays in the document while hidden; its island still mounts.
+ * An experiment's page body (DD-231): while its experiment (`name`) is off, a note saying so and
+ * linking to its switch in Settings; while it is on, the slot. Static: app.css shows one or the
+ * other from `<html data-experiments>`, which the boot script stamps before paint, so neither
+ * flashes. The slot stays in the document while hidden; its island still mounts.
  */
+interface Props {
+	/** Which experiment's switch shows the slot. */
+	name: Experiment
+}
+
+const { name } = Astro.props
+const off = `experiment.off.${name}` as const
 ---
 
-<p class="experiment-note" data-experiment-off>
-	<span data-i18n="experiment.off">{en["experiment.off"]}</span>
+<p class="experiment-note" data-experiment-off={name}>
+	<span data-i18n={off}>{en[off]}</span>
 	<a class="btn" data-variant="quiet" href="/settings" data-i18n="experiment.offLink">{en["experiment.offLink"]}</a>
 </p>
-<div class="experiment-gate" data-experiment><slot /></div>
+<div class="experiment-gate" data-experiment={name}><slot /></div>
 
 <style>
 	.experiment-note {
 		display: flex;
+		flex-direction: row;
 		flex-wrap: wrap;
 		gap: var(--cc-space-3);
 		align-items: center;
