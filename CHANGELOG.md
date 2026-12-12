@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-12: Experiments in Settings, with Ready to use and a new Trends tab
+## 2026-12-12: Experiments in Settings, with Ready to use and a new Trends tab, and Settings in new columns
 
 ### BREAKING CHANGES
 
@@ -27,6 +27,13 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - Picking a month in either chart opens it beside the charts: its purchases, payments and what
   was owed at its end, then each card that was used or paid that month. A card opens its own
   panel, and _Open in Ledger_ shows that month's purchases and payments day by day.
+
+### Improvements
+
+- On a wide screen, _Settings_ puts _Display_, _Locations and owners_, _Experiments_ and
+  _Developer_ on the left, and _Your data_, _Backup_, _Reset_ and _About_ on the right, so
+  your data and what you can do with it sit together. On a phone the sections stack in that
+  order.
 
 ### Decisions
 
@@ -63,6 +70,9 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   _Owed_'s `month`. ENDPOINTS.md is updated.
 - New tokens `--cc-chart-buy`, `--cc-chart-pay`, `--cc-trend-height`, `--cc-trend-axis` and
   `--cc-trend-bar-max`.
+- Settings columns (CD-11): `SettingsPanels` puts `display`, `locations`, `experiments` and
+  `developer` in `.settings-grid__main`, and `data`, `backup`, `reset` and `about` in
+  `.settings-grid__side`.
 
 ## 2026-12-10: Saved lists are locked, a draft can be shared and sent from its panel, Developer mode lasts one visit, and a list's page reads as one receipt
 
