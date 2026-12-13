@@ -139,12 +139,10 @@ a:any-link:hover {
    the root. Each experiment's tab and page (`data-experiment="<name>"`) show only while its name is
    there; the note that says how to turn it on (`data-experiment-off="<name>"`) only while it is not.
    One pair per experiment (`EXPERIMENTS`). */
-:root:not([data-experiments~="ready"]) [data-experiment="ready"],
 :root:not([data-experiments~="trends"]) [data-experiment="trends"] {
 	display: none;
 }
 
-:root[data-experiments~="ready"] [data-experiment-off="ready"],
 :root[data-experiments~="trends"] [data-experiment-off="trends"] {
 	display: none;
 }
@@ -1616,7 +1614,7 @@ a:any-link:hover {
 	clip-path: inset(50%);
 }
 
-/* No card ready (Home's *Ready to use*, the add-a-card sheet): what to do, on a sunken note. */
+/* No card ready (the add-a-card sheet): what to do, on a sunken note. */
 .ready-empty {
 	display: flex;
 	flex-direction: column;

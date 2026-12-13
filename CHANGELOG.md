@@ -4,18 +4,18 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-12: Experiments in Settings, with Ready to use and a new Trends tab, and Settings in new columns
+## 2026-12-12: Experiments in Settings with a new Trends tab, Settings in new columns, and Ready to use as a Cards filter
 
 ### BREAKING CHANGES
 
-- _Ready to use_ is now an experiment and is off at first, so its tab is gone from Home. To get
-  it back, turn on _Settings_ > _Experiments_ > _Ready to use_. A saved link to `/ready` says
-  it is off and links to Settings.
+- The _Ready to use_ tab is gone from Home. Open _Cards_, then _Filter_ > _Status_ >
+  _Ready to use_ to see the cards you can spend on now. A saved link to `/ready` no longer
+  opens a page; save `/cards?f.status=ready` instead.
 
 ### Features
 
 - Settings has a new _Experiments_ section, with one switch for each feature still being tried
-  out: _Ready to use_ and _Trends_. Each is off at first and turns on or off on its own. This
+  out, starting with _Trends_. Each is off at first and turns on or off on its own. This
   browser remembers them; they are not part of a backup, and _Delete all data_ leaves them as
   they are.
 - Transactions has a new _Trends_ tab, an experiment, laid out like _Owed_. It shows what you
@@ -27,6 +27,12 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - Picking a month in either chart opens it beside the charts: its purchases, payments and what
   was owed at its end, then each card that was used or paid that month. A card opens its own
   panel, and _Open in Ledger_ shows that month's purchases and payments day by day.
+- _Cards_ > _Filter_ has a new _Status_ section with _Ready to use_: only the cards that can
+  take a purchase now, not archived and kept at a place that takes purchases. It works with the
+  search, every other filter, the sorts and the groups.
+- _Usage_ now tells _Used this statement_ and _Not used this statement_ (by the open statement)
+  from _Used before_ and _Never used_ (ever). Pick any of them; a card matching one shows.
+- _Balance_ has _Owes this statement_: cards whose open statement still has money left.
 
 ### Improvements
 
@@ -39,6 +45,9 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
 - Each experiment has its own switch rather than one for them all, so you can try one without
   the other.
+- _Ready to use_ became a filter on _Cards_ rather than a tab of its own: it listed the same
+  cards with a copy of Cards' search, sorts and groups. Keeping `/ready` as a page that only
+  pointed to Cards was turned down.
 - The switches stay on in this browser, unlike _Developer mode_, which turns off on reload:
   an experiment shows a new screen but changes no data.
 - _Trends_ counts a payment only once it is paid, since a planned one has moved no money. Its
@@ -52,7 +61,7 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
 ### Technical
 
-- Experiments (DD-231): `EXPERIMENTS` (`ready`, `trends`) in `#lib/ui/experiments.svelte`
+- Experiments (DD-231): `EXPERIMENTS` (`trends`) in `#lib/ui/experiments.svelte`
   (`readExperiments`, `setExperiment`, `applyExperiments`, `experiments.on(name)`); the names
   switched on are kept space-separated under `cc:experiments` in local storage.
 - `BaseLayout`'s boot script stamps `data-experiments="<names>"` on `<html>` before paint;
@@ -73,6 +82,14 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - Settings columns (CD-11): `SettingsPanels` puts `display`, `locations`, `experiments` and
   `developer` in `.settings-grid__main`, and `data`, `backup`, `reset` and `about` in
   `.settings-grid__side`.
+- Ready to use as a Cards filter (DD-233): `CardsStatus` (`ready`), `f.status=ready`;
+  `cardsResults` takes the location records and drops archived cards and cards whose place
+  takes no purchases. `ReadyPage`, `ReadyList`, `/ready` (`src/pages/ready.astro`),
+  `readReadyView`, `writeReadyView`, `readyResults`, `DEFAULT_READY_VIEW` and the `ready`
+  experiment are removed; a stored `ready` in `cc:experiments` is ignored.
+- `CardsUsage` is `current`, `idle`, `used`, `unused` (`usagesOf` gives each card two), and
+  `CardsState` gains `open` (the open statement's `remaining` above 0). `f.usage=used` and
+  `unused` keep their meaning (DD-209, DD-210). ENDPOINTS.md is updated.
 
 ## 2026-12-10: Saved lists are locked, a draft can be shared and sent from its panel, Developer mode lasts one visit, and a list's page reads as one receipt
 

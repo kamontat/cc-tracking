@@ -9,8 +9,8 @@
  * markup needs no JavaScript to follow them.
  */
 
-/** Every experiment, in Settings' order: Home's _Ready to use_ and Transactions' _Trends_. */
-export const EXPERIMENTS = ["ready", "trends"] as const
+/** Every experiment, in Settings' order: Transactions' _Trends_. */
+export const EXPERIMENTS = ["trends"] as const
 
 export type Experiment = (typeof EXPERIMENTS)[number]
 

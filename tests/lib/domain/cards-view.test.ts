@@ -129,11 +129,18 @@ describe("cardsResults", () => {
 		expect(r.flat?.map((c) => c.id)).toEqual(["b", "a", "c"])
 	})
 	test("each sort has its default direction; the default view is by card, grouped by place", () => {
-		expect(DEFAULT_CARDS_VIEW).toMatchObject({ sort: "card", dir: "asc", by: "place", usage: [], states: [] })
-		expect(CARDS_STATES).toEqual(["owes", "overdue", "soon", "credit"])
+		expect(DEFAULT_CARDS_VIEW).toMatchObject({
+			sort: "card",
+			dir: "asc",
+			by: "place",
+			usage: [],
+			states: [],
+			status: [],
+		})
+		expect(CARDS_STATES).toEqual(["owes", "open", "overdue", "soon", "credit"])
 		expect(CARDS_SORTS).toEqual(["card", "room", "name", "close", "due", "used"])
 		expect(CARDS_GROUPS).toEqual(["place", "holder", "limit", "none"])
-		expect(CARDS_USAGES).toEqual(["used", "unused"])
+		expect(CARDS_USAGES).toEqual(["current", "idle", "used", "unused"])
 		expect(CARDS_DIRS).toEqual({ card: "asc", room: "desc", name: "asc", close: "asc", due: "asc", used: "desc" })
 	})
 	test("a sort runs inside each place", () => {
@@ -327,7 +334,7 @@ describe("cardsResults", () => {
 		expect(cs.map((c) => cardStates(ledgers.get(c.id), today))).toEqual([
 			["owes", "overdue"],
 			["owes", "soon"],
-			["owes"],
+			["owes", "open"],
 			["credit"],
 			[],
 		])
@@ -337,6 +344,52 @@ describe("cardsResults", () => {
 		expect(shown(["owes"])).toEqual(["a", "b", "c"])
 		expect(shown(["overdue", "soon"])).toEqual(["a", "b"])
 		expect(shown(["credit"])).toEqual(["d"])
+	})
+	test("usage this statement: current has a purchase on the open statement, idle has none; any of the picked ones", () => {
+		const today = "2026-10-25"
+		const cs = [card("a"), card("b"), card("c")]
+		const buy = (cardId: string, date: string) => ({ id: `p-${cardId}`, cardId, date, amount: 1_000, note: "" })
+		const ledgers = new Map([
+			["a", cardLedger(cs[0] as Card, [buy("a", "2026-10-20")], [], [], today)],
+			["b", cardLedger(cs[1] as Card, [buy("b", "2026-10-05")], [], [], today)],
+		])
+		const shown = (usage: ("current" | "idle" | "used" | "unused")[]) =>
+			cardsResults(cs, [g], rooms, view({ by: "none", usage }), order, today, ledgers).flat?.map((c) => c.id)
+		expect(shown(["current"])).toEqual(["a"])
+		expect(shown(["idle"])).toEqual(["b", "c"])
+		expect(shown(["idle", "unused"])).toEqual(["b", "c"])
+		expect(shown(["current", "unused"])).toEqual(["a", "c"])
+		expect(shown(["used", "idle"])).toEqual(["a", "b", "c"])
+	})
+	test("states: open is a card whose open statement still has money left", () => {
+		const today = "2026-10-25"
+		const cs = [card("a"), card("b"), card("c")]
+		const buy = (cardId: string, date: string) => ({ id: `p-${cardId}`, cardId, date, amount: 1_000, note: "" })
+		const paid = { id: "pay-b", cardId: "b", date: "2026-10-22", amount: 1_000, status: "paid" as const }
+		const ledgers = new Map([
+			["a", cardLedger(cs[0] as Card, [buy("a", "2026-10-20")], [], [], today)],
+			["b", cardLedger(cs[1] as Card, [buy("b", "2026-10-20")], [paid], [], today)],
+			["c", cardLedger(cs[2] as Card, [buy("c", "2026-10-05")], [], [], today)],
+		])
+		expect(cardStates(ledgers.get("a"), today)).toEqual(["owes", "open"])
+		const shown = cardsResults(cs, [g], rooms, view({ by: "none", states: ["open"] }), order, today, ledgers)
+		expect(shown.flat?.map((c) => c.id)).toEqual(["a"])
+	})
+	test("status ready: unarchived and kept where purchases are taken, archived ones left out too", () => {
+		const cs = [
+			card("a", { location: "krabi" }),
+			card("b", { location: "bangkok" }),
+			card("x", { location: "krabi", archived: true }),
+		]
+		const locations = [
+			{ id: "krabi", name: "Krabi", takesPurchases: true },
+			{ id: "bangkok", name: "Bangkok", takesPurchases: false },
+		]
+		const r = (status: "ready"[]) =>
+			cardsResults(cs, [g], rooms, view({ by: "none", status }), order, "2026-11-01", new Map(), undefined, locations)
+		expect(r(["ready"]).flat?.map((c) => c.id)).toEqual(["a"])
+		expect(r(["ready"]).archived).toEqual([])
+		expect(r([]).flat?.map((c) => c.id)).toEqual(["a", "b"])
 	})
 	test("nothing matches or no cards", () => {
 		const r = cardsResults([], [], new Map(), view(), order)

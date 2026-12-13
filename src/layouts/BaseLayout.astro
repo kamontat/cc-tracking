@@ -39,9 +39,7 @@ const { title, titleKey } = Astro.props
 			try {
 				// The experiments switched on (PRD DD-231), as readExperiments() reads them: app.css
 				// shows an experiment's tab and page only while its name is in this stamp.
-				const on = (localStorage.getItem("cc:experiments") ?? "")
-					.split(/\s+/)
-					.filter((name) => name === "ready" || name === "trends")
+				const on = (localStorage.getItem("cc:experiments") ?? "").split(/\s+/).filter((name) => name === "trends")
 				if (on.length > 0) document.documentElement.setAttribute("data-experiments", on.join(" "))
 			} catch {
 				// Storage blocked: every experiment stays off, as readExperiments() reads it.

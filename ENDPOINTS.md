@@ -19,10 +19,11 @@ filters are prefixed `f.` and search is `q` (PRD RD-22 to RD-29).
 
 ## Home
 
-Three tabs, each its own page (RD-22): _Needs you_ at `/`, _Owed_ at `/owed` and _Ready to use_
-at `/ready`, under the page title on every width. `/owed` and `/ready` are top-level paths, as
-Home's own is `/`; the tab bar lights Home for all three. Each tab shows everything (no _See
-more_). A card opens in its panel over the tab on show (`card`), as on `/cards`.
+Two tabs, each its own page (RD-22): _Needs you_ at `/` and _Owed_ at `/owed`, under the page
+title on every width. `/owed` is a top-level path, as Home's own is `/`; the tab bar lights Home
+for both. Each tab shows everything (no _See more_). A card opens in its panel over the tab on
+show (`card`), as on `/cards`. The cards that can take a purchase now are `/cards?f.status=ready`;
+the old `/ready` tab is gone, with no redirect (RD-29), so its address is a 404.
 
 ### `/`
 
@@ -65,26 +66,6 @@ panel pushes `?card=<id>` in place of `day` on the card's pay form with the amou
 Back returns to the day. No day is open at first. Example:
 `/owed?f.owners=KC&f.range=14&view=week&day=2026-11-18`. What each card owes is `/cards`'
 `f.states` filter (DD-210).
-
-### `/ready`
-
-_Ready to use_: every card that can take a purchase now, as card tiles, under Cards' control row
-and _Filter · Sort · Group_ sheet. An experiment (`ready`, DD-231): while its switch is off, the tab is
-hidden and the page says so, linking to `/settings`.
-
-| Key           | Values                             | Default | Notes                                                                                                |
-| ------------- | ---------------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
-| `q`           | text                               | empty   | Search: the card's id, name, last 4 or comment, as on `/cards`.                                      |
-| `f.locations` | stored location id, _repeated_     | any     | Only cards kept there. An id with no stored location is dropped.                                     |
-| `f.owners`    | stored owner id, _repeated_        | any     | Only cards held by them.                                                                             |
-| `sort`        | `room`, `close`, `due`             | `room`  | Order: room, close date or due date.                                                                 |
-| `dir`         | `asc`, `desc`                      | `desc`  | Direction: every sort defaults to `desc` (most room, longest to close, latest due).                  |
-| `by`          | `place`, `holder`, `limit`, `none` | `place` | Sections, as on `/cards`; each keeps the order. `none` is one flat list under the count and places.  |
-| `card`        | card id                            | none    | Opens the card's panel (a tile). An invalid id or a card not stored opens nothing, and the key goes. |
-
-A search, filter, sort or grouping change rewrites the address (`replaceState`), keys at their
-default left out, keeping `card`; a tile pushes `card`. Example:
-`/ready?f.owners=KC&sort=close&by=limit&card=7`.
 
 ## Transactions
 
@@ -207,20 +188,22 @@ the page title on every width. The tab bar lights Cards for both. A filter takes
 
 ### `/cards`
 
-| Key           | Values                                         | Default        | Notes                                                                                                                                                                                                                                                                                                                                            |
-| ------------- | ---------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `q`           | any text                                       | empty          | Search: a card's id, name, last 4 or comment.                                                                                                                                                                                                                                                                                                    |
-| `f.locations` | location id (repeated)                         | any            | Kept only when the id is a stored location.                                                                                                                                                                                                                                                                                                      |
-| `f.owners`    | stored owner id (repeated)                     | any            | Card owner.                                                                                                                                                                                                                                                                                                                                      |
-| `f.usage`     | `used`, `unused` (repeated)                    | any            | `used`: a card with at least one purchase, paid off or not; `unused`: a card with none. Both reads as any.                                                                                                                                                                                                                                       |
-| `f.states`    | `owes`, `overdue`, `soon`, `credit` (repeated) | any            | `owes`: owes now; `overdue` and `soon`: the oldest unpaid bill is past due or due within 7 days (as on `/owed`); `credit`: holds credit. A card matching any picked one shows.                                                                                                                                                                   |
-| `sort`        | `card`, `room`, `name`, `close`, `due`, `used` | `card`         | Order within each section. `card` is by card id. `close` puts the soonest upcoming close date first; `due` the soonest due date shown on the card (the oldest closed statement still owing money, until it is paid off, then the open period's, DD-217). `used` is what the card itself owes now, less its credit (not its limit group's total). |
-| `dir`         | `asc`, `desc`                                  | the sort's own | Direction. `room` and `used` default to `desc` (most room, most used first), the others to `asc`.                                                                                                                                                                                                                                                |
-| `by`          | `place`, `holder`, `limit`, `none`             | `place`        | Sections: each place, each account holder, each limit group (A to Z), or one flat list.                                                                                                                                                                                                                                                          |
-| `card`        | card id                                        | none           | Opens the card's detail panel (RD-23). An empty id, an id not in the card id format (RD-28) or a card not stored opens nothing, and the key is taken out of the address.                                                                                                                                                                         |
+| Key           | Values                                                 | Default        | Notes                                                                                                                                                                                                                                                                                                                                            |
+| ------------- | ------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `q`           | any text                                               | empty          | Search: a card's id, name, last 4 or comment.                                                                                                                                                                                                                                                                                                    |
+| `f.locations` | location id (repeated)                                 | any            | Kept only when the id is a stored location.                                                                                                                                                                                                                                                                                                      |
+| `f.owners`    | stored owner id (repeated)                             | any            | Card owner.                                                                                                                                                                                                                                                                                                                                      |
+| `f.status`    | `ready` (repeated)                                     | any            | `ready`: the card can take a purchase now (DR-12): unarchived and kept at a place that takes purchases. Archived cards then leave the _Archived_ list too.                                                                                                                                                                                       |
+| `f.usage`     | `current`, `idle`, `used`, `unused` (repeated)         | any            | `current`: a purchase on the open statement; `idle`: none on it yet; `used`: a purchase on any statement, ever, paid off or not; `unused`: never one. A card matching any picked one shows. `used` and `unused` mean what they did before `current` and `idle` came.                                                                             |
+| `f.states`    | `owes`, `open`, `overdue`, `soon`, `credit` (repeated) | any            | `owes`: owes now; `open`: the open statement still has money left; `overdue` and `soon`: the oldest unpaid bill is past due or due within 7 days (as on `/owed`); `credit`: holds credit. A card matching any picked one shows.                                                                                                                  |
+| `sort`        | `card`, `room`, `name`, `close`, `due`, `used`         | `card`         | Order within each section. `card` is by card id. `close` puts the soonest upcoming close date first; `due` the soonest due date shown on the card (the oldest closed statement still owing money, until it is paid off, then the open period's, DD-217). `used` is what the card itself owes now, less its credit (not its limit group's total). |
+| `dir`         | `asc`, `desc`                                          | the sort's own | Direction. `room` and `used` default to `desc` (most room, most used first), the others to `asc`.                                                                                                                                                                                                                                                |
+| `by`          | `place`, `holder`, `limit`, `none`                     | `place`        | Sections: each place, each account holder, each limit group (A to Z), or one flat list.                                                                                                                                                                                                                                                          |
+| `card`        | card id                                                | none           | Opens the card's detail panel (RD-23). An empty id, an id not in the card id format (RD-28) or a card not stored opens nothing, and the key is taken out of the address.                                                                                                                                                                         |
 
 Search, filter and sort changes rewrite the address (`replaceState`), keeping `card`. Example:
-`/cards?f.owners=KC&f.usage=used&sort=used&card=12.3`.
+`/cards?f.owners=KC&f.usage=used&sort=used&card=12.3`; the cards to spend on, most room first:
+`/cards?f.status=ready&sort=room`.
 
 The card panel (DD-196): a tile's click opens it, pushing `card` when no panel is open and
 rewriting the entry when one is, so Back closes it rather than walking through every card seen.

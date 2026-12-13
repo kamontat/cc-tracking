@@ -385,20 +385,19 @@ test("Developer mode is a switch, off by default, that turns on and off for this
 	expect(developerMode.on).toBe(false)
 })
 
-test("Experiments has a switch per experiment, Ready to use then Trends, each off by default", async () => {
+test("Experiments has a switch per experiment, Trends alone, off by default", async () => {
 	const root = await show(new InMemoryRepository())
 	const rows = [...root.querySelectorAll<HTMLElement>('[data-section="experiments"] .set > .set-row')]
-	expect(rows.map((r) => r.dataset["row"])).toEqual(["experiment-ready", "experiment-trends"])
+	expect(rows.map((r) => r.dataset["row"])).toEqual(["experiment-trends"])
 	for (const r of rows) {
 		expect(r.getAttribute("role")).toBe("switch")
 		expect(r.getAttribute("aria-checked")).toBe("false")
 		expect(flat(r)).toContain("Off")
 	}
-	expect(flat(rows[0])).toContain("Ready to use")
-	expect(flat(rows[1])).toContain("Trends")
+	expect(flat(rows[0])).toContain("Trends")
 })
 
-test("each experiment switches on its own, is remembered in this browser and kept by a reset", async () => {
+test("an experiment switches on, is remembered in this browser and kept by a reset", async () => {
 	const repo = await populated(new InMemoryRepository())
 	const settings = await repo.getSettings()
 	const root = await show(repo)
@@ -406,34 +405,27 @@ test("each experiment switches on its own, is remembered in this browser and kep
 	await press(row(root, "experiment-trends"))
 	expect(row(root, "experiment-trends").getAttribute("aria-checked")).toBe("true")
 	expect(flat(row(root, "experiment-trends"))).toContain("On")
-	expect(row(root, "experiment-ready").getAttribute("aria-checked")).toBe("false")
 	expect(experiments.on("trends")).toBe(true)
-	expect(experiments.on("ready")).toBe(false)
 	expect(localStorage.getItem("cc:experiments")).toBe("trends")
 	expect(document.documentElement.getAttribute("data-experiments")).toBe("trends")
 	// A device preference, like the theme: never in the stored settings or a backup.
 	expect(await repo.getSettings()).toEqual(settings)
 
-	await press(row(root, "experiment-ready"))
-	expect(document.documentElement.getAttribute("data-experiments")).toBe("ready trends")
-
 	// Like the theme, _Delete all data_ leaves them as they are.
 	await click(root, "reset")
 	await click(root, "delete-everything")
-	expect(row(root, "experiment-ready").getAttribute("aria-checked")).toBe("true")
-	expect(localStorage.getItem("cc:experiments")).toBe("ready trends")
+	expect(row(root, "experiment-trends").getAttribute("aria-checked")).toBe("true")
+	expect(localStorage.getItem("cc:experiments")).toBe("trends")
 
 	await press(row(root, "experiment-trends"))
 	expect(row(root, "experiment-trends").getAttribute("aria-checked")).toBe("false")
-	expect(experiments.on("ready")).toBe(true)
-	expect(document.documentElement.getAttribute("data-experiments")).toBe("ready")
+	expect(document.documentElement.hasAttribute("data-experiments")).toBe(false)
 })
 
 test("an experiment shows on when the page opens with it stored on", async () => {
 	localStorage.setItem("cc:experiments", "trends")
 	const root = await show(new InMemoryRepository())
 	expect(row(root, "experiment-trends").getAttribute("aria-checked")).toBe("true")
-	expect(row(root, "experiment-ready").getAttribute("aria-checked")).toBe("false")
 })
 
 test("Developer mode shows on when the page opens while it is already on this visit", async () => {

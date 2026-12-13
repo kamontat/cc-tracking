@@ -107,9 +107,9 @@ const runExperiments = (text: string, getItem: () => string | null) => {
 test("the stored experiments are stamped before paint, as readExperiments() reads them", async () => {
 	const text = await bootText()
 	for (const [saved, stamped] of [
-		["ready", "ready"],
+		["ready", null],
 		["trends", "trends"],
-		["ready trends", "ready trends"],
+		["ready trends", "trends"],
 		["on trends rockets", "trends"],
 		["on", null],
 		["", null],

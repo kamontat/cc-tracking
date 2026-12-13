@@ -185,7 +185,7 @@ test("ticking Takes purchases saves it; with none ticked the warning shows", asy
 	await settle()
 	expect((await stored(repo, "krabi"))?.takesPurchases).toBe(false)
 	expect(flat(root.querySelector(".record-warning"))).toBe(
-		"No place takes purchases, so Ready to use on Home is empty.",
+		"No place takes purchases, so no card is ready to use or can go on a purchase list.",
 	)
 
 	const bangkok = box("bangkok")
