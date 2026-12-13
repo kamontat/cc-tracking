@@ -79,6 +79,10 @@ const show = (view: Partial<CardsView> = {}, props: Partial<Props> = {}, list: C
 			groups,
 			rooms,
 			credits: new Map([["C", 250_00]]),
+			uses: new Map([
+				["A", 20_000_00],
+				["B/2", 9_000_00],
+			]),
 			locations: [
 				{ id: "bangkok", name: "Bangkok", takesPurchases: false },
 				{ id: "krabi", name: "Krabi", takesPurchases: true },
@@ -204,15 +208,20 @@ test("line 3 takes the open period's dates from the ledger, a paid one's frozen 
 	expect(text(root.querySelector('a[data-card="A"] .facts'))).toBe("closes 20 Nov 2026 · due 07 Dec 2026")
 })
 
-test("line 2: room, N% used from 80% in the warn tone, over limit in red, or credit; the rail matches", () => {
+test("line 2: room, the card's N% used from 80% in the warn tone, over limit in red, or credit; the rail matches", () => {
 	const over = new Map(rooms)
 	over.set("g2", room(g2, 12_000_00))
 	const { root } = show()
 	const line = (r: ParentNode, id: string) => r.querySelector(`a[data-card="${id}"] .room`)
 	const rail = (r: ParentNode, id: string) =>
 		r.querySelector<HTMLElement>(`a[data-card="${id}"] .rail`)?.dataset["level"]
-	expect(text(line(root, "A"))).toBe("฿80,000.00 room")
+	const width = (r: ParentNode, id: string) =>
+		r.querySelector<HTMLElement>(`a[data-card="${id}"] .rail span`)?.style.inlineSize
+	expect(text(line(root, "A"))).toBe("฿80,000.00")
 	expect(rail(root, "A")).toBe("within")
+	// A and C share SCB's room; only A used it, so only A's rail fills.
+	expect(width(root, "A")).toBe("20%")
+	expect(width(root, "C")).toBe("0%")
 	expect(text(line(root, "B/2"))).toBe("฿1,000.00 90% used")
 	expect(line(root, "B/2")?.querySelector("small")?.dataset["tone"]).toBe("warn")
 	expect(rail(root, "B/2")).toBe("high")

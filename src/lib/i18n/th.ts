@@ -255,7 +255,6 @@ export const th: Catalog = {
 	"cards.page.count.one": "1 ใบ",
 	"cards.page.count.many": "{count} ใบ",
 	"cards.page.takesPurchases": "บันทึกรายการซื้อได้",
-	"cards.page.room": "วงเงินเหลือ",
 	"cards.page.used": "ใช้ไป {pct}%",
 	"cards.page.credit": "เครดิต {amount}",
 	"cards.page.over": "เกินวงเงิน",

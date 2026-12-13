@@ -126,6 +126,13 @@ describe("readyRows", () => {
 		expect(readyRows(data([mk("A")]), TODAY)[0]?.credit).toBe(0)
 	})
 
+	test("a row carries its card's own use, not its group's", () => {
+		const p = [buy("p", "A", "2026-09-10", 1_000_00)]
+		const rows = readyRows(data([mk("A"), mk("B")], p), TODAY)
+		expect(rows.find((r) => r.card.id === "A")?.used).toBe(1_000_00)
+		expect(rows.find((r) => r.card.id === "B")?.used).toBe(0)
+	})
+
 	test("close and due dates are for buying today", () => {
 		const [row] = readyRows(data([mk("A")]), TODAY)
 		expect(row?.closeDate).toBe("2026-11-25")
@@ -197,6 +204,7 @@ describe("sortReady", () => {
 		overdue: false,
 		billDue: null,
 		credit: 0,
+		used: 0,
 	})
 	const rows = [
 		row("a", 1, "2026-11-03", "2026-12-01"),
@@ -404,6 +412,7 @@ describe("readyResults", () => {
 		overdue: false,
 		billDue: null,
 		credit: 0,
+		used: 0,
 	})
 	const rows = [
 		row("a", 1, { location: "krabi" }),

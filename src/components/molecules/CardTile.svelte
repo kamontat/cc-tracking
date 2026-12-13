@@ -16,13 +16,16 @@
 	 * and the Cards page -- draws the same tile and fills its lines for the page. With an `href`
 	 * it is an `a.tile` that opens the card; without, a `button.tile`, the picker's toggle. Line 1
 	 * is `id) name` and the corner; line 2 the group's room and its word (`roomNote`), and the
-	 * aside; line 3 the facts. A rail along the bottom edge shows the group's used share, grey,
-	 * amber from 80% and red past the limit, the same on every page.
+	 * aside; line 3 the facts. A rail along the bottom edge shows the card's own share of the
+	 * group's limit (`cardUse`), grey, amber from 80% and red once the group is past its limit, the
+	 * same on every page: two cards on one limit show the same room, each rail only its own use.
 	 */
 	interface Props {
 		card: Card
 		/** The group's room; null leaves line 2 to the aside alone. */
 		room: GroupRoom | null
+		/** The card's own use of the group's limit, in satang (`cardUse`): the rail and *N% used*. */
+		used: number
 		/** The credit the card holds, in satang, for the word under the room. */
 		credit: number
 		/** The group's colour name (`tileTone`); left out, the tile wears none. */
@@ -49,8 +52,6 @@
 		facts?: string | undefined
 		/** A last line across the tile, under the facts: the new-list sheet's 12-statement use. */
 		foot?: Snippet | undefined
-		/** Home and the picker: plain room needs no word; credit, `N% used` and *over limit* still show. */
-		plainRoom?: boolean
 		/** Home: past the limit the amount turns red and has no word under it. */
 		quietOver?: boolean
 	}
@@ -58,6 +59,7 @@
 	const {
 		card,
 		room,
+		used,
 		credit,
 		tone,
 		href,
@@ -72,7 +74,6 @@
 		asideTone,
 		facts,
 		foot,
-		plainRoom = false,
 		quietOver = false,
 	}: Props = $props()
 
@@ -87,9 +88,9 @@
 	const line = $derived.by(() => {
 		void lang
 		if (!room) return null
-		const note = roomNote(room, credit)
-		const over = quietOver && note.tone === "bad"
-		return { over, word: over || (plainRoom && note.plain) ? null : note }
+		const note = roomNote(room, used, credit)
+		const over = quietOver && note?.tone === "bad"
+		return { over, word: over ? null : note }
 	})
 
 	onMount(() =>
@@ -122,8 +123,8 @@
 		<span class="foot">{@render foot()}</span>
 	{/if}
 	{#if room}
-		{@const share = roomShare(room)}
-		<span class="rail" data-level={roomLevel(room)} role="img" aria-label={tr("limits.usage", { share })}>
+		{@const share = roomShare(room, used)}
+		<span class="rail" data-level={roomLevel(room, used)} role="img" aria-label={tr("limits.usage", { share })}>
 			<span style:inline-size="{share}%"></span>
 		</span>
 	{/if}

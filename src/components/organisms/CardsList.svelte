@@ -35,6 +35,8 @@
 		rooms?: CardsRooms
 		/** The credit each card holds, in satang, keyed by card id; none when absent. */
 		credits?: Map<string, number>
+		/** Each card's own use of its group's limit, in satang (`cardUse`), keyed by card id: its rail. */
+		uses?: Map<string, number>
 		/** Each card's ledger, keyed by card id: its open statement holds the dates to show. */
 		ledgers?: Map<string, CardLedger>
 		/** The stored locations: each section's name, and whether it takes purchases. */
@@ -59,6 +61,7 @@
 		groups = [],
 		rooms = new Map(),
 		credits = new Map(),
+		uses = new Map(),
 		ledgers = new Map(),
 		locations = [],
 		owners = [],
@@ -149,6 +152,7 @@
 		tone={tileTone(card, groups)}
 		room={(card.limitGroupId ? rooms.get(card.limitGroupId) : null) ?? null}
 		credit={credits.get(card.id) ?? 0}
+		used={uses.get(card.id) ?? 0}
 		corner={lastFour(card)}
 		mono
 		aside={holder(card)}

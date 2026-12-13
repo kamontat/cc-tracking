@@ -82,6 +82,7 @@
 		card={row.card}
 		room={row.room}
 		credit={row.credit}
+		used={row.used}
 		tone={tileTone(row.card, groups)}
 		href={withRecord(READY_ADDRESS, { kind: "card", id: row.card.id })}
 		current={row.card.id === current}
@@ -89,7 +90,6 @@
 		corner={lastFour(row.card)}
 		mono
 		facts={facts(row)}
-		plainRoom
 		quietOver />
 {/snippet}
 

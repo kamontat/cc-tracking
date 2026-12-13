@@ -56,6 +56,7 @@ export const testRow = (
 	overdue: extra.overdue ?? false,
 	billDue: extra.billDue ?? null,
 	credit: extra.credit ?? 0,
+	used: extra.used ?? 40_000_00,
 })
 
 export const testRows = (): ReadyRow[] => [

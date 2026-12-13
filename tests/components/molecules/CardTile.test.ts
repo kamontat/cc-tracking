@@ -46,7 +46,7 @@ const show = (props: Record<string, unknown>) => {
 	document.body.innerHTML = ""
 	mounted = mount(CardTile, {
 		target: document.body,
-		props: { card, room: room(20_000_00), credit: 0, corner: "•••• 1111", ...props } as never,
+		props: { card, room: room(20_000_00), used: 20_000_00, credit: 0, corner: "•••• 1111", ...props } as never,
 	})
 	flushSync()
 	return document.body.querySelector(".tile") as HTMLElement
@@ -87,7 +87,7 @@ test("without one it is a toggle button with the lead before the name", () => {
 
 test("line 2: the room and its word, the aside in its tone, then the facts; the rail tells the use", () => {
 	const tile = show({ aside: "Due soon", asideTone: "warn", facts: "closes 18 Nov" })
-	expect(text(tile.querySelector(".room"))).toBe("฿80,000.00 room")
+	expect(text(tile.querySelector(".room"))).toBe("฿80,000.00")
 	expect(tile.querySelector(".aside")?.getAttribute("data-tone")).toBe("warn")
 	expect(text(tile.querySelector(".facts"))).toBe("closes 18 Nov")
 	const rail = tile.querySelector<HTMLElement>(".rail")
@@ -103,10 +103,23 @@ test("no aside, no facts: neither line is drawn", () => {
 	expect(tile.querySelector(".facts")).toBeNull()
 })
 
-test("plain room drops the word *room*, but credit and use still show", () => {
-	expect(text(show({ plainRoom: true }).querySelector(".room"))).toBe("฿80,000.00")
-	expect(text(show({ plainRoom: true, credit: 250_00 }).querySelector(".room"))).toBe("฿80,000.00 credit ฿250.00")
-	expect(text(show({ plainRoom: true, room: room(90_000_00) }).querySelector(".room"))).toBe("฿10,000.00 90% used")
+test("no word *room* after the amount; credit and the card's use still show", () => {
+	expect(text(show({}).querySelector(".room"))).toBe("฿80,000.00")
+	expect(text(show({ credit: 250_00 }).querySelector(".room"))).toBe("฿80,000.00 credit ฿250.00")
+	expect(text(show({ room: room(90_000_00), used: 90_000_00 }).querySelector(".room"))).toBe("฿10,000.00 90% used")
+})
+
+test("two cards on one limit: both show the group's room, each rail only its own use", () => {
+	const a = show({ room: room(50_000_00), used: 50_000_00 })
+	expect(text(a.querySelector(".room b"))).toBe("฿50,000.00")
+	expect(a.querySelector<HTMLElement>(".rail span")?.style.inlineSize).toBe("50%")
+	const b = show({ room: room(50_000_00), used: 0 })
+	expect(text(b.querySelector(".room b"))).toBe("฿50,000.00")
+	expect(b.querySelector<HTMLElement>(".rail span")?.style.inlineSize).toBe("0%")
+	// A sibling's use never puts *N% used* on this card.
+	const quiet = show({ room: room(95_000_00), used: 0 })
+	expect(quiet.querySelector(".room small")).toBeNull()
+	expect(quiet.querySelector<HTMLElement>(".rail")?.dataset["level"]).toBe("within")
 })
 
 test("quiet over: past the limit the amount turns red with no word under it", () => {
@@ -127,7 +140,7 @@ test("no room: line 2 says nothing about a group, and there is no rail (RD-27)",
 })
 
 test("a language switch re-renders the words in place", () => {
-	const tile = show({})
+	const tile = show({ credit: 250_00 })
 	const english = text(tile.querySelector(".room"))
 	setLocale("th")
 	flushSync()

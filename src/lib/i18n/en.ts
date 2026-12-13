@@ -246,7 +246,6 @@ export const en = {
 	"cards.page.count.one": "1 card",
 	"cards.page.count.many": "{count} cards",
 	"cards.page.takesPurchases": "takes purchases",
-	"cards.page.room": "room",
 	"cards.page.used": "{pct}% used",
 	"cards.page.credit": "credit {amount}",
 	"cards.page.over": "over limit",
