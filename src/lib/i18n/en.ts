@@ -516,7 +516,7 @@ export const en = {
 	"settings.developer.title": "Developer",
 	"settings.developer.mode": "Developer mode",
 	"settings.developer.hint":
-		"Lets you edit and delete saved lists and the purchases they made. Turns off when the page reloads.",
+		"Lets you add a single purchase on a card, and edit and delete saved lists and the purchases they made. Turns off when the page reloads.",
 	"settings.developer.on": "On",
 	"settings.developer.off": "Off",
 	"purge.older": "Delete purchases older than",

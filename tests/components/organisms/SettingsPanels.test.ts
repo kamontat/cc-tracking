@@ -372,6 +372,7 @@ test("Developer mode is a switch, off by default, that turns on and off for this
 	expect(toggle.getAttribute("aria-checked")).toBe("false")
 	expect(flat(toggle)).toContain("Developer mode")
 	expect(flat(toggle)).toContain("Off")
+	expect(flat(toggle)).toContain("Lets you add a single purchase on a card")
 
 	await press(toggle)
 	expect(row(root, "developer-mode").getAttribute("aria-checked")).toBe("true")
