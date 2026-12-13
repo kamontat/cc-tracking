@@ -4,7 +4,12 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-13: Each card tile shows its own use of a shared limit
+## 2026-12-13: Each card tile shows its own use of a shared limit, and every purchase comes from a purchase list
+
+### BREAKING CHANGES
+
+- _Add purchase_ is gone from the card panel. Record a purchase on a purchase list instead
+  (_Use on a list_), or turn on _Settings_ > _Developer_ > _Developer mode_ to add a single one.
 
 ### Improvements
 
@@ -16,6 +21,15 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   longer reads as almost full because another card on its limit is. _over limit_ still shows on
   every card of a group past its limit, since none of them can take a purchase.
 - The word _room_ after a tile's amount is gone; it added nothing.
+- The card panel now offers _Use on a list_ and _Make a payment_, each a full-width row.
+  _Add purchase_ comes back only while Developer mode is on, and the Developer mode hint says
+  so. A purchase you entered by hand earlier can still be edited and deleted from its statement.
+
+### Decisions
+
+- Every purchase comes from a purchase list by default, so the list stays the record of what
+  was bought. Adding a single purchase is kept as a Developer mode tool for fixing data, rather
+  than removed outright.
 
 ### Technical
 
@@ -25,6 +39,9 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - `CardTile` takes a required `used` prop; `roomLevel`, `roomShare` and `roomNote` take the
   card's use. `roomNote` returns `null` instead of the plain _room_ note; the `plainRoom` prop
   and the `cards.page.room` message key are removed. PRD DD-151 updated.
+- `CardPanel` renders `add-purchase` only when `data.developerMode` is true. New PRD DD-234;
+  FR-17, FR-22, DD-121, DD-196 and DD-224 updated. `settings.developer.hint` reworded in both
+  catalogs.
 
 ## 2026-12-12: Experiments in Settings with a new Trends tab, Settings in new columns, and Ready to use as a Cards filter
 
