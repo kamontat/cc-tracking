@@ -130,12 +130,28 @@ so the reader sees the new look before they open the app. An entry with nothing 
 - One set per language: the English entry shows the English UI, the Thai entry the Thai UI.
 - Save them as `docs/changelog/<YYYY-MM-DD>/<what>-<en|th>.png`, the date being the entry's
   (`card-tiles-en.png`, `card-tiles-th.png`). PNG at 2x pixel density.
-- Put them at the end of the section they illustrate (usually Features or Improvements),
-  after its bullets and a blank line. A desktop shot is a Markdown image with alt text saying
-  what it shows; a phone shot is `<img src="..." width="320" alt="...">` so it is not blown up
-  to the page width.
+- Each screenshot goes under the bullet it shows, folded away so the entry still reads as a
+  list: one `<details>` per image, indented two spaces into the bullet, its summary
+  `Screenshot` (Thai `ภาพหน้าจอ`). A bullet with nothing to show gets no fold.
+
+  ```markdown
+  - The card panel now offers _Use on a list_ and _Make a payment_, each a full-width row.
+
+    <details>
+    <summary>Screenshot</summary>
+
+    ![Card panel with Use on a list and Make a payment](docs/changelog/2026-12-13/card-panel-en.png)
+
+    </details>
+
+  - The next bullet ...
+  ```
+
+  Keep the blank lines around the image: without them GitHub shows the Markdown as text.
+- A desktop shot is a Markdown image with alt text saying what it shows; a phone shot is
+  `<img src="..." width="320" alt="...">` so it is not blown up to the page width.
 - `tests/changelog.test.ts` checks each image is under `docs/changelog/<date>/`, exists, is in
-  the file's own language and has alt text.
+  the file's own language, has alt text and sits in its own fold under a bullet.
 
 ## Workflow
 

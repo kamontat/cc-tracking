@@ -109,4 +109,15 @@ describe.each(Object.entries(FILES))("%s screenshots", (locale, path) => {
 		const bare = [...(await read(path)).matchAll(/!\[\]\(|<img\b(?![^>]*\balt="[^"]+")[^>]*>/g)].map(([tag]) => tag)
 		expect(bare).toEqual([])
 	})
+
+	test("every image folds away under the bullet it shows, one per fold", async () => {
+		const summary = locale === "en" ? "Screenshot" : "ภาพหน้าจอ"
+		const fold = new RegExp(
+			`^- [^\\n]*(?:\\n  [^\\n]+)*\\n\\n  <details>\\n  <summary>${summary}</summary>\\n\\n  (!\\[[^\\n]+|<img [^\\n]+)\\n\\n  </details>$`,
+			"gm",
+		)
+		const text = await read(path)
+		const folded = [...text.matchAll(fold)].map(([, image = ""]) => images(image)[0])
+		expect(folded).toEqual(images(text))
+	})
 })

@@ -17,6 +17,14 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   not the whole limit group's. Two cards share a ฿100,000 limit and you spent ฿50,000 on one:
   both still show `฿50,000.00` left, but only the card you used has a half-full bar; the other
   bar is empty.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Cards page: two cards share a ฿100,000 limit; the one you used has a half-full bar, the other an empty one](docs/changelog/2026-12-13/card-tiles-en.png)
+
+  </details>
+
 - _N% used_ under the amount is that card's own share too, so a card you have not used no
   longer reads as almost full because another card on its limit is. _over limit_ still shows on
   every card of a group past its limit, since none of them can take a purchase.
@@ -24,14 +32,23 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - The card panel now offers _Use on a list_ and _Make a payment_, each a full-width row.
   _Add purchase_ comes back only while Developer mode is on, and the Developer mode hint says
   so. A purchase you entered by hand earlier can still be edited and deleted from its statement.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  <img src="docs/changelog/2026-12-13/card-panel-en.png" width="320" alt="Card panel on a phone with Use on a list and Make a payment, and no Add purchase">
+
+  </details>
+
 - _Settings_ > _Your data_ now sits at the top of the left column, above _Display_. On a phone
   it is the first section on the page.
 
-![Cards page: two cards share a ฿100,000 limit; the one you used has a half-full bar, the other an empty one](docs/changelog/2026-12-13/card-tiles-en.png)
+  <details>
+  <summary>Screenshot</summary>
 
-<img src="docs/changelog/2026-12-13/card-panel-en.png" width="320" alt="Card panel on a phone with Use on a list and Make a payment, and no Add purchase">
+  ![Settings with Your data at the top of the left column, above Display](docs/changelog/2026-12-13/settings-en.png)
 
-![Settings with Your data at the top of the left column, above Display](docs/changelog/2026-12-13/settings-en.png)
+  </details>
 
 ### Decisions
 
