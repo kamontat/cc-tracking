@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-13: Each card tile shows its own use of a shared limit, and every purchase comes from a purchase list
+## 2026-12-13: Each card tile shows its own use of a shared limit, every purchase comes from a purchase list, and Your data heads Settings
 
 ### BREAKING CHANGES
 
@@ -24,6 +24,8 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - The card panel now offers _Use on a list_ and _Make a payment_, each a full-width row.
   _Add purchase_ comes back only while Developer mode is on, and the Developer mode hint says
   so. A purchase you entered by hand earlier can still be edited and deleted from its statement.
+- _Settings_ > _Your data_ now sits at the top of the left column, above _Display_. On a phone
+  it is the first section on the page.
 
 ### Decisions
 
@@ -42,6 +44,8 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - `CardPanel` renders `add-purchase` only when `data.developerMode` is true. New PRD DD-234;
   FR-17, FR-22, DD-121, DD-196 and DD-224 updated. `settings.developer.hint` reworded in both
   catalogs.
+- `SettingsPanels` renders the `data` section first in `.settings-grid__main`; the side column
+  is Backup, Reset and About. PRD CD-11 and RD-31 updated.
 
 ## 2026-12-12: Experiments in Settings with a new Trends tab, Settings in new columns, and Ready to use as a Cards filter
 
