@@ -4,6 +4,28 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-13: Each card tile shows its own use of a shared limit
+
+### Improvements
+
+- A card tile's bar along its bottom edge now fills with that card's own use of the limit,
+  not the whole limit group's. Two cards share a ฿100,000 limit and you spent ฿50,000 on one:
+  both still show `฿50,000.00` left, but only the card you used has a half-full bar; the other
+  bar is empty.
+- _N% used_ under the amount is that card's own share too, so a card you have not used no
+  longer reads as almost full because another card on its limit is. _over limit_ still shows on
+  every card of a group past its limit, since none of them can take a purchase.
+- The word _room_ after a tile's amount is gone; it added nothing.
+
+### Technical
+
+- `cardUse(cardId, ledgers, lists)` in `#lib/domain/room`: owed less credit plus the card's
+  lines on sent lists. `ReadyRow.used` carries it, and the Cards page passes a `uses` map to
+  `CardsList`.
+- `CardTile` takes a required `used` prop; `roomLevel`, `roomShare` and `roomNote` take the
+  card's use. `roomNote` returns `null` instead of the plain _room_ note; the `plainRoom` prop
+  and the `cards.page.room` message key are removed. PRD DD-151 updated.
+
 ## 2026-12-12: Experiments in Settings with a new Trends tab, Settings in new columns, and Ready to use as a Cards filter
 
 ### BREAKING CHANGES

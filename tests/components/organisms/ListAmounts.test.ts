@@ -108,6 +108,7 @@ const readyRow = (c: Card, r: GroupRoom): ReadyRow => ({
 	overdue: false,
 	billDue: null,
 	credit: 0,
+	used: 0,
 })
 
 /** Mounts the step; `set` changes a prop afterwards, as the page would. */

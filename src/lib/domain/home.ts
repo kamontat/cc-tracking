@@ -14,7 +14,7 @@ import { compareDates, daysBetween } from "#lib/domain/date"
 import { ledgerUrgency, nextBill, statementStart } from "#lib/domain/ledger"
 import { plannedHorizon } from "#lib/domain/pay"
 import { listTotal } from "#lib/domain/purchase-list"
-import { type GroupRoom, groupRoom } from "#lib/domain/room"
+import { cardUse, type GroupRoom, groupRoom } from "#lib/domain/room"
 import { directed, type SortDir } from "#lib/domain/sort"
 import { openPeriod } from "#lib/domain/statement"
 
@@ -66,6 +66,8 @@ export type ReadyRow = {
 	billDue: PlainDate | null
 	/** The credit the card holds (`CardLedger.credit`), in satang; 0 for none. */
 	credit: number
+	/** The card's own use of its group's limit, in satang (`cardUse`): its tile's rail. */
+	used: number
 }
 
 export type ReadySort = "room" | "close" | "due"
@@ -91,6 +93,7 @@ export function readyRows(data: ReadyData, today: PlainDate): ReadyRow[] {
 			overdue: bill !== null && ledgerUrgency(bill, today) === "overdue",
 			billDue: bill !== null && compareDates(bill.dueDate, today) >= 0 ? bill.dueDate : null,
 			credit: ledger?.credit ?? 0,
+			used: cardUse(card.id, data.ledgers, data.lists),
 		})
 	}
 	return rows

@@ -20,7 +20,7 @@
 	import { cardsResults } from "#lib/domain/cards-view"
 	import { today } from "#lib/domain/date"
 	import { ownerName, sortOwners } from "#lib/domain/owner"
-	import { groupRoom } from "#lib/domain/room"
+	import { cardUse, groupRoom } from "#lib/domain/room"
 	import { nameOfLocation, placeOrder } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { takeResetNotice } from "#lib/storage/migrate-locations"
@@ -77,7 +77,7 @@
 	const panel = untrack(() => new RecordPanel({ address, path: "/cards", kinds: ["card"] }))
 
 	/** Everything the page draws from, read once per load. */
-	type CardsData = { money: MoneyData; rooms: CardsRooms; credits: Map<string, number> }
+	type CardsData = { money: MoneyData; rooms: CardsRooms; credits: Map<string, number>; uses: Map<string, number> }
 
 	let lang = $state(getLocale())
 	const tr = (key: MessageKey, params?: Params) => {
@@ -112,7 +112,8 @@
 			)
 			const credits = new Map(money.cards.map((c) => [c.id, money.ledgers.get(c.id)?.credit ?? 0]))
 			view = readCardsView(address.search(), locationIds(money), ownerIds(money))
-			data = { money, rooms, credits }
+			const uses = new Map(money.cards.map((c) => [c.id, cardUse(c.id, money.ledgers, money.lists)]))
+			data = { money, rooms, credits, uses }
 		},
 		fallbackKey: "cards.error.read",
 		paint: () => {
@@ -318,6 +319,7 @@
 					groups={data.money.groups}
 					rooms={data.rooms}
 					credits={data.credits}
+					uses={data.uses}
 					ledgers={data.money.ledgers}
 					locations={data.money.locations}
 					owners={data.money.owners}
