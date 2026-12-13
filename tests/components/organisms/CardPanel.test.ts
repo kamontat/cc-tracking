@@ -25,6 +25,7 @@ afterEach(() => {
 	mounted = undefined
 	stop?.()
 	stop = undefined
+	setDeveloperMode(false)
 	document.body.innerHTML = ""
 })
 
@@ -154,7 +155,7 @@ test("the body is the card's: hero, actions and statements", async () => {
 	expect(body?.querySelector('a[data-action="use-on-list"]')?.getAttribute("href")).toBe(
 		"/transactions/lists/new?cards=12.3",
 	)
-	expect(body?.querySelector('button[data-action="add-purchase"]')).not.toBeNull()
+	expect(body?.querySelector('button[data-action="add-purchase"]')).toBeNull()
 	expect(body?.querySelector('button[data-action="pay"]')).not.toBeNull()
 	expect(body?.querySelector(".card-statements")).not.toBeNull()
 	expect(body?.querySelector(`[data-period="${periodOfPurchase(card.cycle, purchaseDate)}"]`)).not.toBeNull()
@@ -288,9 +289,17 @@ test("a record opened straight on its pay form starts at the amount asked", asyn
 	expect($<HTMLInputElement>('.detail-panel input[name="amount"]')?.value).toBe("120")
 })
 
+test("Developer mode offers Add purchase beside Use on a list and Make a payment", async () => {
+	setDeveloperMode(true)
+	await show(await stocked())
+	const actions = [...document.querySelectorAll(".detail-panel .card-actions [data-action]")]
+	expect(actions.map((action) => action.getAttribute("data-action"))).toEqual(["use-on-list", "add-purchase", "pay"])
+})
+
 test("Add purchase replaces the card; a purchase over the room is saved and said", async () => {
 	const repo = await stocked()
 	await repo.saveLimitGroup({ id: "g1", name: "Pool", limit: 100_00, owner: "RI" })
+	setDeveloperMode(true)
 	const { changes } = await show(repo)
 	await press('.detail-panel [data-action="add-purchase"]')
 	expect(title()).toBe("Add purchase")

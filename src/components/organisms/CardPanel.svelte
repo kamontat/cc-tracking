@@ -43,7 +43,8 @@
 	 * whichever page holds `panel` (`?card=<id>`). The head is the card's chip, its title over its
 	 * id and place, *Edit* and the *More* menu (*Archive card* / *Unarchive card*, and *Delete card*
 	 * while it can go, asking twice). The body is the hero, the comment, the over-room note, *Use on
-	 * a list* (or why the card takes no purchases), *Add purchase* and *Make a payment*, then the
+	 * a list* (or why the card takes no purchases), *Add purchase* (Developer mode only, DD-234) and
+	 * *Make a payment*, then the
 	 * statements, newest first, with *Show older statements*.
 	 *
 	 * Each form takes the panel's place, with ‹ (and *Cancel*) back to the card, by the panel's
@@ -584,6 +585,9 @@
 		<div class="card-actions">
 			{#if !cannotPurchase}
 				<a class="btn" data-action="use-on-list" href={newListAddress([current.id])}>{tr("card.useOnList")}</a>
+			{/if}
+			<!-- A purchase comes from a purchase list; adding one alone is a Developer mode tool (DD-234). -->
+			{#if !cannotPurchase && data?.developerMode}
 				<button
 					type="button"
 					data-variant="quiet"
