@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-13: Each card tile shows its own use of a shared limit, every purchase comes from a purchase list, and Your data heads Settings
+## 2026-12-13: Each card tile shows its own use of a shared limit, every purchase comes from a purchase list, Your data heads Settings, and screenshots in What's new
 
 ### BREAKING CHANGES
 
@@ -50,6 +50,9 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
   </details>
 
+- _What's new_ now shows what a change looks like: open _Screenshot_ under a change to see
+  it in the app, in your language.
+
 ### Decisions
 
 - Every purchase comes from a purchase list by default, so the list stays the record of what
@@ -69,6 +72,10 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   catalogs.
 - `SettingsPanels` renders the `data` section first in `.settings-grid__main`; the side column
   is Backup, Reset and About. PRD CD-11 and RD-31 updated.
+- Changelog screenshots live in `docs/changelog/<date>/<what>-<en|th>.png`, taken from the
+  built app with made-up data, one `<details>` fold under each bullet they show.
+  `project-changelog` says how to take and place them; `tests/changelog.test.ts` checks each
+  image exists, matches the file's language, has alt text and sits in its own fold.
 
 ## 2026-12-12: Experiments in Settings with a new Trends tab, Settings in new columns, and Ready to use as a Cards filter
 
