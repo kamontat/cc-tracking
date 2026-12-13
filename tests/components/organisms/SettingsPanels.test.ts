@@ -17,8 +17,8 @@ import { experiments } from "#lib/ui/experiments.svelte"
 import { fakeHistory } from "../../lib/ui/fake-history"
 
 /**
- * The Settings page's island (RD-19): Display, Locations and Backup in the main column, Reset
- * and About beside them, each a heading over one `.set` panel.
+ * The Settings page's island (RD-19): Your data, Display, Locations and owners, Experiments and Developer in the main
+ * column, Backup, Reset and About beside them, each a heading over one `.set` panel.
  */
 let mounted: ReturnType<typeof mount> | undefined
 
@@ -134,15 +134,15 @@ const sectionsIn = (root: HTMLElement, column: string) =>
 		section.getAttribute("data-section"),
 	)
 
-test("lays the sections out in two columns: display, locations and owners, experiments and developer, then your data, backup, reset and about", async () => {
+test("lays the sections out in two columns: your data, display, locations and owners, experiments and developer, then backup, reset and about", async () => {
 	const root = await show()
 
-	expect(sectionsIn(root, "main")).toEqual(["display", "locations", "experiments", "developer"])
+	expect(sectionsIn(root, "main")).toEqual(["data", "display", "locations", "experiments", "developer"])
 	// Locations and owners are one list: a row each, in the same panel.
 	expect(
 		[...root.querySelectorAll('[data-section="locations"] .set > .set-row')].map((r) => r.getAttribute("data-row")),
 	).toEqual(["locations", "owners"])
-	expect(sectionsIn(root, "side")).toEqual(["data", "backup", "reset", "about"])
+	expect(sectionsIn(root, "side")).toEqual(["backup", "reset", "about"])
 	for (const section of root.querySelectorAll("section.set-section")) {
 		expect(section.querySelector(":scope > h2")).not.toBeNull()
 		expect(section.querySelector(":scope > .set")).not.toBeNull()
@@ -156,11 +156,11 @@ test("names each section in the chosen language", async () => {
 
 	const headings = () => [...root.querySelectorAll("section.set-section > h2")].map((h) => h.textContent?.trim())
 	expect(headings()).toEqual([
+		"Your data",
 		"Display",
 		"Locations and owners",
 		"Experiments",
 		"Developer",
-		"Your data",
 		"Backup",
 		"Reset",
 		"About",

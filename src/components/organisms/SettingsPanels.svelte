@@ -43,8 +43,8 @@
 	import { openRepository } from "#lib/ui/startup"
 
 	/**
-	 * The Settings page's island (RD-19): its sections in `.set` panels, Display, Locations and
-	 * owners, Experiments and Developer in the main column, Your data, Backup, Reset and About
+	 * The Settings page's island (RD-19): its sections in `.set` panels, Your data, Display,
+	 * Locations and owners, Experiments and Developer in the main column, Backup, Reset and About
 	 * beside them from 900px (CD-11). The
 	 * Locations and Owners rows each open their editor in the detail panel beside the page
 	 * (`?panel=locations`, `?panel=owners`, RD-17, RD-30), whose writes sum the rows up again; the
@@ -346,6 +346,24 @@
 <div class="panel-layout settings-layout" data-panel={current ? "" : undefined}>
 	<div class="settings-grid">
 		<div class="settings-grid__main">
+			<section class="set-section" data-section="data">
+				<h2>{tr("settings.data.title")}</h2>
+				<div class="set">
+					<a
+						class="set-row"
+						data-row="data"
+						href="/settings?panel=data"
+						aria-current={current === "data" ? "true" : undefined}
+						onclick={onRow("data")}>
+						<span class="set-row__text set-row__text--grow"
+							>{tr("settings.data.open")}<small class="set-row__sub">{dataLine}</small>{#if dataUse}
+								<StorageMeter share={dataUse.share} level={dataUse.level} label={dataMeterLabel} />
+							{/if}</span
+						>
+						<span class="set-row__chev" aria-hidden="true">›</span>
+					</a>
+				</div>
+			</section>
 			<section class="set-section" data-section="display">
 				<h2>{tr("settings.display.title")}</h2>
 				<div class="set">{@render display?.()}</div>
@@ -423,24 +441,6 @@
 			</section>
 		</div>
 		<div class="settings-grid__side">
-			<section class="set-section" data-section="data">
-				<h2>{tr("settings.data.title")}</h2>
-				<div class="set">
-					<a
-						class="set-row"
-						data-row="data"
-						href="/settings?panel=data"
-						aria-current={current === "data" ? "true" : undefined}
-						onclick={onRow("data")}>
-						<span class="set-row__text set-row__text--grow"
-							>{tr("settings.data.open")}<small class="set-row__sub">{dataLine}</small>{#if dataUse}
-								<StorageMeter share={dataUse.share} level={dataUse.level} label={dataMeterLabel} />
-							{/if}</span
-						>
-						<span class="set-row__chev" aria-hidden="true">›</span>
-					</a>
-				</div>
-			</section>
 			<section class="set-section" data-section="backup">
 				<h2>{tr("backup.title")}</h2>
 				<div class="set">

@@ -439,8 +439,8 @@ a:any-link:hover {
 
 /*
  * Settings (prototype `vSettings`, RD-19): sections, each a heading over one `.set` panel of
- * rows, in one column on a phone and two from 900px -- Display, Locations and owners and Backup
- * in the main column, Your data, Reset and About beside them -- unless an open panel leaves room
+ * rows, in one column on a phone and two from 900px -- Your data, Display, Locations and owners,
+ * Experiments and Developer in the main column, Backup, Reset and About beside them -- unless an open panel leaves room
  * for only one.
  */
 .settings-grid {
