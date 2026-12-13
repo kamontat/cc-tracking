@@ -19,37 +19,26 @@ const room = (used: number, held = 0): GroupRoom => ({
 	sharedWith: 0,
 })
 
-test("the level counts what is held: within, from 80% high, past the limit over", () => {
-	expect(roomLevel(room(79_000_00))).toBe("within")
-	expect(roomLevel(room(70_000_00, 10_000_00))).toBe("high")
-	expect(roomLevel(room(100_000_00))).toBe("high")
-	expect(roomLevel(room(100_000_00, 1))).toBe("over")
+test("the level reads the card's own use, but past the group's limit every card is over", () => {
+	expect(roomLevel(room(79_000_00), 79_000_00)).toBe("within")
+	expect(roomLevel(room(80_000_00), 80_000_00)).toBe("high")
+	// Another card in the group used it: this card is still within.
+	expect(roomLevel(room(95_000_00), 0)).toBe("within")
+	expect(roomLevel(room(100_000_00, 1), 0)).toBe("over")
 })
 
-test("the rail's share is used and held of the limit, never past the full width", () => {
-	expect(roomShare(room(13_000_00))).toBe(13)
-	expect(roomShare(room(40_000_00, 10_000_00))).toBe(50)
-	expect(roomShare(room(121_065_00))).toBe(100)
+test("the rail's share is the card's own use of the limit, never past the full width", () => {
+	expect(roomShare(room(50_000_00), 50_000_00)).toBe(50)
+	expect(roomShare(room(50_000_00), 0)).toBe(0)
+	expect(roomShare(room(121_065_00), 121_065_00)).toBe(100)
 })
 
-test("the word: over limit in the danger tone, N% used in the warn tone, credit, else room", () => {
-	expect(roomNote(room(121_065_00), 0)).toEqual({
-		text: "over limit",
-		tone: "bad",
-	})
-	expect(roomNote(room(92_000_00), 500_00)).toEqual({
-		text: "92% used",
-		tone: "warn",
-	})
-	expect(roomNote(room(10_000_00), 500_00)).toEqual({
-		text: "credit ฿500.00",
-		tone: null,
-	})
-	expect(roomNote(room(10_000_00), 0)).toEqual({
-		text: "room",
-		tone: null,
-		plain: true,
-	})
+test("the word: over limit, the card's N% used, credit, else nothing", () => {
+	expect(roomNote(room(121_065_00), 0, 0)).toEqual({ text: "over limit", tone: "bad" })
+	expect(roomNote(room(92_000_00), 92_000_00, 500_00)).toEqual({ text: "92% used", tone: "warn" })
+	expect(roomNote(room(92_000_00), 0, 500_00)).toEqual({ text: "credit ฿500.00", tone: null })
+	expect(roomNote(room(92_000_00), 0, 0)).toBeNull()
+	expect(roomNote(room(10_000_00), 10_000_00, 0)).toBeNull()
 	setLocale("th")
-	expect(roomNote(room(121_065_00), 0).text).toBe("เกินวงเงิน")
+	expect(roomNote(room(121_065_00), 0, 0)?.text).toBe("เกินวงเงิน")
 })

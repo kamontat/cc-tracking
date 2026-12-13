@@ -2,7 +2,7 @@ import type { Card, CardLedger, LimitGroup, PurchaseList } from "#lib/domain/typ
 
 import { describe, expect, test } from "vitest"
 
-import { groupRoom, heldBy } from "#lib/domain/room"
+import { cardUse, groupRoom, heldBy } from "#lib/domain/room"
 
 const group: LimitGroup = { id: "g", name: "Shared", limit: 100_000 }
 
@@ -111,5 +111,24 @@ describe("groupRoom", () => {
 		const other = mk("x", { limitGroupId: "other" })
 		const r = groupRoom(group, [a, b, old, other], new Map(), [], "a")
 		expect(r.sharedWith).toBe(2)
+	})
+})
+
+describe("cardUse", () => {
+	test("the card's own use: what it owes less its credit, plus its lines on sent lists", () => {
+		const ledgers = new Map([
+			["a", ledger(50_000, 1_000)],
+			["b", ledger(0)],
+		])
+		const lists = [
+			list("l1", "sent", [
+				{ cardId: "a", amount: 2_000 },
+				{ cardId: "b", amount: 3_000 },
+			]),
+			list("l2", "draft", [{ cardId: "a", amount: 9_000 }]),
+		]
+		expect(cardUse("a", ledgers, lists)).toBe(51_000)
+		expect(cardUse("b", ledgers, lists)).toBe(3_000)
+		expect(cardUse("c", ledgers, lists)).toBe(0)
 	})
 })

@@ -136,7 +136,7 @@
 						onclick={() => onpick(row.card.id)}
 						corner={holders(row)}
 						facts={facts(row)}
-						plainRoom>
+						used={row.used}>
 						{#snippet foot()}
 							{#if of}
 								<UsageSpark usage={of} {max} {tone} />

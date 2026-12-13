@@ -30,6 +30,23 @@ export function heldBy(lists: PurchaseList[], cards: Card[], groupId: string, ex
 	return held
 }
 
+/**
+ * One card's own share of its group's use, in satang: what it owes less its credit, plus its
+ * lines on sent lists. A card tile's rail and *N% used* read this, so a card a sibling used up
+ * still shows the group's room but an empty rail.
+ */
+export function cardUse(cardId: string, ledgers: Map<string, CardLedger>, lists: PurchaseList[]): number {
+	const l = ledgers.get(cardId)
+	let use = l ? l.owed - l.credit : 0
+	for (const list of lists) {
+		if (list.status !== "sent") continue
+		for (const line of list.lines) {
+			if (line.cardId === cardId) use += line.amount
+		}
+	}
+	return use
+}
+
 export function groupRoom(
 	group: LimitGroup,
 	cards: Card[],
