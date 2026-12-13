@@ -31,6 +31,8 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
 <img src="docs/changelog/2026-12-13/card-panel-en.png" width="320" alt="Card panel on a phone with Use on a list and Make a payment, and no Add purchase">
 
+![Settings with Your data at the top of the left column, above Display](docs/changelog/2026-12-13/settings-en.png)
+
 ### Decisions
 
 - Every purchase comes from a purchase list by default, so the list stays the record of what
