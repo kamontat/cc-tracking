@@ -25,6 +25,10 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   _Add purchase_ comes back only while Developer mode is on, and the Developer mode hint says
   so. A purchase you entered by hand earlier can still be edited and deleted from its statement.
 
+![Cards page: two cards share a ฿100,000 limit; the one you used has a half-full bar, the other an empty one](docs/changelog/2026-12-13/card-tiles-en.png)
+
+<img src="docs/changelog/2026-12-13/card-panel-en.png" width="320" alt="Card panel on a phone with Use on a list and Make a payment, and no Add purchase">
+
 ### Decisions
 
 - Every purchase comes from a purchase list by default, so the list stays the record of what
