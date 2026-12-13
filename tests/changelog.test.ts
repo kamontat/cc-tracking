@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { describe, expect, test } from "vitest"
 
@@ -82,4 +83,41 @@ describe.each(Object.entries(FILES))("%s keeps developer detail in Technical", (
 test("each changelog links the other", async () => {
 	expect(await read(FILES.en)).toContain("(CHANGELOG_TH.md)")
 	expect(await read(FILES.th)).toContain("(CHANGELOG.md)")
+})
+
+/** Every image a changelog shows: Markdown `![alt](path)` and HTML `<img src="path">`. */
+const images = (text: string) =>
+	[...text.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)|<img\b[^>]*\bsrc="([^"]+)"/g)].map(([, md, html]) => md ?? html ?? "")
+
+describe.each(Object.entries(FILES))("%s screenshots", (locale, path) => {
+	test("every image it shows is in the repo, under docs/changelog/<date>/", async () => {
+		for (const image of images(await read(path))) {
+			expect(image, image).toMatch(/^docs\/changelog\/\d{4}-\d{2}-\d{2}\/[\w-]+\.png$/)
+			expect(existsSync(image), image).toBe(true)
+		}
+	})
+
+	test("every image is the screenshot in its own language", async () => {
+		const other = locale === "en" ? "th" : "en"
+		const wrong = images(await read(path)).filter(
+			(image) => !image.endsWith(`-${locale}.png`) || image.endsWith(`-${other}.png`),
+		)
+		expect(wrong).toEqual([])
+	})
+
+	test("every image has alt text", async () => {
+		const bare = [...(await read(path)).matchAll(/!\[\]\(|<img\b(?![^>]*\balt="[^"]+")[^>]*>/g)].map(([tag]) => tag)
+		expect(bare).toEqual([])
+	})
+
+	test("every image folds away under the bullet it shows, one per fold", async () => {
+		const summary = locale === "en" ? "Screenshot" : "ภาพหน้าจอ"
+		const fold = new RegExp(
+			`^- [^\\n]*(?:\\n  [^\\n]+)*\\n\\n  <details>\\n  <summary>${summary}</summary>\\n\\n  (!\\[[^\\n]+|<img [^\\n]+)\\n\\n  </details>$`,
+			"gm",
+		)
+		const text = await read(path)
+		const folded = [...text.matchAll(fold)].map(([, image = ""]) => images(image)[0])
+		expect(folded).toEqual(images(text))
+	})
 })

@@ -118,6 +118,41 @@ in the same plain sentences, one idea per bullet. Decisions whose reason is only
 - Put the *why* in Decisions when it's a real choice between options (and name the rejected
   option). A short "because ..." inside the bullet is fine for small things.
 
+## Screenshots
+
+An entry with a change the reader can see shows it: one or two screenshots of the changed page,
+so the reader sees the new look before they open the app. An entry with nothing visible
+(_Technical_ only) has none.
+
+- Take them from the built app (`pnpm run build`, then screenshot as in `project-shipping`
+  step 6, seeding the browser's storage) with made-up data that shows the change plainly, never a real backup:
+  the files are public on GitHub. Light theme, the app's date pinned to the entry's date.
+- One set per language: the English entry shows the English UI, the Thai entry the Thai UI.
+- Save them as `docs/changelog/<YYYY-MM-DD>/<what>-<en|th>.png`, the date being the entry's
+  (`card-tiles-en.png`, `card-tiles-th.png`). PNG at 2x pixel density.
+- Each screenshot goes under the bullet it shows, folded away so the entry still reads as a
+  list: one `<details>` per image, indented two spaces into the bullet, its summary
+  `Screenshot` (Thai `ภาพหน้าจอ`). A bullet with nothing to show gets no fold.
+
+  ```markdown
+  - The card panel now offers _Use on a list_ and _Make a payment_, each a full-width row.
+
+    <details>
+    <summary>Screenshot</summary>
+
+    ![Card panel with Use on a list and Make a payment](docs/changelog/2026-12-13/card-panel-en.png)
+
+    </details>
+
+  - The next bullet ...
+  ```
+
+  Keep the blank lines around the image: without them GitHub shows the Markdown as text.
+- A desktop shot is a Markdown image with alt text saying what it shows; a phone shot is
+  `<img src="..." width="320" alt="...">` so it is not blown up to the page width.
+- `tests/changelog.test.ts` checks each image is under `docs/changelog/<date>/`, exists, is in
+  the file's own language, has alt text and sits in its own fold under a bullet.
+
 ## Workflow
 
 ### Adding an entry for new work
@@ -135,7 +170,8 @@ in the same plain sentences, one idea per bullet. Decisions whose reason is only
 5. If an entry for the same date already exists, extend it instead of adding a second heading
    with that date: add bullets to its sections and extend its title with `, and <this
    change>`.
-6. Insert the entry above the current newest entry in both files and show the user the result.
+6. If the entry has a visible change, take its screenshots (see _Screenshots_) and add them.
+7. Insert the entry above the current newest entry in both files and show the user the result.
 
 ### Updating an existing entry
 

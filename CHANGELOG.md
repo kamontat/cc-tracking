@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-13: Each card tile shows its own use of a shared limit, every purchase comes from a purchase list, and Your data heads Settings
+## 2026-12-13: Each card tile shows its own use of a shared limit, every purchase comes from a purchase list, Your data heads Settings, and screenshots in What's new
 
 ### BREAKING CHANGES
 
@@ -17,6 +17,14 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   not the whole limit group's. Two cards share a ฿100,000 limit and you spent ฿50,000 on one:
   both still show `฿50,000.00` left, but only the card you used has a half-full bar; the other
   bar is empty.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Cards page: two cards share a ฿100,000 limit; the one you used has a half-full bar, the other an empty one](docs/changelog/2026-12-13/card-tiles-en.png)
+
+  </details>
+
 - _N% used_ under the amount is that card's own share too, so a card you have not used no
   longer reads as almost full because another card on its limit is. _over limit_ still shows on
   every card of a group past its limit, since none of them can take a purchase.
@@ -24,8 +32,26 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - The card panel now offers _Use on a list_ and _Make a payment_, each a full-width row.
   _Add purchase_ comes back only while Developer mode is on, and the Developer mode hint says
   so. A purchase you entered by hand earlier can still be edited and deleted from its statement.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  <img src="docs/changelog/2026-12-13/card-panel-en.png" width="320" alt="Card panel on a phone with Use on a list and Make a payment, and no Add purchase">
+
+  </details>
+
 - _Settings_ > _Your data_ now sits at the top of the left column, above _Display_. On a phone
   it is the first section on the page.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Settings with Your data at the top of the left column, above Display](docs/changelog/2026-12-13/settings-en.png)
+
+  </details>
+
+- _What's new_ now shows what a change looks like: open _Screenshot_ under a change to see
+  it in the app, in your language.
 
 ### Decisions
 
@@ -46,6 +72,10 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   catalogs.
 - `SettingsPanels` renders the `data` section first in `.settings-grid__main`; the side column
   is Backup, Reset and About. PRD CD-11 and RD-31 updated.
+- Changelog screenshots live in `docs/changelog/<date>/<what>-<en|th>.png`, taken from the
+  built app with made-up data, one `<details>` fold under each bullet they show.
+  `project-changelog` says how to take and place them; `tests/changelog.test.ts` checks each
+  image exists, matches the file's language, has alt text and sits in its own fold.
 
 ## 2026-12-12: Experiments in Settings with a new Trends tab, Settings in new columns, and Ready to use as a Cards filter
 
