@@ -50,9 +50,12 @@ size or "just" are not permission. When they do skip one, say which in the PR te
    `feat(cards): ...`, `fix(purchases): ...`, `ci: ...`. One logical change per commit.
    Do not touch `CHANGELOG.md` or `CHANGELOG_TH.md` yet — that happens when landing.
 8. **Push.** `git push -u origin HEAD` (SSH push works without a token).
-9. **Pull request.** GitHub API calls need the personal account token:
+9. **Pull request.** GitHub API calls need the personal account, so switch `gh` to it first
+   (the machine's other account is a work one that can't reach this repo). Run `gh` plain, with
+   no token variable in front, so the sandbox's `gh *` exclusion matches it:
    ```sh
-   GH_TOKEN=$(gh auth token --user kamontat) gh pr create --base main \
+   gh auth switch --user kamontat
+   gh pr create --base main \
      --title "<type>(<scope>): <summary>" --body "<Summary bullets + Test plan>"
    ```
    Body: `## Summary` bullets, `## Test plan` checklist (tests ticked, preview checks
@@ -60,7 +63,7 @@ size or "just" are not permission. When they do skip one, say which in the PR te
    updates it — don't open a second one.
 10. **Deployed URL.** Wait for the preview deploy, then report the URL:
    ```sh
-   GH_TOKEN=$(gh auth token --user kamontat) gh pr checks <number> --watch
+   gh pr checks <number> --watch
    ```
    The URL is `https://pr-<number>-cc-tracking.kcinth.workers.dev`. Report it only after
    the `deploy` check passes; if it fails, say so with the failing line.

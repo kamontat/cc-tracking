@@ -13,6 +13,9 @@ approved this specific change.
 
 ## Steps
 
+Run `gh auth switch --user kamontat` before the first `gh` call: the machine's other account
+is a work one that can't reach this repo. Then run `gh` plain, with no token variable in front.
+
 1. **Catch up with main, on the PR branch.** `git fetch origin` then
    `git merge origin/main`, so the changelog edit sees entries other PRs landed. Resolve
    conflicts, rerun `pnpm run check` and `pnpm run test`. Check that `PRD.md` and
@@ -22,18 +25,18 @@ approved this specific change.
    (`## YYYY-MM-DD: <title>` with BREAKING CHANGES, Features, Improvements, Bug fixes,
    Decisions and Technical). The date is today's.
 3. **Commit and push.** `docs(changelog): <title>`, then `git push`. Wait for checks:
-   `GH_TOKEN=$(gh auth token --user kamontat) gh pr checks <number> --watch`. A failing
+   `gh pr checks <number> --watch`. A failing
    check stops the landing — fix it on the branch first.
 4. **Merge.** Merge commit, matching the history:
    ```sh
-   GH_TOKEN=$(gh auth token --user kamontat) gh pr merge <number> --merge
+   gh pr merge <number> --merge
    ```
    The remote branch is deleted automatically (`delete_branch_on_merge`), so don't pass
    `--delete-branch` and don't delete it by hand. If the merge is refused (conflict,
    review required), stop and tell the user.
 5. **Report.** Merge commit and the production URL `https://cc-tracking.kc.in.th`. It
    deploys from `main` via the Deploy Production workflow; check it with
-   `GH_TOKEN=$(gh auth token --user kamontat) gh run list --workflow "Deploy Production" --limit 1`
+   `gh run list --workflow "Deploy Production" --limit 1`
    and say whether it passed or is still running. Then tell the user the workspace is done
    and can be archived in Orca, which removes it; don't remove it from here.
 
