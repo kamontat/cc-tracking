@@ -12,3 +12,9 @@ scripts:
     fi
 # Agents run pnpm scripts straight away, so they start once setup has finished.
 setupAgentStartupPolicy: wait-for-setup
+# The agent takes the first tab. Tab commands don't wait for setup, so the dev server waits
+# for Astro to be installed; it moves past 4321 when another workspace holds that port.
+defaultTabs:
+  - title: Agent
+  - title: Dev
+    command: until [ -x node_modules/.bin/astro ]; do sleep 2; done; pnpm run dev

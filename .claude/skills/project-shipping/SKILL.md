@@ -7,7 +7,7 @@ description: Use when starting any code, style, config, docs or CI change in cc-
 
 ## Overview
 
-Every change in this repo lives in its own worktree and branch, is built test-first, and
+Every change in this repo lives in its own Orca workspace and branch, is built test-first, and
 ends with a pull request whose preview deployment URL goes back to the user. Nothing is
 edited on `main`, and nothing is merged here — merging is `project-landing`, and only after
 the user approves.
@@ -18,12 +18,10 @@ size or "just" are not permission. When they do skip one, say which in the PR te
 
 ## Steps
 
-1. **Worktree.** Call `EnterWorktree` with a short kebab-case `name` describing the change
-   (no `worktree-` prefix — the tool adds it). It creates `.claude/worktrees/<name>` on branch `worktree-<name>` from `origin/main`.
-   Already inside a worktree for this change? Keep using it. When the user asks for a
-   long-running branch instead, work there; the pull request's base may then be that branch
-   rather than `main`. Then run `pnpm install` — a new
-   worktree has no `node_modules`.
+1. **Branch.** Work on the branch Orca created for this workspace from `origin/main`; its
+   `orca.yaml` setup already installed the tools and `node_modules`. Never commit on `main`.
+   When the user asks for a long-running branch instead, work there; the pull request's base
+   may then be that branch rather than `main`.
 2. **Test first.** REQUIRED SUB-SKILL: superpowers:test-driven-development. Write the
    failing test under `tests/`, mirroring the `src/` path
    (`src/components/atoms/Foo.astro` → `tests/components/atoms/Foo.test.ts`), run
@@ -44,9 +42,10 @@ size or "just" are not permission. When they do skip one, say which in the PR te
    ```
    A failure means fix and rerun the whole list, not commit and fix later. `format` rewrites
    files, so stage after it (`git add -A`), and check `git status` for stray files.
-6. **Screenshots.** For a UI change, run the app and screenshot each changed page at 390 and
-   1280 px wide, in light and dark, in English and Thai, and look at them before handing
-   over.
+6. **Screenshots.** For a UI change, open each changed page from the workspace's **Dev** tab
+   (`pnpm run dev`; `orca ports` shows its port) in Orca's browser (the `orca-cli` skill) and
+   screenshot it at 390 and 1280 px wide, in light and dark, in English and Thai. Look at them
+   before handing over.
 7. **Commit.** Conventional commits, lower case, scoped to the area:
    `feat(cards): ...`, `fix(purchases): ...`, `ci: ...`. One logical change per commit.
    Do not touch `CHANGELOG.md` or `CHANGELOG_TH.md` yet — that happens when landing.
@@ -73,7 +72,7 @@ using `project-landing`.
 
 | Thought | Reality |
 |---|---|
-| "Tiny change, I'll edit on main" | Every change gets a worktree. Main only moves by merge. |
+| "Tiny change, I'll edit on main" | Every change gets its own workspace and branch. Main only moves by merge. |
 | "I'll add the test after" | Test first, and watch it fail. |
 | "CSS/copy change, nothing to test" | Test the rendered text, class or attribute. Only layout and colour that happy-dom can't compute go untested; list them as preview checks in the PR. |
 | "CI will run check for me" | Run the full list locally before committing. |

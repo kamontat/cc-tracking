@@ -16,3 +16,10 @@ test.each(skills)("%s has a SKILL.md whose name matches its directory", (skill) 
 	const source = readFileSync(join(skillsDir, skill, "SKILL.md"), "utf8")
 	expect(source.match(/^---\n(?:.*\n)*?name: (.+)\n/)?.[1]).toBe(skill)
 })
+
+// Orca creates each workspace's worktree and branch, and removes it when archived; the skills
+// must not make or delete worktrees themselves.
+test.each(skills)("%s leaves worktrees to Orca", (skill) => {
+	const source = readFileSync(join(skillsDir, skill, "SKILL.md"), "utf8")
+	expect(source).not.toMatch(/EnterWorktree|ExitWorktree|git worktree|\.claude\/worktrees/)
+})

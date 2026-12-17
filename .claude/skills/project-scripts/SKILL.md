@@ -68,11 +68,6 @@ includes — `src/`, `tests/` and `scripts/` alike. `tsconfig.json` extends
 (the preset's is `src/`) and `erasableSyntaxOnly` on. TypeScript stays on 6: `@astrojs/check` and
 `@kcconfigs/tsconfig` don't accept 7 yet.
 
-Worktrees sit inside the root checkout (`.claude/worktrees/*`), so Astro also resolves the
-root's `tsconfig.json`. A root `node_modules` older than the merged lockfile fails every
-worktree's build and tests with `Tsconfig not found astro/tsconfigs/strictest`; fix it with
-`pnpm install` in the root (`project-landing` does this after every merge).
-
 ## Strictness
 
 - `noUncheckedIndexedAccess`: every index and regex capture is `T | undefined`. Narrow with a

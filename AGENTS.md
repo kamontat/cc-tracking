@@ -54,10 +54,14 @@ installs them (`mise install`).
 
 ## Change workflow
 
-- Every change: follow `.claude/skills/project-shipping` (worktree and branch, test first,
-  check/format/test, commit, push, pull request, preview URL).
+- Work happens in [Orca](https://orca.dev) workspaces: Orca creates each one's worktree and
+  branch from `origin/main`, and `orca.yaml` sets it up (mise tools, `pnpm install`, agent
+  waits for setup, a **Dev** tab running `pnpm run dev`). Archiving the workspace in Orca
+  removes it.
+- Every change: follow `.claude/skills/project-shipping` (test first, check/format/test,
+  commit, push, pull request, preview URL).
 - After the user approves: follow `.claude/skills/project-landing` (dated changelog entry,
-  merge to main, delete the worktree, back on main).
+  merge to main, report).
 - Every skill is named `project-*` (`tests/skills.test.ts`). Build and deploy details are
   `project-deploy`; the changelog format is `project-changelog`.
 
