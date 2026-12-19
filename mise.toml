@@ -1,6 +1,6 @@
 [tools]
-claude         = "2.1.332"
-playwright-cli = "0.1.25"
+claude         = "2.1.352"
+playwright-cli = "0.1.27"
 
 [tool_alias]
 playwright-cli = "npm:@playwright/cli"
