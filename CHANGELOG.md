@@ -4,6 +4,22 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-19: Changes are made in Orca workspaces
+
+### Technical
+
+- New `orca.yaml` sets up each Orca workspace: its setup script trusts the worktree in mise,
+  runs `mise install` and `pnpm install --frozen-lockfile` (plain `pnpm install` without
+  mise), agents wait for setup to finish, and a **Dev** tab runs `pnpm run dev` once Astro is
+  installed. `tests/config/orca.test.ts` holds it to that shape.
+- `project-shipping` and `project-landing` no longer create or remove worktrees: Orca creates
+  each workspace's worktree and branch from `origin/main`, and archiving the workspace in Orca
+  removes it. Landing now ends with a report instead of returning to `main`. `AGENTS.md`
+  describes the Orca workflow.
+- The skills switch `gh` to the personal account with `gh auth switch --user kamontat` and run
+  it plain, without a `GH_TOKEN=` prefix, so the sandbox's `gh *` exclusion matches.
+  `tests/skills.test.ts` checks that no skill makes or deletes worktrees or uses the prefix.
+
 ## 2026-12-13: Each card tile shows its own use of a shared limit, every purchase comes from a purchase list, Your data heads Settings, and screenshots in What's new
 
 ### BREAKING CHANGES
