@@ -33,10 +33,11 @@ describe("orca.yaml", () => {
 		expect(source()).toMatch(/^setupAgentStartupPolicy: wait-for-setup$/m)
 	})
 
-	// The agent takes the first tab; the dev server starts in the second once setup installed Astro.
-	it("opens an agent tab, then a dev server that waits for setup", () => {
+	// Orca opens the agent on its own; the only default tab is the dev server, once setup installed Astro.
+	it("opens only a dev server tab that waits for setup", () => {
 		const text = source()
-		expect(text).toMatch(/^defaultTabs:\n {2}- title: Agent\n {2}- title: Dev\n {4}command: /m)
+		expect(text).toMatch(/^defaultTabs:\n {2}- title: Dev\n {4}command: /m)
+		expect(text).not.toMatch(/- title: Agent$/m)
 		expect(text).toMatch(/command: until \[ -x node_modules\/\.bin\/astro \];.*pnpm run dev$/m)
 	})
 })
