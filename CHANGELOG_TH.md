@@ -2,11 +2,12 @@
 
 สิ่งที่เปลี่ยนใน cc-tracking ใหม่สุดอยู่บนสุด พร้อมเหตุผล แต่ละครั้งบอกว่าคุณจะเห็นหรือใช้งานอะไรต่างไปจากเดิม ส่วนท้ายของแต่ละครั้ง _รายละเอียดทางเทคนิค_ มีไว้สำหรับนักพัฒนา Read it in English: [`CHANGELOG.md`](CHANGELOG.md)
 
-## 2026-12-19: งานแต่ละชิ้นทำใน workspace ของ Orca
+## 2026-12-19: งานแต่ละชิ้นทำใน workspace ของ Orca และ workspace ใหม่ไม่มีแท็บ Agent ว่างอีกต่อไป
 
 ### รายละเอียดทางเทคนิค
 
 - `orca.yaml` ใหม่ตั้งค่าแต่ละ workspace ของ Orca: สคริปต์ setup ทำ `mise trust` ให้ worktree รัน `mise install` และ `pnpm install --frozen-lockfile` (ถ้าไม่มี mise ใช้ `pnpm install` ตรง ๆ) agent รอให้ setup เสร็จก่อนเริ่ม และแท็บ **Dev** รัน `pnpm run dev` เมื่อติดตั้ง Astro แล้ว `tests/config/orca.test.ts` ตรวจรูปแบบนี้
+- `orca.yaml` ไม่เปิดแท็บ `Agent` เป็นค่าเริ่มต้นอีกต่อไป เพราะ Orca เปิด agent ให้เอง แท็บนั้นจึงเป็นแค่ shell ว่างที่เกินมา ตอนนี้ **Dev** เป็นแท็บเริ่มต้นเพียงแท็บเดียว และ `tests/config/orca.test.ts` จะล้มถ้าแท็บ `Agent` กลับมา
 - `project-shipping` และ `project-landing` ไม่สร้างหรือลบ worktree เองอีกต่อไป Orca สร้าง worktree และ branch ของแต่ละ workspace จาก `origin/main` และการ archive workspace ใน Orca จะลบมันออก ขั้นตอน landing จบด้วยการรายงานแทนการกลับไปที่ `main` และ `AGENTS.md` อธิบายขั้นตอนการทำงานด้วย Orca
 - skill ต่าง ๆ สลับ `gh` ไปบัญชีส่วนตัวด้วย `gh auth switch --user kamontat` แล้วรัน `gh` ตรง ๆ โดยไม่มี `GH_TOKEN=` นำหน้า เพื่อให้ข้อยกเว้น `gh *` ของ sandbox ตรงกัน `tests/skills.test.ts` ตรวจว่าไม่มี skill ใดสร้างหรือลบ worktree หรือใช้ตัวนำหน้านี้
 

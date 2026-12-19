@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-19: Changes are made in Orca workspaces
+## 2026-12-19: Changes are made in Orca workspaces, and new workspaces open without an empty Agent tab
 
 ### Technical
 
@@ -12,6 +12,9 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   runs `mise install` and `pnpm install --frozen-lockfile` (plain `pnpm install` without
   mise), agents wait for setup to finish, and a **Dev** tab runs `pnpm run dev` once Astro is
   installed. `tests/config/orca.test.ts` holds it to that shape.
+- `orca.yaml` no longer opens an `Agent` default tab: Orca opens the agent itself, so the tab
+  was an empty extra shell. **Dev** is the only default tab, and `tests/config/orca.test.ts`
+  fails if an `Agent` tab comes back.
 - `project-shipping` and `project-landing` no longer create or remove worktrees: Orca creates
   each workspace's worktree and branch from `origin/main`, and archiving the workspace in Orca
   removes it. Landing now ends with a report instead of returning to `main`. `AGENTS.md`
