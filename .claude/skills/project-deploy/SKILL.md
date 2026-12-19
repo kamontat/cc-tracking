@@ -84,8 +84,9 @@ locally; `pnpm/setup` reads them in CI, with `cache: true` and `require-lockfile
 never by hand, and update the trailing comment in the same edit:
 
 ```sh
-GH_TOKEN=$(gh auth token --user kamontat) gh api repos/actions/checkout/releases/latest --jq .tag_name
-GH_TOKEN=$(gh auth token --user kamontat) gh api repos/actions/checkout/commits/<tag> --jq .sha
+gh auth switch --user kamontat   # before any gh call: the other account is a work one
+gh api repos/actions/checkout/releases/latest --jq .tag_name
+gh api repos/actions/checkout/commits/<tag> --jq .sha
 ```
 
 Pushing a change under `.github/workflows/` needs a token with the `workflow` scope.
@@ -103,7 +104,7 @@ to confirm production has it, read the page's script tags and grep that file for
 
 ## Debugging a failed deploy
 
-- `GH_TOKEN=$(gh auth token --user kamontat) gh run view <id> --log-failed` first; quote the
+- `gh run view <id> --log-failed` first; quote the
   decisive line.
 - `Authentication error` / `10000`: the token is scoped to the `cc-tracking` Worker; check it
   and the account id.

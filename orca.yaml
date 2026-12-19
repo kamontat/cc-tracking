@@ -1,0 +1,20 @@
+# Orca (https://orca.dev/docs/model/orca-yaml) project defaults for new worktrees.
+scripts:
+  setup: |
+    # A new worktree has no node_modules. mise pins Node.js and pnpm (from package.json
+    # devEngines) and the CLI tools in mise.toml; a new worktree path starts untrusted.
+    if command -v mise >/dev/null 2>&1; then
+      mise trust --yes
+      mise install
+      mise exec -- pnpm install --frozen-lockfile
+    else
+      pnpm install --frozen-lockfile
+    fi
+# Agents run pnpm scripts straight away, so they start once setup has finished.
+setupAgentStartupPolicy: wait-for-setup
+# The agent takes the first tab. Tab commands don't wait for setup, so the dev server waits
+# for Astro to be installed; it moves past 4321 when another workspace holds that port.
+defaultTabs:
+  - title: Agent
+  - title: Dev
+    command: until [ -x node_modules/.bin/astro ]; do sleep 2; done; pnpm run dev
