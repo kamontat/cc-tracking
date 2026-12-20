@@ -21,6 +21,7 @@
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
 	import { LIMITS_ADDRESS } from "#lib/ui/cards-query"
+	import { showFirstError } from "#lib/ui/field-errors"
 
 	/**
 	 * The card form, in the card's panel (RD-24) for a new card or an edit, in sections:
@@ -148,16 +149,6 @@
 		if (name !== "comment") clear(name)
 	}
 
-	/** Brings the topmost wrong field into view and focuses it, gently unless motion is reduced. */
-	const showFirstError = async () => {
-		await tick()
-		const target = form?.querySelector<HTMLElement>("[data-invalid]")
-		if (!target) return
-		const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
-		target.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" })
-		target.focus({ preventScroll: true })
-	}
-
 	const picked = (event: Event) => (event.currentTarget as HTMLSelectElement).value
 
 	const onSubmit = (event: Event) => {
@@ -166,7 +157,7 @@
 		const read = readCardDraft(draft, card, groups, locations)
 		if (!read.ok) {
 			errors = read.errors
-			void showFirstError()
+			void tick().then(() => showFirstError(form))
 			return
 		}
 		errors = {}
