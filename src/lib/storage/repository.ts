@@ -72,7 +72,7 @@ export interface Repository {
 	getSettings(): Promise<Settings>
 	saveSettings(settings: Settings): Promise<void>
 
-	/** Every tombstone a delete left (DD-236), by kind then key. */
+	/** Every tombstone a delete left (DD-238), by kind then key. */
 	listDeleted(): Promise<Tombstone[]>
 	/** Stores a tombstone, keeping the later time when its key already has one. */
 	saveDeleted(tombstone: Tombstone): Promise<void>
@@ -85,8 +85,8 @@ export interface Repository {
 
 /**
  * How a save or delete is written. A repository built with a clock (`RepositoryOptions.now`)
- * stamps every save's `updatedAt` (DD-235) and leaves a tombstone for every delete of a stored
- * record (DD-236); `raw` writes the record as given and leaves no tombstone. Restore, the
+ * stamps every save's `updatedAt` (DD-237) and leaves a tombstone for every delete of a stored
+ * record (DD-238); `raw` writes the record as given and leaves no tombstone. Restore, the
  * starting seeds and the startup repairs write raw, so only the reader's own edits count as
  * newer. Any save, raw or not, forgets the record's tombstone.
  */

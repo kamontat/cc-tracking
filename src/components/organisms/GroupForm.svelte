@@ -10,6 +10,7 @@
 	import { amountOf, formatAmountInput } from "#lib/domain/money"
 	import { DEFAULT_OWNERS, type Owner, ownerOf, sortOwners } from "#lib/domain/owner"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
+	import { showFirstError } from "#lib/ui/field-errors"
 
 	/**
 	 * The limit group form, in the limit panel (RD-24, `LimitPanel`): name, limit and account
@@ -17,7 +18,9 @@
 	 * it). An existing group no card uses also has *Delete group*, which swaps in place for *Delete
 	 * NAME?* with *Delete* and *Keep* (UI-09); focus follows the swap. *Save* calls `onsave` with the
 	 * group and *Delete* `ondelete`, both at once; the panel goes back once written. `error` says
-	 * why a save or delete failed; what was typed stays.
+	 * why a save or delete failed; what was typed stays. A refused *Save* names every wrong field
+	 * under that field, marks it invalid, and scrolls to and focuses the topmost one; changing a
+	 * field clears its message (UI-23).
 	 */
 	interface Props {
 		/** The group to edit; null for a new one. */
@@ -73,8 +76,10 @@
 	let owner = $state<Owner | null>(null)
 	let color = $state<GroupColor>(GROUP_COLORS[0])
 	let asking = $state(false)
-	/** The catalog key, so a language switch re-renders the message in place. */
-	let errorKey = $state<MessageKey | "">("")
+	/** A field the form can name as wrong, top to bottom. */
+	type ErrorField = "name" | "limit" | "owner"
+	/** Each wrong field's catalog key, so a language switch re-renders the messages in place. */
+	let errors = $state<Partial<Record<ErrorField, MessageKey>>>({})
 	/** The id the fields were last filled from (`null` for a new group); unset before the first fill. */
 	let filledFor: string | null | undefined
 
@@ -110,7 +115,7 @@
 		owner = next ? ownerOf(next) : null
 		color = toGroupColor(next?.color) ?? freeColor()
 		asking = false
-		errorKey = ""
+		errors = {}
 	}
 
 	untrack(() => fill(group))
@@ -134,21 +139,30 @@
 		event.preventDefault()
 		if (busy) return
 		const trimmed = name.trim()
-		if (!trimmed) {
-			errorKey = "limits.error.name"
-			return
-		}
 		const amount = amountOf(limit.trim())
-		if (amount === null || amount <= 0) {
-			errorKey = "limits.error.limit"
+		const found: Partial<Record<ErrorField, MessageKey>> = {}
+		if (!trimmed) found.name = "limits.error.name"
+		if (amount === null || amount <= 0) found.limit = "limits.error.limit"
+		if (!owner) found.owner = "limits.error.owner"
+		errors = found
+		// The same checks again, so the types narrow for the save below.
+		if (amount === null || amount <= 0 || !trimmed || !owner) {
+			void tick().then(() => showFirstError(form))
 			return
 		}
-		if (!owner) {
-			errorKey = "limits.error.owner"
-			return
-		}
-		errorKey = ""
 		onsave({ id: group?.id ?? crypto.randomUUID(), name: trimmed, limit: amount, owner, color })
+	}
+
+	/** The id of the message under `field`, for its `aria-describedby`. */
+	const errorId = (field: ErrorField) => `${uid}-error-${field}`
+
+	/** The field's `aria-invalid` and `aria-describedby`, while it has a message. */
+	const invalid = (field: ErrorField) =>
+		errors[field] ? { "aria-invalid": "true" as const, "aria-describedby": errorId(field), "data-invalid": "" } : {}
+
+	/** Drops the message under `field` once it is changed. */
+	const clear = (field: ErrorField) => {
+		if (errors[field]) delete errors[field]
 	}
 
 	/** A radio's tab stop: the checked one, else the first when none is checked (roving tabindex). */
@@ -204,18 +218,39 @@
 	)
 </script>
 
+<!--
+	The message under a wrong field. Inside a label it is kept out of the field's name and read as
+	its description instead (`aria-describedby`).
+-->
+{#snippet problem(field: ErrorField, inLabel = true)}
+	{#if errors[field]}
+		<p class="field-error" id={errorId(field)} aria-hidden={inLabel ? "true" : undefined}>{tr(errors[field])}</p>
+	{/if}
+{/snippet}
+
 <form class="group-form" bind:this={form} onsubmit={onSubmit} novalidate>
 	<ErrorBanner message={error} />
-	{#if errorKey}
-		<p role="alert">{tr(errorKey)}</p>
-	{/if}
 	<label>
 		{tr("limits.name")}
-		<input name="name" bind:value={name} autocomplete="off" placeholder={tr("limits.namePlaceholder")}>
+		<input
+			name="name"
+			bind:value={name}
+			autocomplete="off"
+			placeholder={tr("limits.namePlaceholder")}
+			oninput={() => clear("name")}
+			{...invalid("name")}>
+		{@render problem("name")}
 	</label>
 	<label>
 		{tr("limits.limit")}
-		<input name="limit" inputmode="decimal" bind:value={limit} placeholder={tr("limits.limitPlaceholder")}>
+		<input
+			name="limit"
+			inputmode="decimal"
+			bind:value={limit}
+			placeholder={tr("limits.limitPlaceholder")}
+			oninput={() => clear("limit")}
+			{...invalid("limit")}>
+		{@render problem("limit")}
 	</label>
 	<fieldset>
 		<legend id={ownerLegend}>{tr("limits.owner")}</legend>
@@ -227,7 +262,9 @@
 			onkeydown={(event) =>
 				arrow(event, choiceIds, owner, "data-owner", (next) => {
 					owner = next
-				})}>
+					clear("owner")
+				})}
+			{...invalid("owner")}>
 			{#each choices as choice (choice.id)}
 				<!-- biome-ignore lint/a11y/useSemanticElements: a segmented control of buttons, roving tabindex (WAI-ARIA radio group) -->
 				<button
@@ -238,11 +275,13 @@
 					tabindex={tabStop(choiceIds, owner, choice.id)}
 					onclick={() => {
 						owner = choice.id
+						clear("owner")
 					}}>
 					{choice.name}
 				</button>
 			{/each}
 		</div>
+		{@render problem("owner", false)}
 	</fieldset>
 	<fieldset>
 		<legend id={colorLegend}>{tr("limits.color")}</legend>
@@ -373,13 +412,19 @@
 		letter-spacing: var(--cc-tracking-label);
 	}
 
-	p[role="alert"] {
+	/* A wrong field's message, under the field, and the field's own border in the danger colour. */
+	.field-error {
 		margin: 0;
-		padding: var(--cc-space-2) var(--cc-space-3);
 		font-size: var(--cc-text-sm);
 		color: var(--cc-danger);
-		background: var(--cc-danger-surface);
-		border-radius: var(--cc-radius-sm);
+	}
+
+	[aria-invalid="true"] {
+		border-color: var(--cc-danger);
+	}
+
+	.seg[aria-invalid="true"] {
+		box-shadow: inset 0 0 0 var(--cc-border-width) var(--cc-danger);
 	}
 
 	.seg {

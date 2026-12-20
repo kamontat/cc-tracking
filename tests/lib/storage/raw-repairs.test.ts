@@ -10,7 +10,7 @@ import { seedLocations } from "#lib/storage/seed-locations"
 import { seedOwners } from "#lib/storage/seed-owners"
 
 /**
- * The starting seeds and the startup repairs write raw (DD-235): a record they add has no
+ * The starting seeds and the startup repairs write raw (DD-237): a record they add has no
  * `updatedAt`, and one they change keeps the stamp it had, so a fresh or repaired browser never
  * counts as newer than a backup.
  */

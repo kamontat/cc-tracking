@@ -32,7 +32,7 @@ import {
 	purchaseProblem,
 } from "#lib/storage/transfer"
 
-/** The version export writes: 6 adds each record's `updatedAt` and the tombstones (DD-235, DD-236). */
+/** The version export writes: 6 adds each record's `updatedAt` and the tombstones (DD-237, DD-238). */
 export const BACKUP_VERSION = 6
 /** The version that first linked purchases and saved lists (DD-225). */
 const BACKUP_LINKS = 5
@@ -56,7 +56,7 @@ export type Backup = {
 	locations: LocationRecord[]
 	/** Version 4 on (RD-30); a version 3 file carries the starting three, its closed set. */
 	owners: OwnerRecord[]
-	/** Version 6 on (DD-236): what was deleted, and when. An older file has none. */
+	/** Version 6 on (DD-238): what was deleted, and when. An older file has none. */
 	deleted: Tombstone[]
 }
 
@@ -243,7 +243,7 @@ function tombstoneProblem(value: unknown): MessageKey | null {
 
 /**
  * Checks each record with `problemOf`, then its `updatedAt`, which any kind may carry and must
- * be a date and time when it does (DD-235).
+ * be a date and time when it does (DD-237).
  */
 function check(records: unknown[], key: MessageKey, problemOf: (value: unknown) => MessageKey | null): void {
 	for (const [index, record] of records.entries()) {
@@ -399,7 +399,7 @@ export type ImportOptions = {
 /**
  * Merges a file into what is stored (FR-30): the newer side of each record wins, a delete in the
  * file goes through when it is newer than the record's last change here, and nothing a kept
- * record names is deleted (`planMerge`, DD-235, DD-236). With no stamps on either side the file
+ * record names is deleted (`planMerge`, DD-237, DD-238). With no stamps on either side the file
  * wins, except for a location or owner, kept here so an old backup cannot undo a rename or a
  * *Takes purchases* tick (see `ImportOptions.overSeeded` for the one exception). Settings are
  * never touched.

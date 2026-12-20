@@ -233,7 +233,7 @@ const countsLine = (changes: MergeChange[], outcomes: readonly MergeOutcome[]): 
 		.join(" · ")
 
 /**
- * The restore question's preview of a Merge (FR-30, DD-237): for each kind with records on
+ * The restore question's preview of a Merge (FR-30, DD-239): for each kind with records on
  * either side, its counts and its records grouped by what Merge does with them, each named,
  * and each field that differs as it changes. In the reader's language; call it again after a
  * language switch.

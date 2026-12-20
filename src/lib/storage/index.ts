@@ -26,7 +26,7 @@ function assertUsable(storage: Storage): void {
 export function createRepository(storage: Storage | undefined = globalThis.localStorage): Repository {
 	if (!storage) throw new StorageUnavailableError()
 	assertUsable(storage)
-	// The clock turns on `updatedAt` stamps and tombstones (DD-235, DD-236).
+	// The clock turns on `updatedAt` stamps and tombstones (DD-237, DD-238).
 	return new LocalStorageRepository(storage, { now: () => new Date() })
 }
 

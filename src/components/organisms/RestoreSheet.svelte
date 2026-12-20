@@ -45,7 +45,7 @@
 	 * parsed at once. Into an empty
 	 * browser (no records, and locations only the untouched starting places) the copy goes in
 	 * straight away, its locations over the seeded ones; otherwise the sheet shows what Merge
-	 * would do with each kind of record (`MergePreview`, DD-237) and asks *Merge* or *Replace*,
+	 * would do with each kind of record (`MergePreview`, DD-239) and asks *Merge* or *Replace*,
 	 * Replace saying how many records here it would lose. After any write the starting locations are seeded and every
 	 * card is pointed at a stored location, then the sheet slides away and `onrestored` runs.
 	 * Close, Escape, the backdrop and *Cancel* call `onclose`; the page takes the sheet away, so

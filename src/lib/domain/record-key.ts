@@ -22,7 +22,7 @@ export type RecordOf = {
 	owner: OwnerRecord
 }
 
-/** Every kind, in the order a merge writes them: what others name first (DD-237). */
+/** Every kind, in the order a merge writes them: what others name first (DD-239). */
 export const RECORD_KINDS: readonly RecordKind[] = [
 	"owner",
 	"location",
@@ -42,7 +42,7 @@ export const pairKey = (cardId: string, part: string): string =>
 	`${encodeURIComponent(cardId)}:${encodeURIComponent(part)}`
 
 /**
- * What tells one record of a kind from another (DD-236): the id, or for a record a card owns
+ * What tells one record of a kind from another (DD-238): the id, or for a record a card owns
  * (a purchase, a payment, statement dates) its card with its id or period, since those repeat
  * across cards.
  */

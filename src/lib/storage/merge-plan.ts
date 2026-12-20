@@ -22,7 +22,7 @@ export const SNAPSHOT_FIELD = {
 } as const satisfies Record<RecordKind, keyof MergeSnapshot>
 
 /**
- * What a merge does with one record (DD-235, DD-236):
+ * What a merge does with one record (DD-237, DD-238):
  * - `added`: only in the file, or the file's copy is newer than its delete here; written.
  * - `updated`: on both sides, differing, the file's copy newer; written over this one.
  * - `deleted`: only here, and the file deleted it after its last change here; deleted.
@@ -108,7 +108,7 @@ const time = (stamp: string | undefined): number | undefined => (stamp === undef
 
 /**
  * Whether the file's side wins: a stamped side beats an unstamped one; two stamps, the later,
- * the file on a tie; no stamp on either side, the file unless `keepLocal` (DD-235).
+ * the file on a tie; no stamp on either side, the file unless `keepLocal` (DD-237).
  */
 function fileWins(here: string | undefined, there: string | undefined, keepLocal = false): boolean {
 	const a = time(here)
@@ -209,8 +209,8 @@ function settle(changes: Map<string, MergeChange>, inUse: (change: MergeChange) 
 
 /**
  * Works out, before anything is written, what merging `there` (a file) into `here` (what is
- * stored) does with every record: the newer side wins (DD-235), deletes travel by tombstone
- * (DD-236), and no delete leaves a reference to nothing. The same plan is shown and written.
+ * stored) does with every record: the newer side wins (DD-237), deletes travel by tombstone
+ * (DD-238), and no delete leaves a reference to nothing. The same plan is shown and written.
  */
 export function planMerge(here: MergeSnapshot, there: MergeSnapshot, options: MergeOptions = {}): MergePlan {
 	const plans = new Map<RecordKind, Map<string, MergeChange>>()

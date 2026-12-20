@@ -3,7 +3,7 @@ import type { LimitGroup, OwnerRecord } from "#lib/domain/types"
 import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 
 import GroupForm from "#components/organisms/GroupForm.svelte"
 import { GROUP_COLORS, type GroupColor } from "#lib/domain/group-color"
@@ -17,6 +17,7 @@ import { setLocale, t } from "#lib/i18n/index"
 let mounted: ReturnType<typeof mount> | undefined
 
 afterEach(() => {
+	vi.restoreAllMocks()
 	if (mounted) unmount(mounted)
 	mounted = undefined
 	document.body.innerHTML = ""
@@ -158,25 +159,47 @@ test("offers the stored owners A to Z by name and saves the chosen one's id", as
 	expect(saved[0]?.owner).toBe("pim")
 })
 
-test("checks the name, a limit above zero and the holder", async () => {
+/** The message under the field, through its `aria-describedby`. */
+const errorOf = (selector: string) => {
+	const id = document.querySelector(selector)?.getAttribute("aria-describedby")
+	return id ? text(document.getElementById(id)) : ""
+}
+
+const NAME = "input[name=name]"
+const LIMIT = "input[name=limit]"
+const OWNER = "[role=radiogroup]:has([data-owner])"
+
+test("names every wrong field under itself, and saves once all are right", async () => {
 	const { root, saved } = await show()
-	const alert = () => text(root.querySelector("p[role=alert]"))
 	await submit()
-	expect(alert()).toBe("Give the limit group a name.")
+	expect(errorOf(NAME)).toBe("Give the limit group a name.")
+	expect(errorOf(LIMIT)).toBe("Enter the limit in baht, like 300000.")
+	expect(errorOf(OWNER)).toBe("Choose the account holder for this limit group.")
+	for (const selector of [NAME, LIMIT, OWNER]) {
+		expect(root.querySelector(selector)?.getAttribute("aria-invalid")).toBe("true")
+	}
+	// No message above the form: each sits with its field.
+	expect(root.querySelector("form > p[role=alert]")).toBeNull()
+
 	await type("name", "  KBank  ")
+	expect(errorOf(NAME)).toBe("")
+	expect(root.querySelector(NAME)?.getAttribute("aria-invalid")).not.toBe("true")
+	expect(errorOf(LIMIT)).toBe("Enter the limit in baht, like 300000.")
+
 	await type("limit", "0")
 	await submit()
-	expect(alert()).toBe("Enter the limit in baht, like 300000.")
+	expect(errorOf(LIMIT)).toBe("Enter the limit in baht, like 300000.")
 	await type("limit", "abc")
 	await submit()
-	expect(alert()).toBe("Enter the limit in baht, like 300000.")
+	expect(errorOf(LIMIT)).toBe("Enter the limit in baht, like 300000.")
 	await type("limit", "250,000")
 	await submit()
-	expect(alert()).toBe("Choose the account holder for this limit group.")
+	expect(errorOf(LIMIT)).toBe("")
+	expect(errorOf(OWNER)).toBe("Choose the account holder for this limit group.")
 	await click("[data-owner=NT]")
+	expect(errorOf(OWNER)).toBe("")
 	expect(root.querySelector("[data-owner=NT]")?.getAttribute("aria-checked")).toBe("true")
 	await submit()
-	expect(root.querySelector("p[role=alert]")).toBeNull()
 	expect(saved).toHaveLength(1)
 	expect(saved[0]).toMatchObject({
 		name: "KBank",
@@ -184,6 +207,36 @@ test("checks the name, a limit above zero and the holder", async () => {
 		owner: "NT",
 	})
 	expect(typeof saved[0]?.id).toBe("string")
+})
+
+test("scrolls to and focuses the topmost wrong field", async () => {
+	const scrolled: Element[] = []
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) {
+		scrolled.push(this)
+	})
+	const { root } = await show()
+	await type("name", "Pool")
+	await submit()
+	expect(scrolled[0]).toBe(root.querySelector(LIMIT))
+	expect(document.activeElement).toBe(root.querySelector(LIMIT))
+})
+
+test("a wrong holder alone focuses the first holder", async () => {
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
+	const { root } = await show()
+	await type("name", "Pool")
+	await type("limit", "100")
+	await submit()
+	expect(document.activeElement).toBe(root.querySelector("[data-owner=KC]"))
+})
+
+test("a displayed field error follows a language switch", async () => {
+	await show()
+	await submit()
+	setLocale("th")
+	await settle()
+	expect(errorOf(NAME)).toBe(t("limits.error.name"))
+	expect(errorOf(NAME)).not.toBe("Give the limit group a name.")
 })
 
 test("an existing group fills the fields and keeps its id", async () => {

@@ -26,7 +26,7 @@ test("createRepository returns a working repository", async () => {
 	await repo.saveCard(card)
 	const retrieved = await repo.getCard(card.id)
 
-	// The app's repository stamps every save (DD-235).
+	// The app's repository stamps every save (DD-237).
 	expect(retrieved).toEqual({ ...card, updatedAt: expect.any(String) })
 })
 

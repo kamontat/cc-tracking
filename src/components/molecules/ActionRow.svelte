@@ -44,7 +44,7 @@
 		say?: string | Say
 		/** The buttons, at the end of the opened row's foot (DD-164). */
 		actions?: Snippet
-		/** Anything else the drawer shows, first in it (the restore preview's records, DD-237). */
+		/** Anything else the drawer shows, first in it (the restore preview's records, DD-239). */
 		body?: Snippet
 	}
 

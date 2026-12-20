@@ -622,7 +622,7 @@ export function repositoryContract(name: string, create: () => Repository): void
 }
 
 /**
- * Runs the stamping and tombstone behaviour (DD-235, DD-236) of a repository built with a clock:
+ * Runs the stamping and tombstone behaviour (DD-237, DD-238) of a repository built with a clock:
  * `create(now)` must return a fresh, empty repository that reads the time from `now`.
  */
 export function repositoryClockContract(name: string, create: (now: () => Date) => Repository): void {
