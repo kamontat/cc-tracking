@@ -4,6 +4,21 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-20: Dependencies and tools upgraded
+
+### Technical
+
+- Node.js 26.15.1 (was 24.22.3) and pnpm 12.30.1 (was 12.22.0) in `package.json`
+  `devEngines` and `volta`; astro 7.5.2, @astrojs/svelte 9.1.7, svelte 5.61.1, Biome
+  2.6.11 (with the `biome.json` schema), @types/node 26.6.12 and wrangler 4.176.0; the mise
+  tools claude 2.1.352 and playwright-cli 0.1.27; the `pnpm/setup` v3.2.0 and
+  `cloudflare/wrangler-action` v4.1.3 actions, pinned by SHA. Indirect dependencies in
+  `pnpm-lock.yaml` were refreshed, each release at least a day old.
+- TypeScript stays on 6.0.3: `astro check` does not support TypeScript 7.
+- Svelte's stricter `mount` prop types caught two test fixtures (`TrendsChart` without
+  `kind`, `ListReply` with `owners` as `undefined`), and Biome 2.6.11 puts the
+  `CycleRule` union on one line.
+
 ## 2026-12-19: Changes are made in Orca workspaces, and new workspaces open without an empty Agent tab
 
 ### Technical

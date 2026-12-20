@@ -2,6 +2,14 @@
 
 สิ่งที่เปลี่ยนใน cc-tracking ใหม่สุดอยู่บนสุด พร้อมเหตุผล แต่ละครั้งบอกว่าคุณจะเห็นหรือใช้งานอะไรต่างไปจากเดิม ส่วนท้ายของแต่ละครั้ง _รายละเอียดทางเทคนิค_ มีไว้สำหรับนักพัฒนา Read it in English: [`CHANGELOG.md`](CHANGELOG.md)
 
+## 2026-12-20: อัปเกรด dependency และเครื่องมือ
+
+### รายละเอียดทางเทคนิค
+
+- Node.js 26.15.1 (เดิม 24.22.3) และ pnpm 12.30.1 (เดิม 12.22.0) ใน `devEngines` และ `volta` ของ `package.json` astro 7.5.2, @astrojs/svelte 9.1.7, svelte 5.61.1, Biome 2.6.11 (พร้อม schema ใน `biome.json`), @types/node 26.6.12 และ wrangler 4.176.0 เครื่องมือ mise คือ claude 2.1.352 และ playwright-cli 0.1.27 action `pnpm/setup` v3.2.0 และ `cloudflare/wrangler-action` v4.1.3 ที่ปักด้วย SHA และ dependency ทางอ้อมใน `pnpm-lock.yaml` อัปเดตแล้ว โดยทุกรุ่นออกมาแล้วอย่างน้อยหนึ่งวัน
+- TypeScript ยังอยู่ที่ 6.0.3 เพราะ `astro check` ยังไม่รองรับ TypeScript 7
+- type ของ prop ใน `mount` ของ Svelte ที่เข้มขึ้นจับ fixture ในเทสต์ได้สองจุด (`TrendsChart` ที่ไม่มี `kind` และ `ListReply` ที่ส่ง `owners` เป็น `undefined`) และ Biome 2.6.11 จัด union `CycleRule` ให้อยู่บรรทัดเดียว
+
 ## 2026-12-19: งานแต่ละชิ้นทำใน workspace ของ Orca และ workspace ใหม่ไม่มีแท็บ Agent ว่างอีกต่อไป
 
 ### รายละเอียดทางเทคนิค
