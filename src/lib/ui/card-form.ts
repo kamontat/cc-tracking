@@ -63,15 +63,31 @@ const numberOf = (text: string): number => {
 
 const inRange = (value: number, low: number, high: number) => Number.isInteger(value) && value >= low && value <= high
 
-/** The card the form describes, or the catalog key of the first thing wrong with it. */
-export type CardRead = { ok: true; card: Card } | { ok: false; key: MessageKey }
+/** A field the form can name as wrong, by its input name, top to bottom as the form shows them. */
+export const ERROR_FIELDS = [
+	"name",
+	"id",
+	"last4",
+	"limitGroupId",
+	"owner",
+	"closeDay",
+	"dueOffsetDays",
+	"dueDay",
+] as const
+export type ErrorField = (typeof ERROR_FIELDS)[number]
+
+/** What is wrong with each field, as a catalog key; a field that is fine is left out. */
+export type CardErrors = Partial<Record<ErrorField, MessageKey>>
+
+/** The card the form describes, or every field wrong with it, in the form's order. */
+export type CardRead = { ok: true; card: Card } | { ok: false; errors: CardErrors }
 
 /**
  * Reads the draft into a card: the id (kept from `card` when editing, else in the card id form,
  * `isCardId`), name, four-digit last 4,
  * close day 1-31, then due 1-60 days after close or on day 1-31, a stored limit group, and a
  * holder for a supplementary card -- which a primary card leaves off, since whoever holds its
- * group holds it.
+ * group holds it. Each field is checked, so every wrong one is named at once.
  */
 export function readCardDraft(
 	draft: CardDraft,
@@ -84,27 +100,26 @@ export function readCardDraft(
 	const name = text.name.trim()
 	const last4 = text.last4.trim()
 	const closeDay = numberOf(text.closeDay)
-
-	if (!id) return { ok: false, key: "form.error.id" }
-	if (!card && !isCardId(id)) return { ok: false, key: "form.error.idFormat" }
-	if (!name) return { ok: false, key: "form.error.name" }
-	if (!/^\d{4}$/.test(last4)) return { ok: false, key: "form.error.last4" }
-	if (!inRange(closeDay, 1, 31)) return { ok: false, key: "form.error.closeDay" }
-
-	let cycle: CycleRule
-	if (draft.kind === "offset") {
-		const dueOffsetDays = numberOf(text.dueOffsetDays)
-		if (!inRange(dueOffsetDays, 1, 60)) return { ok: false, key: "form.error.dueOffsetDays" }
-		cycle = { kind: "offset", closeDay, dueOffsetDays }
-	} else {
-		const dueDay = numberOf(text.dueDay)
-		if (!inRange(dueDay, 1, 31)) return { ok: false, key: "form.error.dueDay" }
-		cycle = { kind: "fixed", closeDay, dueDay }
-	}
-
-	if (!groups.some((group) => group.id === draft.groupId)) return { ok: false, key: "form.error.limitGroup" }
+	const dueOffsetDays = numberOf(text.dueOffsetDays)
+	const dueDay = numberOf(text.dueDay)
 	const owner = draft.supplementary ? draft.owner || null : null
-	if (draft.supplementary && !owner) return { ok: false, key: "form.error.owner" }
+
+	// Checked top to bottom, so the errors' keys come in the form's order (ERROR_FIELDS).
+	const errors: CardErrors = {}
+	if (!name) errors.name = "form.error.name"
+	if (!id) errors.id = "form.error.id"
+	else if (!card && !isCardId(id)) errors.id = "form.error.idFormat"
+	if (!/^\d{4}$/.test(last4)) errors.last4 = "form.error.last4"
+	if (!groups.some((group) => group.id === draft.groupId)) errors.limitGroupId = "form.error.limitGroup"
+	if (draft.supplementary && !owner) errors.owner = "form.error.owner"
+	if (!inRange(closeDay, 1, 31)) errors.closeDay = "form.error.closeDay"
+	if (draft.kind === "offset" && !inRange(dueOffsetDays, 1, 60)) errors.dueOffsetDays = "form.error.dueOffsetDays"
+	if (draft.kind === "fixed" && !inRange(dueDay, 1, 31)) errors.dueDay = "form.error.dueDay"
+
+	if (Object.keys(errors).length > 0) return { ok: false, errors }
+
+	const cycle: CycleRule =
+		draft.kind === "offset" ? { kind: "offset", closeDay, dueOffsetDays } : { kind: "fixed", closeDay, dueDay }
 
 	return {
 		ok: true,
