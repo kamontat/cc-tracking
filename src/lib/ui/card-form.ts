@@ -79,6 +79,42 @@ export type ErrorField = (typeof ERROR_FIELDS)[number]
 /** What is wrong with each field, as a catalog key; a field that is fine is left out. */
 export type CardErrors = Partial<Record<ErrorField, MessageKey>>
 
+/**
+ * What is wrong with one field of the draft, or null: the check the form runs on that field
+ * while it is typed in, and `readCardDraft` runs on every field at once. An edited card's id is
+ * kept, and a due field the chosen kind does not use is ignored, so neither is ever wrong.
+ */
+export function cardFieldError(
+	field: ErrorField,
+	draft: CardDraft,
+	card: Card | null,
+	groups: LimitGroup[],
+): MessageKey | null {
+	const { text } = draft
+	switch (field) {
+		case "name":
+			return text.name.trim() ? null : "form.error.name"
+		case "id": {
+			if (card) return null
+			const id = text.id.trim()
+			if (!id) return "form.error.id"
+			return isCardId(id) ? null : "form.error.idFormat"
+		}
+		case "last4":
+			return /^\d{4}$/.test(text.last4.trim()) ? null : "form.error.last4"
+		case "limitGroupId":
+			return groups.some((group) => group.id === draft.groupId) ? null : "form.error.limitGroup"
+		case "owner":
+			return draft.supplementary && !draft.owner ? "form.error.owner" : null
+		case "closeDay":
+			return inRange(numberOf(text.closeDay), 1, 31) ? null : "form.error.closeDay"
+		case "dueOffsetDays":
+			return draft.kind !== "offset" || inRange(numberOf(text.dueOffsetDays), 1, 60) ? null : "form.error.dueOffsetDays"
+		case "dueDay":
+			return draft.kind !== "fixed" || inRange(numberOf(text.dueDay), 1, 31) ? null : "form.error.dueDay"
+	}
+}
+
 /** The card the form describes, or every field wrong with it, in the form's order. */
 export type CardRead = { ok: true; card: Card } | { ok: false; errors: CardErrors }
 
@@ -106,16 +142,10 @@ export function readCardDraft(
 
 	// Checked top to bottom, so the errors' keys come in the form's order (ERROR_FIELDS).
 	const errors: CardErrors = {}
-	if (!name) errors.name = "form.error.name"
-	if (!id) errors.id = "form.error.id"
-	else if (!card && !isCardId(id)) errors.id = "form.error.idFormat"
-	if (!/^\d{4}$/.test(last4)) errors.last4 = "form.error.last4"
-	if (!groups.some((group) => group.id === draft.groupId)) errors.limitGroupId = "form.error.limitGroup"
-	if (draft.supplementary && !owner) errors.owner = "form.error.owner"
-	if (!inRange(closeDay, 1, 31)) errors.closeDay = "form.error.closeDay"
-	if (draft.kind === "offset" && !inRange(dueOffsetDays, 1, 60)) errors.dueOffsetDays = "form.error.dueOffsetDays"
-	if (draft.kind === "fixed" && !inRange(dueDay, 1, 31)) errors.dueDay = "form.error.dueDay"
-
+	for (const field of ERROR_FIELDS) {
+		const key = cardFieldError(field, draft, card, groups)
+		if (key) errors[field] = key
+	}
 	if (Object.keys(errors).length > 0) return { ok: false, errors }
 
 	const cycle: CycleRule =

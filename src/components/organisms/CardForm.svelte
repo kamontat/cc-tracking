@@ -1,10 +1,11 @@
 <script lang="ts">
 	import type { Card, CycleRule, LimitGroup, LocationRecord, OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
-	import type { CardDraft, CardErrors, ErrorField, TextField } from "#lib/ui/card-form"
+	import type { CardDraft, ErrorField, TextField } from "#lib/ui/card-form"
 
-	import { onMount, tick, untrack } from "svelte"
+	import { onMount, untrack } from "svelte"
 
+	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import { byGroupName } from "#lib/domain/list-view"
 	import { formatAmount } from "#lib/domain/money"
@@ -19,9 +20,9 @@
 	} from "#lib/domain/owner"
 	import { locationName, sortLocations } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
+	import { cardFieldError, draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
 	import { LIMITS_ADDRESS } from "#lib/ui/cards-query"
-	import { showFirstError } from "#lib/ui/field-errors"
+	import { FormCheck, problemError } from "#lib/ui/form-check.svelte"
 
 	/**
 	 * The card form, in the card's panel (RD-24) for a new card or an edit, in sections:
@@ -35,8 +36,9 @@
 	 * Calls `onsave` with the card; with `oncancel`, a quiet *Cancel* beside the submit calls that
 	 * (back to the card in its panel, RD-24). `error` is the page's reason a write failed; what was
 	 * typed stays, since the fields fill from `card` only when it turns to another card (UI-11).
-	 * A submit that is refused names every wrong field under that field, marks it invalid, and
-	 * scrolls to and focuses the topmost one; typing in a field clears its message (UI-23).
+	 * Checked through `FormCheck` (UI-23): a field's own check runs as it is typed in, and a
+	 * refused save names every wrong field under it, scrolls to the topmost and holds the submit
+	 * until each is fixed.
 	 */
 	interface Props {
 		/** The card to edit; null for a new one. */
@@ -80,8 +82,8 @@
 
 	let draft = $state<CardDraft>(draftOf(null))
 	/** Each wrong field's catalog key, so a language switch re-renders the messages in place. */
-	let errors = $state<CardErrors>({})
 	let form: HTMLFormElement | undefined
+	const check = new FormCheck<ErrorField>(uid, () => form)
 	/** The id the fields were last filled from (`null` for a new card); unset before the first fill. */
 	let filledFor: string | null | undefined
 
@@ -95,7 +97,7 @@
 		// With no groups loaded yet the id stays, for when they arrive.
 		if (filled.groupId && groups.length > 0 && !groups.some((group) => group.id === filled.groupId)) filled.groupId = ""
 		draft = filled
-		errors = {}
+		check.reset()
 	}
 
 	untrack(() => fill(card))
@@ -132,21 +134,15 @@
 		return group ? ownerOf(group) : DEFAULT_OWNER
 	})
 
-	/** The id of the message under `field`, for its `aria-describedby`. */
-	const errorId = (field: ErrorField) => `${uid}-error-${field}`
-
-	/** The field's `aria-invalid` and `aria-describedby`, while it has a message. */
-	const invalid = (field: ErrorField) =>
-		errors[field] ? { "aria-invalid": "true" as const, "aria-describedby": errorId(field), "data-invalid": "" } : {}
-
-	/** Drops the message under `field` once it is changed. */
-	const clear = (field: ErrorField) => {
-		if (errors[field]) delete errors[field]
+	/** A field's live check, run as it changes: its own error shows, or clears, at once. */
+	const recheck = (field: ErrorField) => {
+		const key = cardFieldError(field, draft, card, groups)
+		check.set(field, key ? problemError(key) : null)
 	}
 
 	const typed = (name: TextField) => (event: Event) => {
 		draft.text[name] = (event.currentTarget as HTMLInputElement).value
-		if (name !== "comment") clear(name)
+		if (name !== "comment") recheck(name)
 	}
 
 	const picked = (event: Event) => (event.currentTarget as HTMLSelectElement).value
@@ -156,11 +152,10 @@
 		if (busy) return
 		const read = readCardDraft(draft, card, groups, locations)
 		if (!read.ok) {
-			errors = read.errors
-			void tick().then(() => showFirstError(form))
+			check.submit(Object.fromEntries(Object.entries(read.errors).map(([field, key]) => [field, problemError(key)])))
 			return
 		}
-		errors = {}
+		check.reset()
 		onsave(read.card)
 	}
 
@@ -171,19 +166,11 @@
 	)
 </script>
 
-<!--
-	The message under a wrong field. Inside a label it is kept out of the field's name and read as
-	its description instead (`aria-describedby`); outside one (the no-groups note) it is an alert.
--->
+<!-- The message under a field with a problem; inside a label it is the field's description. -->
 {#snippet problem(field: ErrorField, inLabel = true)}
-	{#if errors[field]}
-		<p
-			class="field-error"
-			id={errorId(field)}
-			aria-hidden={inLabel ? "true" : undefined}
-			role={inLabel ? undefined : "alert"}>
-			{tr(errors[field])}
-		</p>
+	{@const found = check.problems[field]}
+	{#if found}
+		<FieldProblem id={check.id(field)} level={found.level} text={tr(found.key, found.params)} {inLabel} />
 	{/if}
 {/snippet}
 
@@ -201,7 +188,7 @@
 					value={draft.text.name}
 					autocomplete="off"
 					oninput={typed("name")}
-					{...invalid("name")}>
+					{...check.attrs("name")}>
 				{@render problem("name")}
 			</label>
 			<div class="pair">
@@ -216,7 +203,7 @@
 						placeholder={card ? undefined : tr("form.idPlaceholder")}
 						autocomplete="off"
 						oninput={typed("id")}
-						{...invalid("id")}>
+						{...check.attrs("id")}>
 					{@render problem("id")}
 				</label>
 				<label>
@@ -228,7 +215,7 @@
 						value={draft.text.last4}
 						autocomplete="off"
 						oninput={typed("last4")}
-						{...invalid("last4")}>
+						{...check.attrs("last4")}>
 					{@render problem("last4")}
 				</label>
 			</div>
@@ -258,7 +245,7 @@
 			{#if sortedGroups.length === 0}
 				<!-- Every card draws on a group (RD-27): with none stored there is nothing to pick. -->
 				<div class="no-groups-field">
-					<p class="no-groups" data-no-groups data-invalid={errors.limitGroupId ? "" : undefined}>
+					<p class="no-groups" data-no-groups data-problem={check.problems.limitGroupId?.level}>
 						<span>{tr("form.limitGroup")}</span>
 						{tr("form.noGroups")}
 						<a href={LIMITS_ADDRESS}>{tr("form.noGroupsAction")}</a>
@@ -274,9 +261,9 @@
 						value={draft.groupId}
 						onchange={(event) => {
 							draft.groupId = picked(event)
-							clear("limitGroupId")
+							recheck("limitGroupId")
 						}}
-						{...invalid("limitGroupId")}>
+						{...check.attrs("limitGroupId")}>
 						<!-- Shown until a group is picked, never picked back (RD-27). -->
 						<option value="" disabled>{tr("form.limitGroupNone")}</option>
 						{#each sortedGroups as group (group.id)}
@@ -295,7 +282,7 @@
 						value={draft.supplementary ? "supplementary" : "account"}
 						onchange={(event) => {
 							draft.supplementary = picked(event) === "supplementary"
-							clear("owner")
+							recheck("owner")
 						}}>
 						<option value="account">{tr("form.holderAccount", { owner: ownerName(holder, owners) })}</option>
 						<option value="supplementary">{tr("form.supplementary")}</option>
@@ -309,9 +296,9 @@
 							value={draft.owner}
 							onchange={(event) => {
 								draft.owner = picked(event)
-								clear("owner")
+								recheck("owner")
 							}}
-							{...invalid("owner")}>
+							{...check.attrs("owner")}>
 							<option value="">{tr("form.ownerNone")}</option>
 							{#each sortOwners(owners) as choice (choice.id)}
 								<option value={choice.id}>{choice.name}</option>
@@ -337,8 +324,11 @@
 							aria-pressed={kind === draft.kind ? "true" : "false"}
 							onclick={() => {
 								draft.kind = kind
-								clear("dueOffsetDays")
-								clear("dueDay")
+								// The field left goes quiet; the one shown is checked only once it holds something.
+								check.set("dueOffsetDays", null)
+								check.set("dueDay", null)
+								const shown = kind === "offset" ? "dueOffsetDays" : "dueDay"
+								if (draft.text[shown].trim()) recheck(shown)
 							}}>
 							{tr(kind === "offset" ? "form.cycleOffset" : "form.cycleFixed")}
 						</button>
@@ -357,7 +347,7 @@
 						value={draft.text.closeDay}
 						autocomplete="off"
 						oninput={typed("closeDay")}
-						{...invalid("closeDay")}>
+						{...check.attrs("closeDay")}>
 					{@render problem("closeDay")}
 				</label>
 				{#if draft.kind === "offset"}
@@ -372,7 +362,7 @@
 							value={draft.text.dueOffsetDays}
 							autocomplete="off"
 							oninput={typed("dueOffsetDays")}
-							{...invalid("dueOffsetDays")}>
+							{...check.attrs("dueOffsetDays")}>
 						{@render problem("dueOffsetDays")}
 					</label>
 				{:else}
@@ -387,7 +377,7 @@
 							value={draft.text.dueDay}
 							autocomplete="off"
 							oninput={typed("dueDay")}
-							{...invalid("dueDay")}>
+							{...check.attrs("dueDay")}>
 						{@render problem("dueDay")}
 					</label>
 				{/if}
@@ -414,7 +404,7 @@
 				{tr("common.cancel")}
 			</button>
 		{/if}
-		<button type="submit" disabled={busy}>{card ? tr("form.save") : tr("form.add")}</button>
+		<button type="submit" disabled={busy || check.mode === "blocked"}>{card ? tr("form.save") : tr("form.add")}</button>
 	</div>
 </form>
 
@@ -456,15 +446,13 @@
 		box-shadow: var(--cc-shadow-sm);
 	}
 
-	/* A wrong field's message, under the field, and the field's own border in the danger colour. */
-	.card-form .field-error {
-		margin: 0;
-		font-size: var(--cc-text-sm);
-		color: var(--cc-danger);
+	/* A field with a problem: its border in the danger colour, or amber for a warning. */
+	.card-form [data-problem="error"] {
+		border-color: var(--cc-danger);
 	}
 
-	.card-form [aria-invalid="true"] {
-		border-color: var(--cc-danger);
+	.card-form [data-problem="warning"] {
+		border-color: var(--cc-warning);
 	}
 
 	.card-form .no-groups-field {

@@ -4,13 +4,14 @@
 
 	import { onMount, tick, untrack } from "svelte"
 
+	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import { GROUP_COLORS, type GroupColor, pickColor, toGroupColor } from "#lib/domain/group-color"
 	import { amountOf, formatAmountInput } from "#lib/domain/money"
 	import { DEFAULT_OWNERS, type Owner, ownerOf, sortOwners } from "#lib/domain/owner"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { showFirstError } from "#lib/ui/field-errors"
+	import { FormCheck, type Problem, problemError } from "#lib/ui/form-check.svelte"
 
 	/**
 	 * The limit group form, in the limit panel (RD-24, `LimitPanel`): name, limit and account
@@ -18,9 +19,9 @@
 	 * it). An existing group no card uses also has *Delete group*, which swaps in place for *Delete
 	 * NAME?* with *Delete* and *Keep* (UI-09); focus follows the swap. *Save* calls `onsave` with the
 	 * group and *Delete* `ondelete`, both at once; the panel goes back once written. `error` says
-	 * why a save or delete failed; what was typed stays. A refused *Save* names every wrong field
-	 * under that field, marks it invalid, and scrolls to and focuses the topmost one; changing a
-	 * field clears its message (UI-23).
+	 * why a save or delete failed; what was typed stays. Checked through `FormCheck` (UI-23): a
+	 * field's own check runs as it changes, and a refused *Save* names every wrong field under it,
+	 * scrolls to the topmost and holds the submit until each is fixed.
 	 */
 	interface Props {
 		/** The group to edit; null for a new one. */
@@ -78,8 +79,7 @@
 	let asking = $state(false)
 	/** A field the form can name as wrong, top to bottom. */
 	type ErrorField = "name" | "limit" | "owner"
-	/** Each wrong field's catalog key, so a language switch re-renders the messages in place. */
-	let errors = $state<Partial<Record<ErrorField, MessageKey>>>({})
+	const check = new FormCheck<ErrorField>(uid, () => form)
 	/** The id the fields were last filled from (`null` for a new group); unset before the first fill. */
 	let filledFor: string | null | undefined
 
@@ -115,7 +115,7 @@
 		owner = next ? ownerOf(next) : null
 		color = toGroupColor(next?.color) ?? freeColor()
 		asking = false
-		errors = {}
+		check.reset()
 	}
 
 	untrack(() => fill(group))
@@ -140,30 +140,27 @@
 		if (busy) return
 		const trimmed = name.trim()
 		const amount = amountOf(limit.trim())
-		const found: Partial<Record<ErrorField, MessageKey>> = {}
-		if (!trimmed) found.name = "limits.error.name"
-		if (amount === null || amount <= 0) found.limit = "limits.error.limit"
-		if (!owner) found.owner = "limits.error.owner"
-		errors = found
-		// The same checks again, so the types narrow for the save below.
-		if (amount === null || amount <= 0 || !trimmed || !owner) {
-			void tick().then(() => showFirstError(form))
-			return
+		const found: Partial<Record<ErrorField, Problem>> = {}
+		for (const field of ["name", "limit", "owner"] as const) {
+			const problem = fieldProblem(field)
+			if (problem) found[field] = problem
 		}
+		if (!check.submit(found) || amount === null || !owner) return
 		onsave({ id: group?.id ?? crypto.randomUUID(), name: trimmed, limit: amount, owner, color })
 	}
 
-	/** The id of the message under `field`, for its `aria-describedby`. */
-	const errorId = (field: ErrorField) => `${uid}-error-${field}`
-
-	/** The field's `aria-invalid` and `aria-describedby`, while it has a message. */
-	const invalid = (field: ErrorField) =>
-		errors[field] ? { "aria-invalid": "true" as const, "aria-describedby": errorId(field), "data-invalid": "" } : {}
-
-	/** Drops the message under `field` once it is changed. */
-	const clear = (field: ErrorField) => {
-		if (errors[field]) delete errors[field]
+	/** What is wrong with one field, or null: run on that field as it changes, and on every field at *Save*. */
+	const fieldProblem = (field: ErrorField): Problem | null => {
+		if (field === "name") return name.trim() ? null : problemError("limits.error.name")
+		if (field === "limit") {
+			const amount = amountOf(limit.trim())
+			return amount !== null && amount > 0 ? null : problemError("limits.error.limit")
+		}
+		return owner ? null : problemError("limits.error.owner")
 	}
+
+	/** A field's live check: its own error shows, or clears, at once. */
+	const recheck = (field: ErrorField) => check.set(field, fieldProblem(field))
 
 	/** A radio's tab stop: the checked one, else the first when none is checked (roving tabindex). */
 	function tabStop<T>(values: readonly T[], current: T | null, value: T) {
@@ -218,13 +215,11 @@
 	)
 </script>
 
-<!--
-	The message under a wrong field. Inside a label it is kept out of the field's name and read as
-	its description instead (`aria-describedby`).
--->
+<!-- The message under a field with a problem; inside a label it is the field's description. -->
 {#snippet problem(field: ErrorField, inLabel = true)}
-	{#if errors[field]}
-		<p class="field-error" id={errorId(field)} aria-hidden={inLabel ? "true" : undefined}>{tr(errors[field])}</p>
+	{@const found = check.problems[field]}
+	{#if found}
+		<FieldProblem id={check.id(field)} level={found.level} text={tr(found.key, found.params)} {inLabel} />
 	{/if}
 {/snippet}
 
@@ -237,8 +232,8 @@
 			bind:value={name}
 			autocomplete="off"
 			placeholder={tr("limits.namePlaceholder")}
-			oninput={() => clear("name")}
-			{...invalid("name")}>
+			oninput={() => recheck("name")}
+			{...check.attrs("name")}>
 		{@render problem("name")}
 	</label>
 	<label>
@@ -248,8 +243,8 @@
 			inputmode="decimal"
 			bind:value={limit}
 			placeholder={tr("limits.limitPlaceholder")}
-			oninput={() => clear("limit")}
-			{...invalid("limit")}>
+			oninput={() => recheck("limit")}
+			{...check.attrs("limit")}>
 		{@render problem("limit")}
 	</label>
 	<fieldset>
@@ -262,9 +257,9 @@
 			onkeydown={(event) =>
 				arrow(event, choiceIds, owner, "data-owner", (next) => {
 					owner = next
-					clear("owner")
+					recheck("owner")
 				})}
-			{...invalid("owner")}>
+			{...check.attrs("owner")}>
 			{#each choices as choice (choice.id)}
 				<!-- biome-ignore lint/a11y/useSemanticElements: a segmented control of buttons, roving tabindex (WAI-ARIA radio group) -->
 				<button
@@ -275,7 +270,7 @@
 					tabindex={tabStop(choiceIds, owner, choice.id)}
 					onclick={() => {
 						owner = choice.id
-						clear("owner")
+						recheck("owner")
 					}}>
 					{choice.name}
 				</button>
@@ -331,7 +326,9 @@
 				{tr("common.cancel")}
 			</button>
 		{/if}
-		<button type="submit" disabled={busy}>{group ? tr("limits.save") : tr("limits.add")}</button>
+		<button type="submit" disabled={busy || check.mode === "blocked"}>
+			{group ? tr("limits.save") : tr("limits.add")}
+		</button>
 	</div>
 	{#if group && !inUse}
 		{@const current = group}
@@ -412,18 +409,12 @@
 		letter-spacing: var(--cc-tracking-label);
 	}
 
-	/* A wrong field's message, under the field, and the field's own border in the danger colour. */
-	.field-error {
-		margin: 0;
-		font-size: var(--cc-text-sm);
-		color: var(--cc-danger);
-	}
-
-	[aria-invalid="true"] {
+	/* A field with an error: its border, or the holder group's edge, in the danger colour. */
+	[data-problem="error"] {
 		border-color: var(--cc-danger);
 	}
 
-	.seg[aria-invalid="true"] {
+	.seg[data-problem="error"] {
 		box-shadow: inset 0 0 0 var(--cc-border-width) var(--cc-danger);
 	}
 

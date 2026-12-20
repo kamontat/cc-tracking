@@ -230,6 +230,31 @@ test("a wrong holder alone focuses the first holder", async () => {
 	expect(document.activeElement).toBe(root.querySelector("[data-owner=KC]"))
 })
 
+const submitButton = () => document.querySelector<HTMLButtonElement>("button[type=submit]")
+
+test("the submit starts enabled, a refused save disables it, and it returns once every error is fixed", async () => {
+	await show()
+	expect(submitButton()?.disabled).toBe(false)
+	await submit()
+	expect(submitButton()?.disabled).toBe(true)
+	await type("name", "Pool")
+	await type("limit", "100")
+	expect(submitButton()?.disabled).toBe(true)
+	await click("[data-owner=NT]")
+	expect(submitButton()?.disabled).toBe(false)
+})
+
+test("a field's own error shows while it is typed in", async () => {
+	await show()
+	await type("limit", "0")
+	expect(errorOf(LIMIT)).toBe("Enter the limit in baht, like 300000.")
+	expect(submitButton()?.disabled).toBe(true)
+	expect(errorOf(NAME)).toBe("")
+	await type("name", "Pool")
+	await type("name", " ")
+	expect(errorOf(NAME)).toBe("Give the limit group a name.")
+})
+
 test("a displayed field error follows a language switch", async () => {
 	await show()
 	await submit()
