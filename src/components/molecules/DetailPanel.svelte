@@ -296,6 +296,12 @@
 		flex: none;
 	}
 
+	/* A held action (a form waiting on an error, UI-23) looks held: dimmed and still, as in a sheet. */
+	.detail-panel__body :global(button:disabled) {
+		cursor: default;
+		opacity: 0.55;
+	}
+
 	/* The panel's one scroller, which keeps a scroll that reaches its end from moving the page. */
 	.detail-panel__body {
 		display: flex;
