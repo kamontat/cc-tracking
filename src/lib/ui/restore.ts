@@ -2,6 +2,7 @@ import type { BackupCounts } from "#lib/storage/transfer-backup"
 
 import { MessageError, messageOf } from "#lib/i18n/error"
 import { t } from "#lib/i18n/index"
+import { type Problem, problemError } from "#lib/ui/form-check.svelte"
 
 /** Where *Restore a copy* is: picking a source, typing text or a link in, or asking merge or replace. */
 export type RestoreStep = "start" | "paste" | "link" | "question"
@@ -39,6 +40,14 @@ const webAddress = (link: string): URL | undefined => {
 
 /** Whether `link` is a web address *From a link* may fetch. */
 export const isWebAddress = (link: string): boolean => webAddress(link) !== undefined
+
+/** What is wrong with the text box (UI-23): blank, so there is nothing to restore; null when text is in. */
+export const pasteProblem = (text: string): Problem | null =>
+	text.trim() === "" ? problemError("backup.error.empty") : null
+
+/** What is wrong with the link field (UI-23): not a web address (blank included); null when it is one. */
+export const linkProblem = (link: string): Problem | null =>
+	isWebAddress(link) ? null : problemError("backup.link.notAddress")
 
 /** A site *From a link* knows: it reads the site's share links from their raw address. */
 export type Platform = "gist" | "pastefox"

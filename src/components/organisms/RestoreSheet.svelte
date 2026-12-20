@@ -6,6 +6,7 @@
 
 	import { onMount } from "svelte"
 
+	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import Sheet from "#components/molecules/Sheet.svelte"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
@@ -23,14 +24,16 @@
 		parseAnyBackup,
 		replaceWithBackup,
 	} from "#lib/storage/transfer-backup"
+	import { FormCheck } from "#lib/ui/form-check.svelte"
 	import { countsText } from "#lib/ui/record-counts"
 	import {
 		canReadClipboard,
 		fetchBackupText,
-		isWebAddress,
 		linkedFailure,
 		linkHintParts,
 		linkName,
+		linkProblem,
+		pasteProblem,
 		restoreFailureText,
 	} from "#lib/ui/restore"
 
@@ -45,7 +48,10 @@
 	 * and asks *Merge* or *Replace*. After any write the starting locations are seeded and every
 	 * card is pointed at a stored location, then the sheet slides away and `onrestored` runs.
 	 * Close, Escape, the backdrop and *Cancel* call `onclose`; the page takes the sheet away, so
-	 * a reopened one starts fresh.
+	 * a reopened one starts fresh. The text box and the link field are checked through `FormCheck`
+	 * (UI-23): *Restore* pressed on a blank box or on a link that is not a web address names it
+	 * under the field and holds until it is fixed; the link is judged as it is typed. What the
+	 * restore itself met (text that is not a copy, a link that failed) is the alert at the top.
 	 */
 	interface Props {
 		repo: Repository
@@ -90,6 +96,12 @@
 	let busy = $state(false)
 	/** The copy is in and the sheet is sliding away: it stays busy until it is gone. */
 	let leaving = false
+
+	const uid = $props.id()
+	/** The step on screen, where its field's message is found to scroll to. */
+	let stepRoot: HTMLElement | undefined = $state()
+	/** The paste step's text box and the link step's field: one shows at a time. */
+	const check = new FormCheck<"text" | "link">(uid, () => stepRoot)
 
 	/** The link step's hint, with where to keep a copy as links. */
 	const hintParts = $derived.by(() => {
@@ -190,6 +202,7 @@
 	/** Moves to `next`, sliding it in from the end, or from the start on `back`, leaving the last failure behind. */
 	const goTo = (next: RestoreStep, back = false) => {
 		failure = null
+		check.reset()
 		slide = back ? "out" : "in"
 		step = next
 	}
@@ -204,6 +217,21 @@
 		)
 	}
 
+	/** *Restore* on the text box: blank, it is named and held; else the text is restored. */
+	const onPaste = () => {
+		const problem = pasteProblem(text)
+		if (!check.submit(problem ? { text: problem } : {})) return
+		return run(() => start(undefined, text))
+	}
+
+	/** *Restore* on the link: not a web address, it is named and held; else it is fetched. */
+	const onLinkSubmit = (event: SubmitEvent) => {
+		event.preventDefault()
+		const problem = linkProblem(link)
+		if (!check.submit(problem ? { link: problem } : {})) return
+		return onLink()
+	}
+
 	const onCancel = () => {
 		if (sheet) sheet.leave(onclose)
 		else onclose()
@@ -215,6 +243,14 @@
 		}),
 	)
 </script>
+
+<!-- The message under a field with a problem; inside the field's label it is the field's description. -->
+{#snippet problem(field: "text" | "link")}
+	{@const found = check.problems[field]}
+	{#if found}
+		<FieldProblem id={check.id(field)} level={found.level} text={tr(found.key, found.params)} />
+	{/if}
+{/snippet}
 
 <Sheet bind:this={sheet} heading={tr("backup.restore.title")} held={busy} {onclose}>
 	{#if failure !== null}
@@ -254,13 +290,20 @@
 			</button>
 		</div>
 	{:else if step === "paste"}
-		<div class="step" data-step="paste" data-slide={slide}>
+		<div class="step" data-step="paste" data-slide={slide} bind:this={stepRoot}>
 			{#if refused}
 				<p class="hint">{tr("backup.clipboardRefused")}</p>
 			{/if}
 			<label>
 				{tr("backup.pasteLabel")}
-				<textarea rows="6" spellcheck="false" bind:value={text}></textarea>
+				<!-- Live once touched: emptied again, it is named at once; text clears it. -->
+				<textarea
+					rows="6"
+					spellcheck="false"
+					bind:value={text}
+					oninput={() => check.set("text", pasteProblem(text))}
+					{...check.attrs("text")}></textarea>
+				{@render problem("text")}
 			</label>
 			<div class="foot">
 				{#if clipboard}
@@ -278,8 +321,8 @@
 					type="button"
 					data-variant="quiet"
 					data-action="import-text"
-					disabled={busy || text.trim() === ""}
-					onclick={() => run(() => start(undefined, text))}>
+					disabled={busy || check.mode === "blocked"}
+					onclick={onPaste}>
 					<SvgIcon name="restore" />
 					{tr("backup.importText")}
 				</button>
@@ -292,18 +335,19 @@
 			{/if}
 		</div>
 	{:else if step === "link"}
-		<form
-			class="step"
-			data-step="link"
-			data-slide={slide}
-			novalidate
-			onsubmit={(event) => {
-				event.preventDefault()
-				if (isWebAddress(link)) onLink()
-			}}>
+		<form class="step" data-step="link" data-slide={slide} novalidate bind:this={stepRoot} onsubmit={onLinkSubmit}>
 			<label>
 				{tr("backup.linkLabel")}
-				<input type="url" inputmode="url" autocomplete="off" spellcheck="false" bind:value={link}>
+				<!-- Live: something typed that is not a web address is named at once; blank waits for a press. -->
+				<input
+					type="url"
+					inputmode="url"
+					autocomplete="off"
+					spellcheck="false"
+					bind:value={link}
+					oninput={() => check.set("link", link.trim() === "" ? null : linkProblem(link))}
+					{...check.attrs("link")}>
+				{@render problem("link")}
 			</label>
 			<p class="hint">
 				{#each hintParts as part, index (index)}
@@ -324,7 +368,11 @@
 					<SvgIcon name="back" />
 					{tr("common.back")}
 				</button>
-				<button type="submit" data-variant="quiet" data-action="import-link" disabled={busy || !isWebAddress(link)}>
+				<button
+					type="submit"
+					data-variant="quiet"
+					data-action="import-link"
+					disabled={busy || check.mode === "blocked"}>
 					<SvgIcon name="restore" />
 					{tr("backup.importText")}
 				</button>
@@ -491,6 +539,12 @@
 		background: var(--cc-surface);
 		border: var(--cc-border-width) solid var(--cc-border);
 		border-radius: var(--cc-radius-sm);
+	}
+
+	/* A field with an error: its border in the danger colour. */
+	.step textarea[data-problem="error"],
+	.step input[type="url"][data-problem="error"] {
+		border-color: var(--cc-danger);
 	}
 
 	.hint {
