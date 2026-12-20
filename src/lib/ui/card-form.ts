@@ -1,9 +1,11 @@
 import type { Owner } from "#lib/domain/owner"
-import type { Card, CycleRule, LimitGroup, LocationRecord } from "#lib/domain/types"
+import type { AnnualFee, Card, CycleRule, FeeMatch, FeeWaiver, LimitGroup, LocationRecord } from "#lib/domain/types"
 import type { MessageKey } from "#lib/i18n/catalog"
 
+import { normalizeMerchants } from "#lib/domain/annual-fee"
 import { isCardId } from "#lib/domain/card"
 import { DEFAULT_LOCATION } from "#lib/domain/location"
+import { amountOf, formatAmountInput } from "#lib/domain/money"
 import { sortLocations } from "#lib/i18n/format"
 
 /** The card form's typed fields, by input name. */
@@ -23,6 +25,73 @@ export type CardDraft = {
 	 * lose the choice; written into the saved card only for a supplementary one.
 	 */
 	owner: Owner | ""
+	/** The annual fee section (DD-235). */
+	fee: FeeDraft
+}
+
+/**
+ * The annual fee as typed: whether the card has one, its amount (baht) and bill month, and each
+ * waive condition with its own switch, so turning one off keeps what was typed in it.
+ */
+export type FeeDraft = {
+	on: boolean
+	amount: string
+	/** "1" to "12", or "" until picked. */
+	month: string
+	timesOn: boolean
+	times: string
+	spendOn: boolean
+	spend: string
+	merchantsOn: boolean
+	/** One input per shop; a blank one is dropped on save. */
+	merchants: string[]
+	match: FeeMatch
+}
+
+/** The fee section filled from `fee`, or off and blank for none. */
+export function feeDraftOf(fee: AnnualFee | undefined): FeeDraft {
+	const waive = fee?.waive
+	return {
+		on: fee !== undefined,
+		amount: fee ? formatAmountInput(fee.amount) : "",
+		month: fee ? String(fee.month) : "",
+		timesOn: waive?.times !== undefined,
+		times: waive?.times !== undefined ? String(waive.times) : "",
+		spendOn: waive?.spend !== undefined,
+		spend: waive?.spend !== undefined ? formatAmountInput(waive.spend) : "",
+		merchantsOn: waive?.merchants !== undefined,
+		merchants: waive?.merchants?.length ? [...waive.merchants] : [""],
+		match: waive?.match ?? "all",
+	}
+}
+
+/** The fee the section describes (`undefined` when off), or the key of the first thing wrong. */
+export function readFeeDraft(
+	draft: FeeDraft,
+): { ok: true; fee: AnnualFee | undefined } | { ok: false; key: MessageKey } {
+	if (!draft.on) return { ok: true, fee: undefined }
+	const amount = amountOf(draft.amount)
+	if (amount === null) return { ok: false, key: "form.error.feeAmount" }
+	const month = numberOf(draft.month)
+	if (!inRange(month, 1, 12)) return { ok: false, key: "form.error.feeMonth" }
+	const waive: Omit<FeeWaiver, "match"> = {}
+	if (draft.timesOn) {
+		const times = numberOf(draft.times)
+		if (!Number.isInteger(times) || times < 1) return { ok: false, key: "form.error.feeTimes" }
+		waive.times = times
+	}
+	if (draft.spendOn) {
+		const spend = amountOf(draft.spend)
+		if (spend === null) return { ok: false, key: "form.error.feeSpend" }
+		waive.spend = spend
+	}
+	if (draft.merchantsOn) {
+		const merchants = normalizeMerchants(draft.merchants)
+		if (merchants.length === 0) return { ok: false, key: "form.error.feeMerchants" }
+		waive.merchants = merchants
+	}
+	const waivable = Object.keys(waive).length > 0
+	return { ok: true, fee: { amount, month, ...(waivable ? { waive: { ...waive, match: draft.match } } : {}) } }
 }
 
 /** The form's fields filled from `card`, or blank for a new one. */
@@ -43,6 +112,7 @@ export function draftOf(card: Card | null): CardDraft {
 		kind: rule?.kind ?? "offset",
 		supplementary: card?.supplementary ?? false,
 		owner: card?.owner ?? "",
+		fee: feeDraftOf(card?.annualFee),
 	}
 }
 
@@ -105,6 +175,8 @@ export function readCardDraft(
 	if (!groups.some((group) => group.id === draft.groupId)) return { ok: false, key: "form.error.limitGroup" }
 	const owner = draft.supplementary ? draft.owner || null : null
 	if (draft.supplementary && !owner) return { ok: false, key: "form.error.owner" }
+	const fee = readFeeDraft(draft.fee)
+	if (!fee.ok) return fee
 
 	return {
 		ok: true,
@@ -119,6 +191,7 @@ export function readCardDraft(
 			comment: text.comment.trim(),
 			archived: card?.archived ?? false,
 			limitGroupId: draft.groupId,
+			...(fee.fee ? { annualFee: fee.fee } : {}),
 		},
 	}
 }

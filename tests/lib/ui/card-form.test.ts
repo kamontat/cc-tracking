@@ -1,8 +1,8 @@
 import type { Card, LimitGroup, LocationRecord } from "#lib/domain/types"
 
-import { expect, test } from "vitest"
+import { describe, expect, test } from "vitest"
 
-import { type CardDraft, draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
+import { type CardDraft, draftOf, type FeeDraft, keptIn, readCardDraft } from "#lib/ui/card-form"
 
 const groups: LimitGroup[] = [{ id: "pool", name: "KBank account", limit: 500_000 }]
 
@@ -162,4 +162,100 @@ test("an edited card keeps its id and archived flag, whatever is typed in the id
 test("a new card with no place picked is kept in the default place", () => {
 	const read = readCardDraft(valid({ location: "" }), null, groups, places)
 	expect(read.ok && read.card.location).toBe("bangkok")
+})
+
+describe("annual fee (DD-235)", () => {
+	const fee = (extra: Partial<FeeDraft> = {}): FeeDraft => ({
+		...draftOf(null).fee,
+		on: true,
+		amount: "500",
+		month: "3",
+		...extra,
+	})
+	const read = (extra: Partial<FeeDraft>) => readCardDraft(valid({ fee: fee(extra) }), null, groups, places)
+
+	test("a new card has no fee, every condition off, all to be met", () => {
+		expect(draftOf(null).fee).toEqual({
+			on: false,
+			amount: "",
+			month: "",
+			timesOn: false,
+			times: "",
+			spendOn: false,
+			spend: "",
+			merchantsOn: false,
+			merchants: [""],
+			match: "all",
+		})
+	})
+
+	test("a stored fee fills the draft", () => {
+		const draft = draftOf(
+			stored({
+				annualFee: {
+					amount: 50_000,
+					month: 3,
+					waive: { times: 12, spend: 10_000_000, merchants: ["Central"], match: "any" },
+				},
+			}),
+		)
+		expect(draft.fee).toEqual({
+			on: true,
+			amount: "500",
+			month: "3",
+			timesOn: true,
+			times: "12",
+			spendOn: true,
+			spend: "100000",
+			merchantsOn: true,
+			merchants: ["Central"],
+			match: "any",
+		})
+	})
+
+	test("with the fee off, the card is saved without one", () => {
+		const result = readCardDraft(valid({ fee: fee({ on: false }) }), null, groups, places)
+		expect(result.ok && result.card.annualFee).toBeUndefined()
+		expect(result.ok && "annualFee" in result.card).toBe(false)
+	})
+
+	test("a fee with no condition on can't be waived", () => {
+		const result = read({})
+		expect(result.ok && result.card.annualFee).toEqual({ amount: 50_000, month: 3 })
+	})
+
+	test("reads every condition that is on", () => {
+		const result = read({
+			timesOn: true,
+			times: "12",
+			spendOn: true,
+			spend: "100,000",
+			merchantsOn: true,
+			merchants: [" Central ", "", "central", "Shell"],
+			match: "any",
+		})
+		expect(result.ok && result.card.annualFee).toEqual({
+			amount: 50_000,
+			month: 3,
+			waive: { times: 12, spend: 10_000_000, merchants: ["Central", "Shell"], match: "any" },
+		})
+	})
+
+	test("a condition that is off is left out, whatever was typed", () => {
+		const result = read({ timesOn: false, times: "x", spendOn: true, spend: "1000" })
+		expect(result.ok && result.card.annualFee?.waive).toEqual({ spend: 100_000, match: "all" })
+	})
+
+	test.each([
+		[{ amount: "" }, "form.error.feeAmount"],
+		[{ amount: "0" }, "form.error.feeAmount"],
+		[{ month: "" }, "form.error.feeMonth"],
+		[{ month: "13" }, "form.error.feeMonth"],
+		[{ timesOn: true, times: "0" }, "form.error.feeTimes"],
+		[{ timesOn: true, times: "1.5" }, "form.error.feeTimes"],
+		[{ spendOn: true, spend: "abc" }, "form.error.feeSpend"],
+		[{ merchantsOn: true, merchants: [" ", ""] }, "form.error.feeMerchants"],
+	] satisfies [Partial<FeeDraft>, string][])("refuses %j", (extra, key) => {
+		expect(read(extra)).toEqual({ ok: false, key })
+	})
 })

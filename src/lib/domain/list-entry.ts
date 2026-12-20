@@ -60,17 +60,27 @@ export function withNote(line: ListLine, text: string | undefined): ListLine {
 	return note ? { ...line, note } : line
 }
 
-/** One line per order with an amount above zero, in card order then order, each with its note when one was typed. */
+/** A line's shop as stored: trimmed, and absent when none was picked (DD-236). */
+export function withMerchant(line: ListLine, text: string | undefined): ListLine {
+	const merchant = text?.trim()
+	return merchant ? { ...line, merchant } : line
+}
+
+/**
+ * One line per order with an amount above zero, in card order then order, each with its note
+ * and shop when one was typed or picked.
+ */
 export function listLines(
 	cardIds: string[],
 	amounts: Record<string, number[]>,
 	notes: Record<string, string[]> = {},
+	merchants: Record<string, string[]> = {},
 ): ListLine[] {
 	const lines: ListLine[] = []
 	for (const cardId of cardIds) {
 		const orders = amounts[cardId] ?? []
 		orders.forEach((amount, i) => {
-			if (amount > 0) lines.push(withNote({ cardId, amount }, notes[cardId]?.[i]))
+			if (amount > 0) lines.push(withMerchant(withNote({ cardId, amount }, notes[cardId]?.[i]), merchants[cardId]?.[i]))
 		})
 	}
 	return lines
@@ -78,19 +88,22 @@ export function listLines(
 
 /**
  * A draft's lines: every card stays, so a draft is a list of cards with amounts optional. An
- * order is kept when it has an amount or a note; a card with neither keeps one line of 0, which
- * on a draft means no amount yet.
+ * order is kept when it has an amount, a note or a shop; a card with none keeps one line of 0,
+ * which on a draft means no amount yet.
  */
 export function keptLines(
 	cardIds: string[],
 	amounts: Record<string, number[]>,
 	notes: Record<string, string[]> = {},
+	merchants: Record<string, string[]> = {},
 ): ListLine[] {
 	return cardIds.flatMap((cardId) => {
-		const orders = (amounts[cardId] ?? []).map((amount, i) => withNote({ cardId, amount }, notes[cardId]?.[i]))
-		const count = Math.max(orders.length, notes[cardId]?.length ?? 0)
-		for (let i = orders.length; i < count; i++) orders.push(withNote({ cardId, amount: 0 }, notes[cardId]?.[i]))
-		const kept = orders.filter((line) => line.amount > 0 || line.note)
+		const order = (amount: number, i: number) =>
+			withMerchant(withNote({ cardId, amount }, notes[cardId]?.[i]), merchants[cardId]?.[i])
+		const orders = (amounts[cardId] ?? []).map(order)
+		const count = Math.max(orders.length, notes[cardId]?.length ?? 0, merchants[cardId]?.length ?? 0)
+		for (let i = orders.length; i < count; i++) orders.push(order(0, i))
+		const kept = orders.filter((line) => line.amount > 0 || line.note || line.merchant)
 		return kept.length > 0 ? kept : [{ cardId, amount: 0 }]
 	})
 }
