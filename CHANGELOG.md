@@ -4,6 +4,36 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-21: Card form mistakes show on the field that is wrong
+
+### Improvements
+
+- When _Add card_ or _Save changes_ is refused, each mistake now shows in red under the field it
+  is about, and that field gets a red border. Every wrong field is named at once, not just the
+  first. The form scrolls to the topmost wrong field and puts the cursor in it, and a field's
+  message goes away as soon as you change it.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Edit card with Last 4 outlined in red and its message underneath](docs/changelog/2026-12-21/card-form-errors-en.png)
+
+  </details>
+
+### Decisions
+
+- A save that fails for another reason, not because of a field, still shows above the form,
+  since it belongs to no one field.
+
+### Technical
+
+- `readCardDraft` returns `{ ok: false, errors }`, every wrong field keyed by input name in the
+  form's order (`ERROR_FIELDS`), instead of the first key only (DD-235).
+- `CardForm` renders each message under its field, sets `aria-invalid` and `aria-describedby`,
+  and scrolls to and focuses the first `[data-invalid]` element (smooth unless
+  prefers-reduced-motion). With no limit group stored, the message sits under the note as an
+  alert (UI-23).
+
 ## 2026-12-20: Dependencies and tools upgraded
 
 ### Technical
