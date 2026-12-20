@@ -558,6 +558,7 @@ export const th: Catalog = {
 	"backup.list": "รายการซื้อลำดับที่ {index} ในข้อมูลสำรอง {problem}",
 	"backup.location": "สถานที่ลำดับที่ {index} ในข้อมูลสำรอง {problem}",
 	"backup.owner": "เจ้าของลำดับที่ {index} ในข้อมูลสำรอง {problem}",
+	"backup.deleted": "รายการที่ลบลำดับที่ {index} ในข้อมูลสำรอง {problem}",
 	"backup.problem.notObject": "ไม่ใช่ออบเจ็กต์",
 	"backup.problem.missingId": "ไม่มีรหัส",
 	"backup.problem.missingName": "ไม่มีชื่อ",
@@ -576,6 +577,10 @@ export const th: Catalog = {
 	"backup.problem.badDate": "วันที่ไม่ถูกต้อง",
 	"backup.problem.badAmount": "จำนวนเงินไม่ใช่จำนวนเต็ม",
 	"backup.problem.badAddedAt": "เวลาที่บันทึกไม่ใช่วันเวลาที่ถูกต้อง",
+	"backup.problem.badUpdatedAt": "เวลาที่แก้ไขล่าสุดไม่ใช่วันเวลาที่ถูกต้อง",
+	"backup.problem.badKind": "ระบุประเภทข้อมูลที่แอปนี้ไม่ได้เก็บ",
+	"backup.problem.missingKey": "ไม่ได้ระบุว่าเป็นรายการใด",
+	"backup.problem.badDeletedAt": "เวลาที่ลบไม่ใช่วันเวลาที่ถูกต้อง",
 	// See the noCycle comment above -- same collision, same "ไม่มีรอบบิล" text.
 	"backup.problem.missingPeriod": "ไม่มีรอบบิล",
 	"backup.problem.badCloseDate": "วันที่ closeDate ไม่ถูกต้อง",

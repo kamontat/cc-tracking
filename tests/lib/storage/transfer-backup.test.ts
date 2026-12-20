@@ -368,7 +368,7 @@ describe("backup version 3", () => {
 	test("a version 1 or 2 file is rejected as unsupported", () => {
 		rejects(JSON.stringify({ version: 1 }), "backup.version")
 		rejects(v3({ version: 2 }), "backup.version")
-		rejects(v3({ version: 6 }), "backup.version")
+		rejects(v3({ version: 7 }), "backup.version")
 	})
 
 	test("an unreadable file is rejected", () => {
@@ -496,12 +496,12 @@ describe("backup version 4", () => {
 	const problemOf = (text: string): unknown =>
 		Reflect.get((captureThrow(() => parseAnyBackup(text)) as MessageError).params ?? {}, "problem")
 
-	test("export writes version 5 with the owner records as stored", async () => {
+	test("export writes the current version with the owner records as stored", async () => {
 		const repo = new InMemoryRepository()
 		await repo.saveOwner({ id: "KC", name: "Kamontat" })
 		await repo.saveOwner(pim)
 		const out = await exportBackup(repo, NOW)
-		expect(out.version).toBe(5)
+		expect(out.version).toBe(BACKUP_VERSION)
 		expect(out.owners).toEqual([{ id: "KC", name: "Kamontat" }, pim])
 	})
 
@@ -641,5 +641,76 @@ describe("backup version 5", () => {
 		})
 		rejects(text, "backup.list", 1)
 		expect(problemOf(text)).toBe("backup.problem.badPurchaseId")
+	})
+})
+
+describe("backup version 6", () => {
+	const v6 = (patch: Record<string, unknown> = {}): string =>
+		JSON.stringify({ ...JSON.parse(v4()), version: 6, deleted: [], ...patch })
+	const problemOf = (text: string): unknown =>
+		Reflect.get((captureThrow(() => parseAnyBackup(text)) as MessageError).params ?? {}, "problem")
+	const STAMP = "2026-11-01T00:00:00.000Z"
+
+	test("export writes version 6 with the stamps and the tombstones", async () => {
+		const repo = new InMemoryRepository({ now: () => new Date(STAMP) })
+		await repo.saveLimitGroup(sampleLimitGroup())
+		await repo.saveCard(sampleCard())
+		await repo.savePurchaseList(samplePurchaseList())
+		await repo.deletePurchaseList("l1")
+		const out = await exportBackup(repo, NOW)
+		expect(out.version).toBe(6)
+		expect(out.cards[0]?.updatedAt).toBe(STAMP)
+		expect(out.deleted).toEqual([{ kind: "list", key: "l1", deletedAt: STAMP }])
+	})
+
+	test("versions 3 to 6 are read, the older ones with no tombstones", () => {
+		for (const text of [v3(), v4(), v6()]) {
+			const backup = parseAnyBackup(text)
+			expect(backup.version).toBe(BACKUP_VERSION)
+			expect(backup.deleted).toEqual([])
+		}
+	})
+
+	test("version 7 is refused, naming 3–6", () => {
+		const failure = captureThrow(() => parseAnyBackup(v6({ version: 7 }))) as MessageError
+		expect(failure.key).toBe("backup.version")
+		expect(failure.params).toMatchObject({ oldest: 3, newest: 6 })
+	})
+
+	test("a tombstone and a stamp come through the parse", () => {
+		const tombstone = { kind: "purchase", key: "k1:p9", deletedAt: STAMP }
+		const backup = parseAnyBackup(v6({ deleted: [tombstone], cards: [sampleCard({ updatedAt: STAMP })] }))
+		expect(backup.deleted).toEqual([tombstone])
+		expect(backup.cards[0]?.updatedAt).toBe(STAMP)
+	})
+
+	test("a stamp on any kind must be a date and time", () => {
+		const text = v6({ purchases: [samplePurchase({ updatedAt: "soon" })] })
+		rejects(text, "backup.purchase", 1)
+		expect(problemOf(text)).toBe("backup.problem.badUpdatedAt")
+		rejects(v6({ owners: [{ id: "KC", name: "KC", updatedAt: 5 }] }), "backup.owner", 1)
+		rejects(v6({ lists: [samplePurchaseList({ updatedAt: "" })] }), "backup.list", 1)
+	})
+
+	test("a tombstone must name a kind, a key and a time", () => {
+		const bad = [
+			[{ kind: "pet", key: "a", deletedAt: STAMP }, "backup.problem.badKind"],
+			[{ kind: "card", key: "", deletedAt: STAMP }, "backup.problem.missingKey"],
+			[{ kind: "card", key: "a", deletedAt: "later" }, "backup.problem.badDeletedAt"],
+			["card", "backup.problem.notObject"],
+		] as const
+		for (const [tombstone, problem] of bad) {
+			const text = v6({ deleted: [tombstone] })
+			rejects(text, "backup.deleted", 1)
+			expect(problemOf(text)).toBe(problem)
+		}
+		rejects(v6({ deleted: "none" }), "backup.unreadable")
+	})
+
+	test("replace keeps the file's tombstones", async () => {
+		const repo = new InMemoryRepository()
+		const tombstone = { kind: "card", key: "gone", deletedAt: STAMP } as const
+		await replaceWithBackup(repo, parseAnyBackup(v6({ deleted: [tombstone] })))
+		expect(await repo.listDeleted()).toEqual([tombstone])
 	})
 })

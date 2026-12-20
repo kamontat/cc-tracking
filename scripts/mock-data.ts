@@ -58,7 +58,7 @@ const NOTES = [
 const PAYMENT_NOTES = ["From KBank savings", "โอนจากบัญชีออมทรัพย์", "Payday", "Mobile banking"]
 
 /**
- * A version 4 backup that exercises every state the app can show, built around `today` so the
+ * A backup of the current version that exercises every state the app can show, built around `today` so the
  * relative ones (overdue, due soon, planned, closing today) hold whenever it is generated:
  *
  * - bills overdue, due soon (and partly paid), due later, and cards fully paid
@@ -511,6 +511,7 @@ export function buildMockBackup(today: PlainDate, seed: string = today): Backup 
 		lists: lists.sort(byDate),
 		locations,
 		owners,
+		deleted: [],
 	}
 }
 

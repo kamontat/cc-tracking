@@ -29,7 +29,7 @@ const card = (id: string, archived = false): Card => ({
 })
 
 const empty: Backup = {
-	version: 5,
+	version: 6,
 	exportedAt: "2026-11-14T00:00:00.000Z",
 	limitGroups: [],
 	cards: [],
@@ -39,6 +39,7 @@ const empty: Backup = {
 	lists: [],
 	locations: [],
 	owners: [],
+	deleted: [],
 }
 
 const full: Backup = {

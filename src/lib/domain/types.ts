@@ -33,6 +33,8 @@ export type Card = {
 	archived: boolean
 	/** Absent only on cards stored before limits existed; the card form requires one. */
 	limitGroupId?: string
+	/** When this browser last saved it, an ISO 8601 instant (DD-235); absent on records saved before. */
+	updatedAt?: string
 }
 
 /** Someone an account or a supplementary card can belong to (RD-30). */
@@ -41,6 +43,8 @@ export type OwnerRecord = {
 	id: Owner
 	/** Shown wherever the owner is, untranslated. */
 	name: string
+	/** When this browser last saved it, an ISO 8601 instant (DD-235); absent on records saved before. */
+	updatedAt?: string
 }
 
 /** A pool of credit. A card that shares its limit with nothing else still has one of these. */
@@ -53,6 +57,8 @@ export type LimitGroup = {
 	owner?: Owner
 	/** Absent on groups saved before the field existed; see `group-color.ts`. */
 	color?: GroupColor
+	/** When this browser last saved it, an ISO 8601 instant (DD-235); absent on records saved before. */
+	updatedAt?: string
 }
 
 export type Purchase = {
@@ -72,6 +78,8 @@ export type Purchase = {
 	 * hand. Set once, when the reply is saved, and kept through an edit.
 	 */
 	listId?: string
+	/** When this browser last saved it, an ISO 8601 instant (DD-235); absent on records saved before. */
+	updatedAt?: string
 }
 
 export type PaymentStatus = "planned" | "paid"
@@ -86,6 +94,8 @@ export type CardPayment = {
 	period?: Period
 	/** What the payer wrote about it, e.g. which account it came from; absent when none. */
 	note?: string
+	/** When this browser last saved it, an ISO 8601 instant (DD-235); absent on records saved before. */
+	updatedAt?: string
 }
 
 /** Close and due dates kept once money first reached a statement. */
@@ -94,6 +104,8 @@ export type StatementDates = {
 	period: Period
 	closeDate: PlainDate
 	dueDate: PlainDate
+	/** When this browser last saved it, an ISO 8601 instant (DD-235); absent on records saved before. */
+	updatedAt?: string
 }
 
 export type LedgerStatement = {
@@ -153,6 +165,8 @@ export type PurchaseList = {
 	savedAt?: string
 	/** Id of the draft that took this list's not-made lines. */
 	movedTo?: string
+	/** When this browser last saved it, an ISO 8601 instant (DD-235); absent on records saved before. */
+	updatedAt?: string
 }
 
 /** A place cards are kept, as a record the user can rename and extend. */
@@ -160,4 +174,21 @@ export type LocationRecord = {
 	id: string
 	name: string
 	takesPurchases: boolean
+	/** When this browser last saved it, an ISO 8601 instant (DD-235); absent on records saved before. */
+	updatedAt?: string
+}
+
+/** Each kind of record a backup carries and a restore merges. */
+export type RecordKind =
+	"card" | "purchase" | "payment" | "statementDates" | "list" | "limitGroup" | "location" | "owner"
+
+/**
+ * What a delete leaves behind (DD-236), so a later merge can tell a record deleted here from one
+ * never seen: its kind, its key (`recordKey`) and when it went.
+ */
+export type Tombstone = {
+	kind: RecordKind
+	key: string
+	/** An ISO 8601 instant. */
+	deletedAt: string
 }

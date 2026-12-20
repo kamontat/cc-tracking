@@ -14,7 +14,7 @@ export async function seedLocations(repo: Repository, storage: Pick<Storage, "ge
 	if (storage.getItem(SEED_KEY) !== null) return
 	if ((await repo.listLocations()).length === 0) {
 		for (const record of defaultLocations(await repo.getSettings())) {
-			await repo.saveLocation(record)
+			await repo.saveLocation(record, { raw: true })
 		}
 	}
 	storage.setItem(SEED_KEY, "done")
