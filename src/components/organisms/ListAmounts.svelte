@@ -594,14 +594,6 @@
 								oninput={(e) => setAmount(card.id, order, e.currentTarget.value)}
 								onkeydown={(e) => onEnter(e, card)}>
 						</label>
-						<input
-							class="note-in"
-							data-field="note"
-							placeholder={tr("purchaseList.noteLabel")}
-							aria-label={many ? tr("purchaseList.noteForOrder", named) : tr("purchaseList.noteFor", named)}
-							value={typedNotes[card.id]?.[order] ?? ""}
-							oninput={(e) => setNote(card.id, order, e.currentTarget.value)}
-							onkeydown={(e) => onEnter(e, card)}>
 						{#if choices.length > 0}
 							<select
 								class="shop-in"
@@ -615,6 +607,14 @@
 								{/each}
 							</select>
 						{/if}
+						<input
+							class="note-in"
+							data-field="note"
+							placeholder={tr("purchaseList.noteLabel")}
+							aria-label={many ? tr("purchaseList.noteForOrder", named) : tr("purchaseList.noteFor", named)}
+							value={typedNotes[card.id]?.[order] ?? ""}
+							oninput={(e) => setNote(card.id, order, e.currentTarget.value)}
+							onkeydown={(e) => onEnter(e, card)}>
 						{#if many}
 							<button
 								type="button"
@@ -1082,8 +1082,8 @@
 		gap: var(--cc-space-2);
 	}
 
-	/* An order is one of app.css's amount boxes: the amount, the note beside it after a rule, and
-	   its × once there are two. */
+	/* An order is one of app.css's amount boxes: the amount, the shop (when the card has shops) and
+	   the note beside it after a rule each, and its × once there are two. */
 	.order {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
@@ -1103,10 +1103,11 @@
 		border-inline-start: var(--cc-border-width) solid var(--cc-border);
 	}
 
-	/* A card with shops (DD-236): the shop picker joins the box after a rule, like the note. On a
-	   phone it wraps under the amount and note, the full width of the box. */
+	/* A card with shops (DD-236): the shop picker sits between the amount and the note, after a
+	   rule like the note's. On a phone the note wraps under the amount and shop, the full width of
+	   the box. */
 	.order .order-fields[data-shops] {
-		grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) auto;
+		grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
 	}
 
 	.order-fields .shop-in {
@@ -1127,7 +1128,7 @@
 			grid-template-columns: auto minmax(0, 1fr) auto;
 		}
 
-		.order-fields[data-shops] .shop-in {
+		.order-fields[data-shops] .note-in {
 			grid-column: 1 / -1;
 			grid-row: 2;
 			border-inline-start: 0;

@@ -832,7 +832,7 @@ test("a card whose fee names shops picks one per order beside its note; others h
 	const fields = [...step("S").querySelectorAll(".order .order-fields [data-field]")].map(
 		(el) => (el as HTMLElement).dataset["field"],
 	)
-	expect(fields).toEqual(["amount", "note", "merchant"])
+	expect(fields).toEqual(["amount", "merchant", "note"])
 	await type("S", "100")
 	await pick(select, "Lotus")
 	expect(changes.at(-1)?.merchants).toEqual({ S: ["Lotus"] })
