@@ -72,6 +72,7 @@ function matchesQuery(entry: TxEntry, query: string): boolean {
 		entry.card?.name ?? "",
 		entry.card?.last4 ?? "",
 		entry.kind === "purchase" ? entry.purchase.note : (entry.payment.note ?? ""),
+		entry.kind === "purchase" ? (entry.purchase.merchant ?? "") : "",
 	]
 	if (text.some((t) => t.toLowerCase().includes(q))) return true
 	const wanted = digits(q)
@@ -226,7 +227,7 @@ export const DEFAULT_LISTS_FILTER: ListsFilter = { q: "", status: [], cards: [],
 
 /**
  * The lists `filter` keeps: in a status ticked, with a card picked on any line, dated in the
- * range, and matching the search on a line's card id, name or last 4, or its note. Order is kept.
+ * range, and matching the search on a line's card id, name or last 4, its note or its shop. Order is kept.
  */
 export function filterLists(
 	lists: PurchaseList[],
@@ -241,7 +242,7 @@ export function filterLists(
 		q === "" ||
 		list.lines.some((line) => {
 			const card = byId.get(line.cardId)
-			return [line.cardId, card?.name ?? "", card?.last4 ?? "", line.note ?? ""].some((t) =>
+			return [line.cardId, card?.name ?? "", card?.last4 ?? "", line.note ?? "", line.merchant ?? ""].some((t) =>
 				t.toLowerCase().includes(q),
 			)
 		})

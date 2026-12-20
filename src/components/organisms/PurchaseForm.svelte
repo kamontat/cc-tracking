@@ -5,6 +5,7 @@
 	import { onMount, untrack } from "svelte"
 
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
+	import { merchantsOf, sameMerchant } from "#lib/domain/annual-fee"
 	import { isCloseDate } from "#lib/domain/cycle"
 	import { compareDates, isValidDate } from "#lib/domain/date"
 	import { amountOf, formatAmountInput } from "#lib/domain/money"
@@ -19,7 +20,9 @@
 	 * the form opens -- so a failed save retried writes the same record -- and stamped `addedAt`
 	 * now (DR-15). A date ahead of today or on the close day is warned about, not refused (FR-20).
 	 * *Save* calls `onsave` with the purchase at once; with `oncancel`, a quiet *Cancel* beside it
-	 * calls that. `error` says why a save failed; what was typed stays (UI-11).
+	 * calls that. `error` says why a save failed; what was typed stays (UI-11). When the card has
+	 * waiver shops, or the purchase already names one, a *Shop* picker offers *No shop* then those
+	 * shops; the saved purchase carries `merchant` only when one is picked.
 	 */
 	interface Props {
 		/** The card the purchase is on; it is shown, never picked. */
@@ -52,6 +55,8 @@
 	let date = $state<PlainDate>("")
 	let amount = $state("")
 	let note = $state("")
+	/** The shop it was bought at; "" is none. */
+	let merchant = $state("")
 	/** The catalog key, so a language switch re-renders the message in place. */
 	let errorKey = $state<MessageKey | "">("")
 	/** The purchase id (or `new:<card>`) the fields were last filled from; unset before the first fill. */
@@ -73,6 +78,7 @@
 			date = today
 			amount = ""
 			note = ""
+			merchant = ""
 			errorKey = ""
 			return
 		}
@@ -81,6 +87,7 @@
 		date = next.date
 		amount = formatAmountInput(next.amount)
 		note = next.note
+		merchant = next.merchant ?? ""
 		errorKey = ""
 	}
 
@@ -94,6 +101,12 @@
 	const inFuture = $derived(isValidDate(date) && compareDates(date, today) > 0)
 	const onCloseDate = $derived(card !== null && isValidDate(date) && isCloseDate(card.cycle, date))
 	const color = $derived(card ? groupColor(card, groups) : null)
+	/** The card's waiver shops, then the purchase's own shop when the card no longer lists it. */
+	const shops = $derived.by(() => {
+		const names = merchantsOf(card)
+		const own = purchase?.merchant
+		return own && !names.some((name) => sameMerchant(name, own)) ? [...names, own] : names
+	})
 
 	const onSubmit = (event: SubmitEvent | Event) => {
 		event.preventDefault()
@@ -111,6 +124,8 @@
 		}
 		errorKey = ""
 		const text = note.trim()
+		const shop = merchant.trim()
+		const at = shop ? { merchant: shop } : {}
 		const detail: Purchase = purchase
 			? {
 					id: purchase.id,
@@ -118,6 +133,7 @@
 					date: day,
 					amount: satang,
 					note: text,
+					...at,
 					...(purchase.addedAt ? { addedAt: purchase.addedAt } : {}),
 				}
 			: {
@@ -126,6 +142,7 @@
 					date: day,
 					amount: satang,
 					note: text,
+					...at,
 					addedAt: now().toISOString(),
 				}
 		onsave(detail)
@@ -180,6 +197,23 @@
 					autocomplete="off"
 					bind:value={note}>
 			</label>
+			{#if shops.length > 0}
+				<label class="wide">
+					{tr("merchant.label")}
+					<select
+						name="merchant"
+						data-field="merchant"
+						value={merchant}
+						onchange={(event) => {
+							merchant = event.currentTarget.value
+						}}>
+						<option value="">{tr("merchant.none")}</option>
+						{#each shops as shop (shop)}
+							<option value={shop}>{shop}</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
 		</div>
 		{#if inFuture}
 			<p class="warning" data-testid="future-date-warning">{tr("quickAdd.futureDateWarning")}</p>
@@ -251,7 +285,8 @@
 	}
 
 	/* The plain fields; the amount is app.css's amount field. */
-	.fields > label > input {
+	.fields > label > input,
+	.fields > label > select {
 		min-inline-size: 0;
 		padding: var(--cc-space-3);
 		font: inherit;

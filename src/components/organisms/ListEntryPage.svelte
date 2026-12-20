@@ -125,6 +125,8 @@
 	// What was typed, by card, one text per order.
 	let entries = $state.raw<Record<string, string[]>>({})
 	let notes = $state.raw<Record<string, string[]>>({})
+	// Each order's shop, for a card whose annual fee names shops (DD-236); "" for none.
+	let merchants = $state.raw<Record<string, string[]>>({})
 	let status = $state.raw<ShareStatus | null>(null)
 	// A save waiting on its answer: the day already has `count` lists of the kind it would be.
 	let asking = $state.raw<{
@@ -173,14 +175,17 @@
 		// Each of a card's lines is one of its orders, in the order stored.
 		const typed: Record<string, string[]> = {}
 		const noted: Record<string, string[]> = {}
+		const shops: Record<string, string[]> = {}
 		for (const line of list.lines) {
 			if (!kept.includes(line.cardId)) continue
 			// A draft's 0 is a card with no amount yet: its field opens blank.
 			typed[line.cardId] = [...(typed[line.cardId] ?? []), line.amount > 0 ? formatAmountInput(line.amount) : ""]
 			noted[line.cardId] = [...(noted[line.cardId] ?? []), line.note ?? ""]
+			shops[line.cardId] = [...(shops[line.cardId] ?? []), line.merchant ?? ""]
 		}
 		entries = typed
 		notes = noted
+		merchants = shops
 		view = "amounts"
 	}
 
@@ -219,7 +224,10 @@
 	/** The amounts step's count: every card on the list, and every order typed or opened on it. */
 	const entryCount = (ids: string[]) => ({
 		cards: ids.length,
-		orders: ids.reduce((n, id) => n + Math.max(1, entries[id]?.length ?? 0, notes[id]?.length ?? 0), 0),
+		orders: ids.reduce(
+			(n, id) => n + Math.max(1, entries[id]?.length ?? 0, notes[id]?.length ?? 0, merchants[id]?.length ?? 0),
+			0,
+		),
 	})
 
 	// A new list's address names its cards, so a reload or shared link shows the same ones; a
@@ -248,10 +256,12 @@
 		date: PlainDate
 		entries: Record<string, string[]>
 		notes?: Record<string, string[]>
+		merchants?: Record<string, string[]>
 	}) => {
 		date = next.date
 		entries = { ...next.entries }
 		notes = { ...next.notes }
+		merchants = { ...next.merchants }
 		asking = null
 		// What was copied or saved no longer matches the list once it changes.
 		status = null
@@ -270,7 +280,7 @@
 	 */
 	const sendable = (): { date: PlainDate; lines: ListLine[] } => ({
 		date,
-		lines: listLines(cardIds, typedAmounts(), notes),
+		lines: listLines(cardIds, typedAmounts(), notes, merchants),
 	})
 
 	/** *Mark as sent*. */
@@ -282,7 +292,7 @@
 	/** *Save as draft*: every card stays, with or without an amount. */
 	const onDraft = (next: { date: PlainDate }) => {
 		date = next.date
-		void save({ date, lines: keptLines(cardIds, typedAmounts(), notes) }, false)
+		void save({ date, lines: keptLines(cardIds, typedAmounts(), notes, merchants) }, false)
 	}
 
 	const onRemove = (cardId: string) => {
@@ -638,6 +648,7 @@
 		{date}
 		{entries}
 		{notes}
+		{merchants}
 		onentrychange={onEntryChange}
 		onsend={onSend}
 		ondraft={onDraft}
