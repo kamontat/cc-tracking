@@ -2,16 +2,17 @@
 	import type { Card, LocationRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
-	import type { NameProblem } from "#lib/ui/location-names"
 	import type { Opened } from "#lib/ui/startup"
 
 	import { onMount, tick } from "svelte"
 
+	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import { canDeleteLocation, locationId, renameLocation } from "#lib/domain/locations"
 	import { locationName, sortLocations } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { nameProblem, problemText } from "#lib/ui/location-names"
+	import { FormCheck, type Problem } from "#lib/ui/form-check.svelte"
+	import { locationProblem, nameProblem } from "#lib/ui/location-names"
 	import { createPageState } from "#lib/ui/page-state"
 	import { openRepository } from "#lib/ui/startup"
 
@@ -20,7 +21,9 @@
 	 * A to Z by shown name, with its card count (archived cards too), *Rename*, *Delete* while no
 	 * card is kept there and it is not the last record, and *Takes purchases*. Then a warning
 	 * when nowhere takes purchases, and *Add a location*, whose id comes from `locationId` and
-	 * which takes purchases off. Everything here is the reader's data, so it renders in the
+	 * which takes purchases off. Each name field is checked through `FormCheck` (UI-23): an empty name
+	 * or one another location goes by is named under the field as it is typed, its button held until
+	 * it is fixed; *Add* pressed on the untouched, empty field names it too. Everything here is the reader's data, so it renders in the
 	 * browser (PRD DD-172); app.css draws it.
 	 */
 	interface Props {
@@ -42,12 +45,20 @@
 	let repo: Repository | null = null
 	let locations = $state<LocationRecord[]>([])
 	let cards = $state<Card[]>([])
-	/** The record whose name is being edited, what is typed, and why a save was refused. */
-	let renaming = $state<{ id: string; text: string; problem: NameProblem | null } | null>(null)
+	/** The record whose name is being edited, and what is typed. */
+	let renaming = $state<{ id: string; text: string } | null>(null)
 	/** The record whose *Delete* asks for a second click. */
 	let deleting = $state<string | null>(null)
 	let addText = $state("")
-	let addProblem = $state<NameProblem | null>(null)
+
+	const uid = $props.id()
+	let records: HTMLElement | undefined = $state()
+	let addForm: HTMLFormElement | undefined = $state()
+	/** The add field's check, and the open rename's: one per field, so each holds only its own button. */
+	const addCheck = new FormCheck<"name">(`${uid}-add`, () => addForm)
+	const renameCheck = new FormCheck<"name">(`${uid}-rename`, () =>
+		renaming ? records?.querySelector<HTMLElement>(`.record-row[data-location="${CSS.escape(renaming.id)}"]`) : null,
+	)
 	/** Why the store would not open, re-read in the reader's language. */
 	let startupFailure = $state<(() => string) | null>(null)
 	/** Bumped after every load, so the banner re-reads the page state's error. */
@@ -95,10 +106,10 @@
 
 	const countAt = (id: string) => cards.filter((card) => card.location === id).length
 
-	/** Why a name was refused, following a language switch. */
-	const why = (problem: NameProblem) => {
-		void lang
-		return problemText(problem)
+	/** What is wrong with a typed name, `self` being the location renamed; null when it is fine. */
+	const nameCheck = (typed: string, self?: string): Problem | null => {
+		const problem = nameProblem(typed, locations, self)
+		return problem ? locationProblem(problem) : null
 	}
 
 	const nameOf = (record: LocationRecord) => {
@@ -107,22 +118,21 @@
 	}
 
 	const onRename = (record: LocationRecord) => {
-		renaming = { id: record.id, text: locationName(record), problem: null }
+		renaming = { id: record.id, text: locationName(record) }
+		renameCheck.reset()
 		deleting = null
 	}
 
 	const onCancelName = () => {
 		renaming = null
+		renameCheck.reset()
 	}
 
 	const onSaveName = async () => {
 		if (!renaming) return
 		const { id, text } = renaming
-		const problem = nameProblem(text, locations, id)
-		if (problem) {
-			renaming = { ...renaming, problem }
-			return
-		}
+		const problem = nameCheck(text, id)
+		if (!renameCheck.submit(problem ? { name: problem } : {})) return
 		const current = locations.find((record) => record.id === id)
 		const next = renameLocation(locations, id, text.trim()).find((record) => record.id === id)
 		// Unchanged: a default saved under its Thai name would stop following the language.
@@ -150,6 +160,7 @@
 	const onDelete = (id: string) => {
 		deleting = id
 		renaming = null
+		renameCheck.reset()
 		void focusOn(id, "confirm-delete")
 	}
 
@@ -170,12 +181,15 @@
 
 	const onAdd = async (event: Event) => {
 		event.preventDefault()
-		addProblem = nameProblem(addText, locations)
-		if (addProblem) return
+		const problem = nameCheck(addText)
+		if (!addCheck.submit(problem ? { name: problem } : {})) return
 		const name = addText.trim()
 		const record: LocationRecord = { id: locationId(name, locations), name, takesPurchases: false }
 		// The typed name stays in the field until the write goes through.
-		if (await write((store) => store.saveLocation(record), "locations.error.save")) addText = ""
+		if (await write((store) => store.saveLocation(record), "locations.error.save")) {
+			addText = ""
+			addCheck.reset()
+		}
 	}
 
 	const onRetry = () => {
@@ -200,9 +214,17 @@
 	})
 </script>
 
+<!-- The message under a name field with a problem; it sits outside the field's label. -->
+{#snippet problem(check: FormCheck<"name">)}
+	{@const found = check.problems.name}
+	{#if found}
+		<FieldProblem id={check.id("name")} level={found.level} text={tr(found.key, found.params)} inLabel={false} />
+	{/if}
+{/snippet}
+
 <ErrorBanner message={bannerMessage} retryLabel={tr("common.reload")} onretry={onRetry} />
 {#if !startupFailure}
-	<div class="records">
+	<div class="records" bind:this={records}>
 		{#if sorted.length > 0}
 			<div class="set">
 				{#each sorted as record (record.id)}
@@ -210,26 +232,30 @@
 					{@const count = countAt(record.id)}
 					<div class="record-row" data-location={record.id}>
 						{#if renaming?.id === record.id}
-							{@const errorId = `record-error-${record.id}`}
 							<div class="record-row__line">
 								<input
 									class="record-row__field"
 									value={renaming.text}
 									oninput={(event) => {
-										if (renaming) renaming.text = event.currentTarget.value
+										if (!renaming) return
+										renaming.text = event.currentTarget.value
+										renameCheck.set("name", nameCheck(renaming.text, renaming.id))
 									}}
 									aria-label={tr("locations.renameLabel", { name })}
-									aria-invalid={renaming.problem ? "true" : "false"}
-									aria-describedby={renaming.problem ? errorId : undefined}
-									onkeydown={onNameKey}>
-								<button type="button" data-action="save-name" onclick={onSaveName}>{tr("locations.save")}</button>
+									onkeydown={onNameKey}
+									{...renameCheck.attrs("name")}>
+								<button
+									type="button"
+									data-action="save-name"
+									disabled={renameCheck.mode === "blocked"}
+									onclick={onSaveName}>
+									{tr("locations.save")}
+								</button>
 								<button type="button" data-variant="quiet" data-action="cancel-name" onclick={onCancelName}>
 									{tr("common.cancel")}
 								</button>
 							</div>
-							{#if renaming.problem}
-								<p class="record-error" id={errorId} role="alert">{why(renaming.problem)}</p>
-							{/if}
+							{@render problem(renameCheck)}
 						{:else}
 							<div class="record-row__line">
 								<span class="record-row__text">
@@ -284,7 +310,7 @@
 			<p class="record-warning" role="status">{tr("locations.noneTake")}</p>
 		{/if}
 		<p class="set-note">{tr("locations.deleteNote")}</p>
-		<form class="record-add" data-action="add-location" onsubmit={onAdd}>
+		<form class="record-add" data-action="add-location" bind:this={addForm} onsubmit={onAdd} novalidate>
 			<label>
 				{tr("locations.add")}
 				<span class="record-add__control">
@@ -292,14 +318,19 @@
 						name="name"
 						bind:value={addText}
 						placeholder={tr("locations.addPlaceholder")}
-						aria-invalid={addProblem ? "true" : "false"}
-						aria-describedby={addProblem ? "record-add-error" : undefined}>
-					<button type="submit">{tr("locations.addAction")}</button>
+						oninput={() => addCheck.set("name", nameCheck(addText))}
+						{...addCheck.attrs("name")}>
+					<button type="submit" disabled={addCheck.mode === "blocked"}>{tr("locations.addAction")}</button>
 				</span>
 			</label>
-			{#if addProblem}
-				<p class="record-error" id="record-add-error" role="alert">{why(addProblem)}</p>
-			{/if}
+			{@render problem(addCheck)}
 		</form>
 	</div>
 {/if}
+
+<style>
+	/* A name with an error: its border in the danger colour. */
+	input[data-problem="error"] {
+		border-color: var(--cc-danger);
+	}
+</style>

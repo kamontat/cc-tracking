@@ -1,9 +1,6 @@
-import { afterEach, expect, test } from "vitest"
+import { expect, test } from "vitest"
 
-import { setLocale } from "#lib/i18n/index"
-import { ownerNameProblem, ownerProblemText } from "#lib/ui/owner-names"
-
-afterEach(() => setLocale("en"))
+import { ownerNameProblem, ownerProblem } from "#lib/ui/owner-names"
 
 const owners = [
 	{ id: "KC", name: "KC" },
@@ -18,9 +15,11 @@ test("a name is refused when empty, or when another owner goes by it, trimmed an
 	expect(ownerNameProblem("PIM", owners, "pim")).toBeNull()
 })
 
-test("says why in the reader's language", () => {
-	expect(ownerProblemText({ kind: "empty" })).toBe("Give the owner a name.")
-	expect(ownerProblemText({ kind: "duplicate", name: "Pim" })).toBe("There is already an owner called Pim.")
-	setLocale("th")
-	expect(ownerProblemText({ kind: "empty" })).toBe("ตั้งชื่อเจ้าของ")
+test("a refused name is a field error, kept as a catalog key so a language switch re-reads it", () => {
+	expect(ownerProblem({ kind: "empty" })).toEqual({ level: "error", key: "owners.error.empty" })
+	expect(ownerProblem({ kind: "duplicate", name: "Pim" })).toEqual({
+		level: "error",
+		key: "owners.error.duplicate",
+		params: { name: "Pim" },
+	})
 })

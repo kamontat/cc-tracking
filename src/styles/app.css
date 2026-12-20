@@ -731,11 +731,6 @@ a:any-link:hover {
 	gap: var(--cc-space-1);
 }
 
-.record-error {
-	font-size: var(--cc-text-sm);
-	color: var(--cc-danger);
-}
-
 .record-warning {
 	padding: var(--cc-space-2) var(--cc-space-3);
 	font-size: var(--cc-text-sm);
