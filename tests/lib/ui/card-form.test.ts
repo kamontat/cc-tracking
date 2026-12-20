@@ -107,13 +107,40 @@ test.each([
 ] as const)("refuses a bad %s", (_, text, key) => {
 	const draft = valid()
 	draft.text = { ...draft.text, ...text }
-	expect(readCardDraft(draft, null, groups, places)).toEqual({ ok: false, key })
+	expect(readCardDraft(draft, null, groups, places)).toEqual({ ok: false, errors: { [_]: key } })
 })
 
 test.each(["5.", ".5", "1..2", "K1", "kbank"])("refuses a new card id %j outside the card id form (RD-28)", (id) => {
 	const draft = valid()
 	draft.text.id = id
-	expect(readCardDraft(draft, null, groups, places)).toEqual({ ok: false, key: "form.error.idFormat" })
+	expect(readCardDraft(draft, null, groups, places)).toEqual({ ok: false, errors: { id: "form.error.idFormat" } })
+})
+
+test("names every field that is wrong, keyed by input name, in the form's order top to bottom", () => {
+	const draft = valid({ groupId: "", supplementary: true })
+	draft.text = { ...draft.text, id: "", name: "", last4: "1", closeDay: "0", dueOffsetDays: "" }
+	const read = readCardDraft(draft, null, groups, places)
+	expect(read).toEqual({
+		ok: false,
+		errors: {
+			name: "form.error.name",
+			id: "form.error.id",
+			last4: "form.error.last4",
+			limitGroupId: "form.error.limitGroup",
+			owner: "form.error.owner",
+			closeDay: "form.error.closeDay",
+			dueOffsetDays: "form.error.dueOffsetDays",
+		},
+	})
+	expect(!read.ok && Object.keys(read.errors)).toEqual([
+		"name",
+		"id",
+		"last4",
+		"limitGroupId",
+		"owner",
+		"closeDay",
+		"dueOffsetDays",
+	])
 })
 
 test("a new card id is read trimmed, then checked", () => {
@@ -126,24 +153,24 @@ test("a new card id is read trimmed, then checked", () => {
 test("refuses a bad due day on the fixed rule", () => {
 	const draft = valid({ kind: "fixed" })
 	draft.text.dueDay = "0"
-	expect(readCardDraft(draft, null, groups, places)).toEqual({ ok: false, key: "form.error.dueDay" })
+	expect(readCardDraft(draft, null, groups, places)).toEqual({ ok: false, errors: { dueDay: "form.error.dueDay" } })
 })
 
 test("refuses a card with no limit group, or one no longer stored", () => {
 	expect(readCardDraft(valid({ groupId: "" }), null, groups, places)).toEqual({
 		ok: false,
-		key: "form.error.limitGroup",
+		errors: { limitGroupId: "form.error.limitGroup" },
 	})
 	expect(readCardDraft(valid({ groupId: "gone" }), null, groups, places)).toEqual({
 		ok: false,
-		key: "form.error.limitGroup",
+		errors: { limitGroupId: "form.error.limitGroup" },
 	})
 })
 
 test("a supplementary card needs its holder, and a primary one drops it", () => {
 	expect(readCardDraft(valid({ supplementary: true }), null, groups, places)).toEqual({
 		ok: false,
-		key: "form.error.owner",
+		errors: { owner: "form.error.owner" },
 	})
 	const supplementary = readCardDraft(valid({ supplementary: true, owner: "NT" }), null, groups, places)
 	expect(supplementary.ok && supplementary.card.owner).toBe("NT")

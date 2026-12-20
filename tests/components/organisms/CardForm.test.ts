@@ -2,7 +2,7 @@ import type { Card, LimitGroup, LocationRecord, OwnerRecord } from "#lib/domain/
 
 import { flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 
 import CardForm from "#components/organisms/CardForm.svelte"
 import { DEFAULT_OWNERS } from "#lib/domain/owner"
@@ -15,6 +15,7 @@ import { setLocale } from "#lib/i18n/index"
 let mounted: ReturnType<typeof mount> | undefined
 
 afterEach(() => {
+	vi.restoreAllMocks()
 	if (mounted) unmount(mounted)
 	mounted = undefined
 	document.body.innerHTML = ""
@@ -366,6 +367,61 @@ test("re-renders a displayed error in the new language when the locale switches"
 	setLocale("th")
 	await settle()
 	expect(text()).toContain("เลข 4 ตัวท้ายต้องเป็นตัวเลขสี่หลัก")
+})
+
+/** The message shown under the field named `name`, through its `aria-describedby`. */
+const errorOf = (name: string) => {
+	const field = $(`[name="${name}"]`)
+	const id = field?.getAttribute("aria-describedby")
+	return id ? (document.getElementById(id)?.textContent ?? "") : ""
+}
+
+test("shows each error under its own field, marks the field invalid, and no message above the form", async () => {
+	await show()
+	await fill("last4", "48")
+	await fill("closeDay", "40")
+	await submit()
+	expect(errorOf("name")).toBe("Give the card a name.")
+	expect(errorOf("last4")).toBe("Last 4 must be exactly four digits.")
+	expect(errorOf("closeDay")).toBe("Closing day must be between 1 and 31.")
+	expect($('[name="last4"]')?.getAttribute("aria-invalid")).toBe("true")
+	expect($('[name="comment"]')?.getAttribute("aria-invalid")).not.toBe("true")
+	expect(errorOf("comment")).toBe("")
+	// The form opens on its first section: no message sits above the fields.
+	expect($("form")?.firstElementChild?.matches("[role=alert]")).toBe(false)
+	expect($("form > [role=alert]")).toBeNull()
+})
+
+test("scrolls to and focuses the topmost field in error", async () => {
+	const scrolled: Element[] = []
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) {
+		scrolled.push(this)
+	})
+	await show()
+	await fill("name", "KBank Visa")
+	await fill("id", "12.3")
+	await fill("closeDay", "40")
+	await submit()
+	const last4 = $('[name="last4"]')
+	expect(scrolled[0]).toBe(last4)
+	expect(document.activeElement).toBe(last4)
+})
+
+test("typing in a field clears only that field's error", async () => {
+	await show()
+	await fill("last4", "48")
+	await submit()
+	await fill("last4", "4821")
+	expect(errorOf("last4")).toBe("")
+	expect($('[name="last4"]')?.getAttribute("aria-invalid")).not.toBe("true")
+	expect(errorOf("name")).toBe("Give the card a name.")
+})
+
+test("with no group stored, the group's error shows on the note", async () => {
+	await show(null, [])
+	await fillCard()
+	await submit()
+	expect($("[data-no-groups]")?.parentElement?.textContent).toContain("Choose the limit group this card draws on.")
 })
 
 test("shows a four-digit example in the id field", async () => {

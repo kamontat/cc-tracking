@@ -1,9 +1,9 @@
 <script lang="ts">
 	import type { Card, CycleRule, LimitGroup, LocationRecord, OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
-	import type { CardDraft, TextField } from "#lib/ui/card-form"
+	import type { CardDraft, CardErrors, ErrorField, TextField } from "#lib/ui/card-form"
 
-	import { onMount, untrack } from "svelte"
+	import { onMount, tick, untrack } from "svelte"
 
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import { byGroupName } from "#lib/domain/list-view"
@@ -34,6 +34,8 @@
 	 * Calls `onsave` with the card; with `oncancel`, a quiet *Cancel* beside the submit calls that
 	 * (back to the card in its panel, RD-24). `error` is the page's reason a write failed; what was
 	 * typed stays, since the fields fill from `card` only when it turns to another card (UI-11).
+	 * A submit that is refused names every wrong field under that field, marks it invalid, and
+	 * scrolls to and focuses the topmost one; typing in a field clears its message (UI-23).
 	 */
 	interface Props {
 		/** The card to edit; null for a new one. */
@@ -76,8 +78,9 @@
 	}
 
 	let draft = $state<CardDraft>(draftOf(null))
-	/** The catalog key, so a language switch re-renders the message in place. */
-	let errorKey = $state<MessageKey | "">("")
+	/** Each wrong field's catalog key, so a language switch re-renders the messages in place. */
+	let errors = $state<CardErrors>({})
+	let form: HTMLFormElement | undefined
 	/** The id the fields were last filled from (`null` for a new card); unset before the first fill. */
 	let filledFor: string | null | undefined
 
@@ -91,7 +94,7 @@
 		// With no groups loaded yet the id stays, for when they arrive.
 		if (filled.groupId && groups.length > 0 && !groups.some((group) => group.id === filled.groupId)) filled.groupId = ""
 		draft = filled
-		errorKey = ""
+		errors = {}
 	}
 
 	untrack(() => fill(card))
@@ -128,8 +131,31 @@
 		return group ? ownerOf(group) : DEFAULT_OWNER
 	})
 
+	/** The id of the message under `field`, for its `aria-describedby`. */
+	const errorId = (field: ErrorField) => `${uid}-error-${field}`
+
+	/** The field's `aria-invalid` and `aria-describedby`, while it has a message. */
+	const invalid = (field: ErrorField) =>
+		errors[field] ? { "aria-invalid": "true" as const, "aria-describedby": errorId(field), "data-invalid": "" } : {}
+
+	/** Drops the message under `field` once it is changed. */
+	const clear = (field: ErrorField) => {
+		if (errors[field]) delete errors[field]
+	}
+
 	const typed = (name: TextField) => (event: Event) => {
 		draft.text[name] = (event.currentTarget as HTMLInputElement).value
+		if (name !== "comment") clear(name)
+	}
+
+	/** Brings the topmost wrong field into view and focuses it, gently unless motion is reduced. */
+	const showFirstError = async () => {
+		await tick()
+		const target = form?.querySelector<HTMLElement>("[data-invalid]")
+		if (!target) return
+		const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+		target.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" })
+		target.focus({ preventScroll: true })
 	}
 
 	const picked = (event: Event) => (event.currentTarget as HTMLSelectElement).value
@@ -139,10 +165,11 @@
 		if (busy) return
 		const read = readCardDraft(draft, card, groups, locations)
 		if (!read.ok) {
-			errorKey = read.key
+			errors = read.errors
+			void showFirstError()
 			return
 		}
-		errorKey = ""
+		errors = {}
 		onsave(read.card)
 	}
 
@@ -153,18 +180,38 @@
 	)
 </script>
 
-<form class="card-form" onsubmit={onSubmit} novalidate>
-	<ErrorBanner message={error} />
-	{#if errorKey}
-		<p role="alert">{tr(errorKey)}</p>
+<!--
+	The message under a wrong field. Inside a label it is kept out of the field's name and read as
+	its description instead (`aria-describedby`); outside one (the no-groups note) it is an alert.
+-->
+{#snippet problem(field: ErrorField, inLabel = true)}
+	{#if errors[field]}
+		<p
+			class="field-error"
+			id={errorId(field)}
+			aria-hidden={inLabel ? "true" : undefined}
+			role={inLabel ? undefined : "alert"}>
+			{tr(errors[field])}
+		</p>
 	{/if}
+{/snippet}
+
+<form class="card-form" bind:this={form} onsubmit={onSubmit} novalidate>
+	<ErrorBanner message={error} />
 
 	<section aria-labelledby={headingId("card")}>
 		<h2 id={headingId("card")}>{tr("form.section.card")}</h2>
 		<article>
 			<label>
 				{tr("form.name")}
-				<input name="name" type="text" value={draft.text.name} autocomplete="off" oninput={typed("name")}>
+				<input
+					name="name"
+					type="text"
+					value={draft.text.name}
+					autocomplete="off"
+					oninput={typed("name")}
+					{...invalid("name")}>
+				{@render problem("name")}
 			</label>
 			<div class="pair">
 				<label>
@@ -177,7 +224,9 @@
 						disabled={card !== null}
 						placeholder={card ? undefined : tr("form.idPlaceholder")}
 						autocomplete="off"
-						oninput={typed("id")}>
+						oninput={typed("id")}
+						{...invalid("id")}>
+					{@render problem("id")}
 				</label>
 				<label>
 					{tr("form.last4")}
@@ -187,7 +236,9 @@
 						inputmode="numeric"
 						value={draft.text.last4}
 						autocomplete="off"
-						oninput={typed("last4")}>
+						oninput={typed("last4")}
+						{...invalid("last4")}>
+					{@render problem("last4")}
 				</label>
 			</div>
 		</article>
@@ -215,11 +266,14 @@
 
 			{#if sortedGroups.length === 0}
 				<!-- Every card draws on a group (RD-27): with none stored there is nothing to pick. -->
-				<p class="no-groups" data-no-groups>
-					<span>{tr("form.limitGroup")}</span>
-					{tr("form.noGroups")}
-					<a href={LIMITS_ADDRESS}>{tr("form.noGroupsAction")}</a>
-				</p>
+				<div class="no-groups-field">
+					<p class="no-groups" data-no-groups data-invalid={errors.limitGroupId ? "" : undefined}>
+						<span>{tr("form.limitGroup")}</span>
+						{tr("form.noGroups")}
+						<a href={LIMITS_ADDRESS}>{tr("form.noGroupsAction")}</a>
+					</p>
+					{@render problem("limitGroupId", false)}
+				</div>
 			{:else}
 				<label>
 					{tr("form.limitGroup")}
@@ -229,13 +283,16 @@
 						value={draft.groupId}
 						onchange={(event) => {
 							draft.groupId = picked(event)
-						}}>
+							clear("limitGroupId")
+						}}
+						{...invalid("limitGroupId")}>
 						<!-- Shown until a group is picked, never picked back (RD-27). -->
 						<option value="" disabled>{tr("form.limitGroupNone")}</option>
 						{#each sortedGroups as group (group.id)}
 							<option value={group.id}>{groupLabel(group, owners)} · {formatAmount(group.limit)}</option>
 						{/each}
 					</select>
+					{@render problem("limitGroupId")}
 				</label>
 			{/if}
 
@@ -247,6 +304,7 @@
 						value={draft.supplementary ? "supplementary" : "account"}
 						onchange={(event) => {
 							draft.supplementary = picked(event) === "supplementary"
+							clear("owner")
 						}}>
 						<option value="account">{tr("form.holderAccount", { owner: ownerName(holder, owners) })}</option>
 						<option value="supplementary">{tr("form.supplementary")}</option>
@@ -260,12 +318,15 @@
 							value={draft.owner}
 							onchange={(event) => {
 								draft.owner = picked(event)
-							}}>
+								clear("owner")
+							}}
+							{...invalid("owner")}>
 							<option value="">{tr("form.ownerNone")}</option>
 							{#each sortOwners(owners) as choice (choice.id)}
 								<option value={choice.id}>{choice.name}</option>
 							{/each}
 						</select>
+						{@render problem("owner")}
 					</label>
 				{/if}
 			</div>
@@ -285,6 +346,8 @@
 							aria-pressed={kind === draft.kind ? "true" : "false"}
 							onclick={() => {
 								draft.kind = kind
+								clear("dueOffsetDays")
+								clear("dueDay")
 							}}>
 							{tr(kind === "offset" ? "form.cycleOffset" : "form.cycleFixed")}
 						</button>
@@ -302,7 +365,9 @@
 						max="31"
 						value={draft.text.closeDay}
 						autocomplete="off"
-						oninput={typed("closeDay")}>
+						oninput={typed("closeDay")}
+						{...invalid("closeDay")}>
+					{@render problem("closeDay")}
 				</label>
 				{#if draft.kind === "offset"}
 					<label>
@@ -315,7 +380,9 @@
 							max="60"
 							value={draft.text.dueOffsetDays}
 							autocomplete="off"
-							oninput={typed("dueOffsetDays")}>
+							oninput={typed("dueOffsetDays")}
+							{...invalid("dueOffsetDays")}>
+						{@render problem("dueOffsetDays")}
 					</label>
 				{:else}
 					<label>
@@ -328,7 +395,9 @@
 							max="31"
 							value={draft.text.dueDay}
 							autocomplete="off"
-							oninput={typed("dueDay")}>
+							oninput={typed("dueDay")}
+							{...invalid("dueDay")}>
+						{@render problem("dueDay")}
 					</label>
 				{/if}
 			</div>
@@ -396,13 +465,21 @@
 		box-shadow: var(--cc-shadow-sm);
 	}
 
-	.card-form p[role="alert"] {
+	/* A wrong field's message, under the field, and the field's own border in the danger colour. */
+	.card-form .field-error {
 		margin: 0;
-		padding: var(--cc-space-2) var(--cc-space-3);
 		font-size: var(--cc-text-sm);
 		color: var(--cc-danger);
-		background: var(--cc-danger-surface);
-		border-radius: var(--cc-radius-sm);
+	}
+
+	.card-form [aria-invalid="true"] {
+		border-color: var(--cc-danger);
+	}
+
+	.card-form .no-groups-field {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cc-space-1);
 	}
 
 	.card-form label {
