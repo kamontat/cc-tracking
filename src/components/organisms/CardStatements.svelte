@@ -228,7 +228,13 @@
 	{@const note = asking?.id === purchase.id ? deleteNote(purchase) : ""}
 	<li class="purchase" data-purchase={purchase.id}>
 		<span class="pdate">{date}</span>
-		<span class="pnote">{purchase.note}</span>
+		<span class="pnote"
+			>{purchase.note}{#if purchase.merchant}
+				{purchase.note ? " " : ""}<small class="pshop" data-field="merchant"
+					>{tr("merchant.at", { name: purchase.merchant })}</small
+				>
+			{/if}</span
+		>
 		<span class="pamount" data-numeric>{amount}</span>
 		<span class="pactions">
 			{#if lock}
@@ -544,6 +550,12 @@
 
 	.pnote {
 		overflow-wrap: anywhere;
+	}
+
+	/* The shop it was bought at, after the note in the note's column. */
+	.pshop {
+		font-size: var(--cc-text-xs);
+		color: var(--cc-text-muted);
 	}
 
 	/* Amounts share the list's column, flush right in it, so they line up. */

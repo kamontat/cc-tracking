@@ -446,7 +446,7 @@
 		}
 	})
 
-	/** The lines, in the reader's language: each card, its note, and its figure or _Not made_. */
+	/** The lines, in the reader's language: each card, its shop and note, and its figure or _Not made_. */
 	const lines = $derived.by(() => {
 		void lang
 		if (!list || !data) return []
@@ -472,6 +472,7 @@
 				last4: card?.last4,
 				color: groupColor(card, money.groups) ?? undefined,
 				card,
+				shop: line.merchant ? t("merchant.at", { name: line.merchant }) : undefined,
 				note: line.note,
 				planned:
 					saved && bought(line) && real !== line.amount
@@ -585,7 +586,7 @@
 										<CardIdLabel id={line.cardId} card={line.card} groups={data?.groups} owners={data?.owners} />
 									{/snippet}
 									{#snippet subtitle()}
-										{#each [line.was, line.planned, line.boughtOn, line.note].filter(Boolean) as part, i (i)}
+										{#each [line.was, line.planned, line.boughtOn, line.shop, line.note].filter(Boolean) as part, i (i)}
 											<span>{part}</span>
 										{/each}
 									{/snippet}
@@ -638,6 +639,9 @@
 										{/if}
 										{#if line.boughtOn}
 											<small class="set-row__sub">{line.boughtOn}</small>
+										{/if}
+										{#if line.shop}
+											<small class="set-row__sub" data-field="merchant">{line.shop}</small>
 										{/if}
 										{#if line.note}
 											<small class="set-row__sub">{line.note}</small>

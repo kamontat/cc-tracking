@@ -4,7 +4,53 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-21: Card form mistakes show on the field that is wrong, and the limit group form does too
+## 2026-12-21: Card form mistakes show on the field that is wrong, the limit group form does too, and cards track their annual fee
+
+### Features
+
+- A card can now have an annual fee. In the card form's new _Annual fee_ section, tick _This
+  card has an annual fee_, then give the fee and the month the bank bills it in. Under _Waived
+  when_, _Add a condition_ adds a rule: _Times_ or _Baht_ with a target, and if the bank asks
+  for it, _Only at shop_ and _Each at least (฿)_. So "฿1,000 at shop A, or 10 times at shop B",
+  "฿10,000", "10 times" and "5 times at ฿1,000 or more each" can all be set. With two or more
+  rules, choose whether the card needs _All of them_ or _Any one_. A fee with no rule reads
+  _Can't be waived_.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Edit card with three waive conditions: times with a minimum, baht at Central, and times](docs/changelog/2026-12-21/annual-fee-form-en.png)
+
+  </details>
+
+- The card panel shows the fee and its month, the twelve months that count, the days left, and
+  whether it is _Waived this year_, _Not waived yet_, _Can't be waived_ or _Charged this
+  month_. Each rule shows how far it has come, such as `Spent ฿400.00 of ฿1,000.00 · at
+  Central`, with a bar and _Met_ or _Not yet_.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Card panel with its annual fee waived this year and progress on each condition](docs/changelog/2026-12-21/annual-fee-panel-en.png)
+
+  </details>
+
+- _Cards_ has an _Annual fee_ filter (_Waived this year_, _Not waived yet_, _Can't be waived_,
+  _No fee_) and a _Fee month_ sort. A card's tile is tagged `Fee · N days left` while its fee
+  still needs waiving within 60 days, and _Needs you_ on _Home_ lists those cards with what is
+  still missing.
+- On a card whose fee names a shop, each order on a purchase list can pick its _Shop_, between
+  the amount and the note. The shop stays with the purchase once the reply is saved, shows next
+  to the note on the list, the reply page, the copied text and image, the card's statements and
+  _Transactions_, and searching _Transactions_ or _Lists_ finds it. The purchase form has the
+  same picker.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![A purchase list order with the amount, the shop Central and the note](docs/changelog/2026-12-21/list-shop-en.png)
+
+  </details>
 
 ### Improvements
 
@@ -36,6 +82,12 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
 - A save that fails for another reason, not because of a field, still shows above the form,
   since it belongs to no one field.
+- The fee is only tracked: it is never added to a statement, the room or what a card owes. When
+  the bank bills it, it comes in like any other purchase.
+- A fee's year is the twelve months before the month it is billed in, as the banks count it,
+  not the calendar year or a card's anniversary.
+- A purchase's shop is picked from the shops the card's conditions name, rather than ticking a
+  condition by hand or reading it from the note, so the count stays exact.
 
 ### Technical
 
@@ -48,6 +100,20 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - `GroupForm` does the same for name, limit and holder (DD-236); the holder radio group carries
   `aria-invalid`, and focus goes to its tab stop. The scroll and focus step is the shared
   `showFirstError` in `#lib/ui/field-errors`, used by both forms.
+- `Card.annualFee { amount, month, waive? }` with `FeeWaiver { rules, match }` and
+  `FeeRule { goal: "times" | "spend", target, shop?, minEach? }`; `Purchase.merchant` and
+  `ListLine.merchant` carry the shop, from a saved reply, a moved or duplicated line and
+  `liveLists` (DD-237, DD-238, DR-32).
+- `#lib/domain/annual-fee`: `feeYear`, `ruleCounts`, `feeProgress`, `feeState`,
+  `feeNeedsAttention` (60 days, or the bill month), `merchantsOf`; rule wording in
+  `#lib/ui/fee-words`; the panel's `FeeSummary` molecule; a `fee` kind on `NeedsItem` and
+  `ActionRow`.
+- Cards' address takes `f.fee` (`met`, `pending`, `fixed`, `none`) and `sort=fee`
+  (`ENDPOINTS.md`).
+- Backups are version 6, carrying `annualFee` and `merchant`; restore reads versions 3 to 6 and
+  checks them (`backup.problem.badFee`, `backup.problem.badMerchant`).
+- The fee fields join the card form's field errors (UI-23): `feeAmount`, `feeMonth`, and
+  `ruleTarget.<n>` and `ruleMinEach.<n>` per rule. The shop selects paint the token chevron.
 
 ## 2026-12-20: Dependencies and tools upgraded
 

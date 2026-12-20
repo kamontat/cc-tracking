@@ -103,6 +103,10 @@ describe("filterEntries", () => {
 	test("search finds a payment by its note", () => {
 		expect(f({ q: "savings" })).toEqual(["m2"])
 	})
+	test("search finds a purchase by its shop, ignoring case", () => {
+		const shopped = ledgerEntries(cards, [buy("p3", { note: "milk", merchant: "Big C" }), buy("p4", { note: "" })], [])
+		expect(ids(filterEntries(shopped, { ...DEFAULT_TX_FILTER, q: "big c" }, TODAY))).toEqual(["p3"])
+	})
 	test("type and card narrow", () => {
 		expect(f({ types: ["payment"] }).sort()).toEqual(["m1", "m2"])
 		expect(f({ cards: ["b"] })).toEqual(["p2"])
@@ -312,7 +316,7 @@ describe("filterLists", () => {
 	const list = (id: string, date: string, status: PurchaseList["status"], lines: PurchaseList["lines"]) =>
 		({ id, date, status, lines }) as PurchaseList
 	const lists = [
-		list("d1", "2026-10-31", "draft", [{ cardId: "A", amount: 100 }]),
+		list("d1", "2026-10-31", "draft", [{ cardId: "A", amount: 100, merchant: "Central" }]),
 		list("w1", "2026-10-28", "sent", [{ cardId: "B", amount: 100, note: "diesel" }]),
 		list("s1", "2026-09-30", "saved", [
 			{ cardId: "A", amount: 100, made: true },
@@ -324,6 +328,10 @@ describe("filterLists", () => {
 
 	test("no filter keeps every list", () => {
 		expect(ids({})).toEqual(["d1", "w1", "s1"])
+	})
+
+	test("search matches a line's shop (DD-238)", () => {
+		expect(ids({ q: "central" })).toEqual(["d1"])
 	})
 
 	test("status keeps the lists in any status ticked", () => {

@@ -173,3 +173,11 @@ test("the card open in the detail panel is marked current", () => {
 	expect(show({ href: "/cards?card=A", current: true }).getAttribute("aria-current")).toBe("true")
 	expect(show({ href: "/cards?card=A" }).hasAttribute("aria-current")).toBe(false)
 })
+
+test("a fee tag adds a small amber tag across the tile; left out, none is drawn", () => {
+	const tile = show({ facts: "closes 18 Nov", feeTag: "Fee · 45 days left" })
+	const tag = tile.querySelector<HTMLElement>('.tag[data-field="fee"]')
+	expect(text(tag)).toBe("Fee · 45 days left")
+	expect(tile.querySelector(".facts + .tag")).not.toBeNull()
+	expect(show({}).querySelector('[data-field="fee"]')).toBeNull()
+})

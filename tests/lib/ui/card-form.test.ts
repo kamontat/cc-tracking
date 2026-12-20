@@ -1,8 +1,16 @@
 import type { Card, LimitGroup, LocationRecord } from "#lib/domain/types"
 
-import { expect, test } from "vitest"
+import { describe, expect, test } from "vitest"
 
-import { type CardDraft, draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
+import {
+	blankRule,
+	type CardDraft,
+	draftOf,
+	type FeeDraft,
+	keptIn,
+	type RuleDraft,
+	readCardDraft,
+} from "#lib/ui/card-form"
 
 const groups: LimitGroup[] = [{ id: "pool", name: "KBank account", limit: 500_000 }]
 
@@ -189,4 +197,120 @@ test("an edited card keeps its id and archived flag, whatever is typed in the id
 test("a new card with no place picked is kept in the default place", () => {
 	const read = readCardDraft(valid({ location: "" }), null, groups, places)
 	expect(read.ok && read.card.location).toBe("bangkok")
+})
+
+describe("annual fee (DD-237)", () => {
+	const fee = (extra: Partial<FeeDraft> = {}): FeeDraft => ({
+		...draftOf(null).fee,
+		on: true,
+		amount: "500",
+		month: "3",
+		...extra,
+	})
+	const rule = (extra: Partial<RuleDraft> = {}): RuleDraft => ({ ...blankRule(), ...extra })
+	const read = (extra: Partial<FeeDraft>) => readCardDraft(valid({ fee: fee(extra) }), null, groups, places)
+
+	test("a new card has no fee and no rule, all to be met", () => {
+		expect(draftOf(null).fee).toEqual({ on: false, amount: "", month: "", rules: [], match: "all" })
+	})
+
+	test("a blank rule counts times, with no shop and no minimum", () => {
+		expect(blankRule()).toEqual({ goal: "times", target: "", shop: "", minEach: "" })
+	})
+
+	test("a stored fee fills the draft, a rule per rule", () => {
+		const draft = draftOf(
+			stored({
+				annualFee: {
+					amount: 50_000,
+					month: 3,
+					waive: {
+						rules: [
+							{ goal: "spend", target: 100_000, shop: "Central" },
+							{ goal: "times", target: 5, minEach: 100_000 },
+						],
+						match: "any",
+					},
+				},
+			}),
+		)
+		expect(draft.fee).toEqual({
+			on: true,
+			amount: "500",
+			month: "3",
+			rules: [
+				{ goal: "spend", target: "1000", shop: "Central", minEach: "" },
+				{ goal: "times", target: "5", shop: "", minEach: "1000" },
+			],
+			match: "any",
+		})
+	})
+
+	test("with the fee off, the card is saved without one", () => {
+		const result = readCardDraft(
+			valid({ fee: fee({ on: false, rules: [rule({ target: "x" })] }) }),
+			null,
+			groups,
+			places,
+		)
+		expect(result.ok && "annualFee" in result.card).toBe(false)
+	})
+
+	test("a fee with no rule can't be waived", () => {
+		const result = read({})
+		expect(result.ok && result.card.annualFee).toEqual({ amount: 50_000, month: 3 })
+	})
+
+	test("reads every rule: the goal and target, a trimmed shop and a minimum, each only when given", () => {
+		const result = read({
+			rules: [
+				rule({ goal: "spend", target: "1,000", shop: " Shop A " }),
+				rule({ goal: "times", target: "10", shop: "Shop B" }),
+				rule({ goal: "spend", target: "10000" }),
+				rule({ goal: "times", target: "5", minEach: "1000", shop: "  " }),
+			],
+			match: "any",
+		})
+		expect(result.ok && result.card.annualFee).toEqual({
+			amount: 50_000,
+			month: 3,
+			waive: {
+				rules: [
+					{ goal: "spend", target: 100_000, shop: "Shop A" },
+					{ goal: "times", target: 10, shop: "Shop B" },
+					{ goal: "spend", target: 1_000_000 },
+					{ goal: "times", target: 5, minEach: 100_000 },
+				],
+				match: "any",
+			},
+		})
+	})
+
+	test.each([
+		[{ amount: "" }, { feeAmount: "form.error.feeAmount" }],
+		[{ amount: "0" }, { feeAmount: "form.error.feeAmount" }],
+		[{ month: "" }, { feeMonth: "form.error.feeMonth" }],
+		[{ month: "13" }, { feeMonth: "form.error.feeMonth" }],
+		[{ rules: [rule({ target: "0" })] }, { "ruleTarget.0": "form.error.feeTimes" }],
+		[{ rules: [rule({ target: "1.5" })] }, { "ruleTarget.0": "form.error.feeTimes" }],
+		[
+			{ rules: [rule({ target: "2" }), rule({ goal: "spend", target: "abc" })] },
+			{ "ruleTarget.1": "form.error.feeSpend" },
+		],
+		[{ rules: [rule({ target: "3", minEach: "0" })] }, { "ruleMinEach.0": "form.error.feeMinEach" }],
+		[
+			{ amount: "", month: "", rules: [rule({ target: "", minEach: "x" })] },
+			{
+				feeAmount: "form.error.feeAmount",
+				feeMonth: "form.error.feeMonth",
+				"ruleTarget.0": "form.error.feeTimes",
+				"ruleMinEach.0": "form.error.feeMinEach",
+			},
+		],
+	] satisfies [Partial<FeeDraft>, Record<string, string>][])(
+		"refuses %j, naming every wrong field",
+		(extra, errors) => {
+			expect(read(extra)).toEqual({ ok: false, errors })
+		},
+	)
 })

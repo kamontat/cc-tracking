@@ -12,12 +12,14 @@
 
 	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
+	import FeeSummary from "#components/molecules/FeeSummary.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
 	import CardForm from "#components/organisms/CardForm.svelte"
 	import CardHero from "#components/organisms/CardHero.svelte"
 	import CardStatements from "#components/organisms/CardStatements.svelte"
 	import PayForm from "#components/organisms/PayForm.svelte"
 	import PurchaseForm from "#components/organisms/PurchaseForm.svelte"
+	import { feeProgress } from "#lib/domain/annual-fee"
 	import { canPurchase } from "#lib/domain/card"
 	import { closeDateOf, dueDateOf, periodOfPurchase } from "#lib/domain/cycle"
 	import { compareDates, dayMonth, today } from "#lib/domain/date"
@@ -44,7 +46,8 @@
 	 * id and place, *Edit* and the *More* menu (*Archive card* / *Unarchive card*, and *Delete card*
 	 * while it can go, asking twice). The body is the hero, the comment, the over-room note, *Use on
 	 * a list* (or why the card takes no purchases), *Add purchase* (Developer mode only, DD-234) and
-	 * *Make a payment*, then the
+	 * *Make a payment*, then the annual fee and how far its waiver has come (DD-237, a card with a
+	 * fee only), then the
 	 * statements, newest first, with *Show older statements*.
 	 *
 	 * Each form takes the panel's place, with ‹ (and *Cancel*) back to the card, by the panel's
@@ -166,6 +169,8 @@
 	const purchases = $derived(card && data ? data.purchases.filter((entry) => entry.cardId === card?.id) : [])
 	const ledger = $derived(card && data ? data.ledgers.get(card.id) : undefined)
 	const next = $derived(ledger ? nextBill(ledger, now) : null)
+	/** The card's annual fee this fee year, from every stored purchase; null without a fee. */
+	const fee = $derived(card && data ? feeProgress(card, data.purchases, now) : null)
 
 	// Counted back from the latest purchase when one is dated past today, so a purchase entered
 	// ahead still has a statement to edit or delete it from (DR-18).
@@ -610,6 +615,12 @@
 				{tr("card.pay")}
 			</button>
 		</div>
+		{#if fee}
+			<section class="card-fee">
+				<h2>{tr("fee.title")}</h2>
+				<FeeSummary progress={fee} today={now} />
+			</section>
+		{/if}
 		<section class="card-statements">
 			<h2>{tr("card.statements")}</h2>
 			<CardStatements
@@ -636,3 +647,21 @@
 		</section>
 	</div>
 {/snippet}
+
+<style>
+	/* The annual fee's section, laid out and titled like the statements under it (app.css's
+	   `.card-statements`). */
+	.card-fee {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cc-space-2);
+		min-inline-size: 0;
+		margin-block-start: var(--cc-space-2);
+	}
+
+	.card-fee h2 {
+		margin: 0;
+		font-size: var(--cc-text-md);
+		font-weight: 700;
+	}
+</style>

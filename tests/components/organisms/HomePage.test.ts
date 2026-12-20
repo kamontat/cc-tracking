@@ -372,3 +372,33 @@ test("Home's two-column grid is gone from app.css: each tab has the screen to it
 	const css = await readFile("src/styles/app.css", "utf8")
 	expect(css).not.toMatch(/\.home-(grid|needs|ready)\b/)
 })
+
+test("an annual fee still to waive, ending within 60 days, needs you; its row opens the card (DD-237)", async () => {
+	const repo = new InMemoryRepository()
+	await seed(repo)
+	await repo.saveCard(
+		card("A", {
+			annualFee: {
+				amount: 5_000_00,
+				month: 12,
+				waive: { rules: [{ goal: "times" as const, target: 12 }], match: "all" },
+			},
+		}),
+	)
+	await repo.saveCard(
+		card("B", {
+			annualFee: {
+				amount: 5_000_00,
+				month: 2,
+				waive: { rules: [{ goal: "times" as const, target: 12 }], match: "all" },
+			},
+		}),
+	)
+	await repo.savePurchase({ id: "p1", cardId: "A", date: "2026-10-20", amount: 1_000_00, note: "" })
+	const { history } = await setup(repo, { seeded: true })
+	expect(needsRows()).toEqual(["fee:A"])
+	expect(flat($('[data-row="fee:A"] .a-sub'))).toBe("Used 1 of 12 times")
+	$('[data-row="fee:A"] .a-hit')?.click()
+	await settle()
+	expect(history.now()).toBe("/?card=A")
+})

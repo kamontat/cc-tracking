@@ -46,7 +46,7 @@ test("prepareBackupFile produces text that parseAnyBackup accepts and that round
 	expect(backup.payments).toEqual(await repo.listCardPayments("k1"))
 })
 
-test("the downloaded file is version 5 and carries lists and owners", async () => {
+test("the downloaded file is version 6 and carries lists and owners", async () => {
 	const repo = await seeded()
 	await repo.saveCard(sampleCard)
 	await repo.savePurchaseList({
@@ -56,7 +56,7 @@ test("the downloaded file is version 5 and carries lists and owners", async () =
 		lines: [{ cardId: "k1", amount: 1_000 }],
 	})
 	const parsed = JSON.parse((await prepareBackupFile(repo, new Date("2026-09-21T03:00:00Z"))).text)
-	expect(parsed.version).toBe(5)
+	expect(parsed.version).toBe(6)
 	expect(parsed.owners.length).toBeGreaterThan(0)
 	expect(parsed.lists).toHaveLength(1)
 	expect(parsed.locations.length).toBeGreaterThan(0)

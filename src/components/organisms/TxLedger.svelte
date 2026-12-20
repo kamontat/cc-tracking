@@ -137,11 +137,13 @@
 		return listId ? lists.find((l) => l.id === listId) : undefined
 	}
 
-	/** A ledger row's sub line: its note, the list it came from, and (flat) its date. */
+	/** A ledger row's sub line: its note, the shop it was bought at, the list it came from, and (flat) its date. */
 	const subLine = (entry: TxEntry, showDate: boolean): string => {
 		const parts: string[] = []
 		const note = entry.kind === "purchase" ? entry.purchase.note : entry.payment.note
 		if (note) parts.push(note)
+		const merchant = entry.kind === "purchase" ? entry.purchase.merchant : undefined
+		if (merchant) parts.push(tr("merchant.at", { name: merchant }))
 		const list = listOf(entry)
 		if (list) parts.push(tr("tx.fromList", { date: headerDate(list.date, lang, false) }))
 		if (showDate) parts.push(displayDate(entryDate(entry), lang))

@@ -368,7 +368,7 @@ describe("backup version 3", () => {
 	test("a version 1 or 2 file is rejected as unsupported", () => {
 		rejects(JSON.stringify({ version: 1 }), "backup.version")
 		rejects(v3({ version: 2 }), "backup.version")
-		rejects(v3({ version: 6 }), "backup.version")
+		rejects(v3({ version: 7 }), "backup.version")
 	})
 
 	test("an unreadable file is rejected", () => {
@@ -496,12 +496,12 @@ describe("backup version 4", () => {
 	const problemOf = (text: string): unknown =>
 		Reflect.get((captureThrow(() => parseAnyBackup(text)) as MessageError).params ?? {}, "problem")
 
-	test("export writes version 5 with the owner records as stored", async () => {
+	test("export writes the current version with the owner records as stored", async () => {
 		const repo = new InMemoryRepository()
 		await repo.saveOwner({ id: "KC", name: "Kamontat" })
 		await repo.saveOwner(pim)
 		const out = await exportBackup(repo, NOW)
-		expect(out.version).toBe(5)
+		expect(out.version).toBe(6)
 		expect(out.owners).toEqual([{ id: "KC", name: "Kamontat" }, pim])
 	})
 
@@ -641,5 +641,91 @@ describe("backup version 5", () => {
 		})
 		rejects(text, "backup.list", 1)
 		expect(problemOf(text)).toBe("backup.problem.badPurchaseId")
+	})
+})
+
+describe("backup version 6", () => {
+	const v6 = (patch: Record<string, unknown> = {}): string =>
+		JSON.stringify({ ...JSON.parse(v4()), version: 6, ...patch })
+	const problemOf = (text: string): unknown =>
+		Reflect.get((captureThrow(() => parseAnyBackup(text)) as MessageError).params ?? {}, "problem")
+	const cardWith = (annualFee: unknown) => ({ ...(JSON.parse(v4()).cards[0] as object), annualFee })
+
+	test("a card's annual fee and a purchase's and line's merchant survive export and import (DD-237, DD-238)", async () => {
+		const repo = new InMemoryRepository()
+		const annualFee = {
+			amount: 50_000,
+			month: 3,
+			waive: {
+				rules: [
+					{ goal: "spend", target: 100_000, shop: "Central" },
+					{ goal: "times", target: 5, minEach: 100_000 },
+				],
+				match: "any",
+			},
+		}
+		const card = cardWith(annualFee)
+		const purchase = samplePurchase({ merchant: "Central" })
+		const list = samplePurchaseList({ lines: [{ cardId: "k1", amount: 1_000, merchant: "Central" }] })
+		const file = parseAnyBackup(v6({ cards: [card], purchases: [purchase], lists: [list] }))
+		await importBackup(repo, file)
+		const out = await exportBackup(repo, NOW)
+		expect(out.version).toBe(6)
+		expect(out.cards[0]?.annualFee).toEqual(annualFee)
+		expect(out.purchases).toEqual([purchase])
+		expect(out.lists).toEqual([list])
+	})
+
+	test("versions 3 to 6 are read", () => {
+		for (const text of [v3(), v4(), v6({ version: 5 }), v6()]) expect(parseAnyBackup(text).version).toBe(BACKUP_VERSION)
+	})
+
+	test.each([
+		["no amount", { month: 3 }],
+		["a zero amount", { amount: 0, month: 3 }],
+		["a month out of range", { amount: 100, month: 13 }],
+		["a waiver with no rules", { amount: 100, month: 3, waive: { rules: [], match: "all" } }],
+		[
+			"a waiver with a bad match",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "times", target: 1 }], match: "some" } },
+		],
+		[
+			"a rule with an unknown goal",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "visits", target: 1 }], match: "all" } },
+		],
+		[
+			"a rule with a zero target",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "times", target: 0 }], match: "all" } },
+		],
+		[
+			"a fractional target",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "spend", target: 1.5 }], match: "all" } },
+		],
+		[
+			"a blank shop",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "times", target: 1, shop: " " }], match: "all" } },
+		],
+		[
+			"a zero minimum",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "times", target: 1, minEach: 0 }], match: "all" } },
+		],
+		["rules that are not a list", { amount: 100, month: 3, waive: { rules: {}, match: "all" } }],
+		["not an object", 5],
+	])("a card's annual fee with %s is refused", (_, annualFee) => {
+		const text = v6({ cards: [cardWith(annualFee)] })
+		rejects(text, "backup.card", 1)
+		expect(problemOf(text)).toBe("backup.problem.badFee")
+	})
+
+	test("a purchase's merchant must be text", () => {
+		const text = v6({ purchases: [samplePurchase({ merchant: 5 as never })] })
+		rejects(text, "backup.purchase", 1)
+		expect(problemOf(text)).toBe("backup.problem.badMerchant")
+	})
+
+	test("a list line's merchant must be text", () => {
+		const text = v6({ lists: [samplePurchaseList({ lines: [{ cardId: "k1", amount: 1_000, merchant: "" }] })] })
+		rejects(text, "backup.list", 1)
+		expect(problemOf(text)).toBe("backup.problem.badMerchant")
 	})
 })

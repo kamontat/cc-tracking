@@ -51,6 +51,7 @@ export function saveReply(
 			note: line.note ?? "",
 			addedAt: opts.now,
 			listId: list.id,
+			...(line.merchant ? { merchant: line.merchant } : {}),
 		}
 		purchases.push(purchase)
 		const { actual: _actual, ...rest } = line
@@ -64,6 +65,7 @@ export function saveReply(
 				cardId: line.cardId,
 				amount: line.amount,
 				...(line.note ? { note: line.note } : {}),
+				...(line.merchant ? { merchant: line.merchant } : {}),
 			}),
 		)
 
@@ -98,7 +100,7 @@ export function mergeCandidates(list: PurchaseList, lists: PurchaseList[]): Purc
 
 /**
  * `into` with every order of `others` added: a card's orders stay together, cards in the order
- * first seen, and a card's blank draft line (no amount, no note) goes once it has a real order.
+ * first seen, and a card's blank draft line (no amount, note or shop) goes once it has a real order.
  * Merged waiting lists keep the earliest sent time. Saved lines keep their purchase
  * (`linkedLines`), a line whose purchase `into` already holds is left out (so a merge that
  * stopped can run again), and the merged list keeps `movedTo` only when every list with an
@@ -118,7 +120,7 @@ export function mergeLists(into: PurchaseList, others: PurchaseList[]): Purchase
 		}
 		byCard.set(line.cardId, [...(byCard.get(line.cardId) ?? []), line])
 	}
-	const blank = (line: ListLine) => line.amount === 0 && !line.note
+	const blank = (line: ListLine) => line.amount === 0 && !line.note && !line.merchant
 	const lines = [...byCard.values()].flatMap((orders) => {
 		const real = orders.filter((line) => !blank(line))
 		return real.length > 0 ? real : orders.slice(0, 1)
@@ -143,6 +145,7 @@ export function duplicateList(list: PurchaseList, opts: { id: string; date: Plai
 			cardId: line.cardId,
 			amount: line.amount,
 			...(line.note ? { note: line.note } : {}),
+			...(line.merchant ? { merchant: line.merchant } : {}),
 		})),
 	}
 }

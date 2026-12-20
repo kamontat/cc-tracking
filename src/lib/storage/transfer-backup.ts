@@ -29,8 +29,13 @@ import {
 	purchaseProblem,
 } from "#lib/storage/transfer"
 
-/** The version export writes: 5 adds a purchase's `listId` and a saved line's `purchaseId` (DD-225). */
-export const BACKUP_VERSION = 5
+/**
+ * The version export writes: 5 added a purchase's `listId` and a saved line's `purchaseId`
+ * (DD-225); 6 adds a card's `annualFee` and a purchase's and line's `merchant` (DD-237, DD-238).
+ */
+export const BACKUP_VERSION = 6
+/** The version before the annual fee, still read as it is. */
+const BACKUP_LINKS = 5
 /** The version that first carried the owners (RD-30). */
 const BACKUP_OWNERS = 4
 /** The oldest version restore still reads (DD-202). */
@@ -40,7 +45,7 @@ const BACKUP_OLDEST = 3
 const startingOwners = (): OwnerRecord[] => DEFAULT_OWNERS.map((owner) => ({ ...owner }))
 
 export type Backup = {
-	version: 5
+	version: 6
 	exportedAt: string
 	limitGroups: LimitGroup[]
 	cards: Card[]
@@ -110,6 +115,34 @@ const isPositiveAmount = (value: unknown): boolean => isInteger(value) && value 
 const inRange = (value: unknown, low: number, high: number): boolean =>
 	isInteger(value) && value >= low && value <= high
 
+/** A shop name: text with something in it besides spaces (DD-238). */
+const isMerchant = (value: unknown): boolean => typeof value === "string" && value.trim() !== ""
+
+/** Whether a card's `annualFee`, when present, is one the card form could have saved (DD-237). */
+function feeProblem(fee: unknown): MessageKey | null {
+	if (fee === undefined) return null
+	if (!isPlainObject(fee)) return "backup.problem.badFee"
+	if (!isPositiveAmount(prop(fee, "amount")) || !inRange(prop(fee, "month"), 1, 12)) return "backup.problem.badFee"
+	const waive = prop(fee, "waive")
+	if (waive === undefined) return null
+	if (!isPlainObject(waive)) return "backup.problem.badFee"
+	const match = prop(waive, "match")
+	if (match !== "all" && match !== "any") return "backup.problem.badFee"
+	const rules = prop(waive, "rules")
+	if (!isList(rules) || rules.length === 0) return "backup.problem.badFee"
+	for (const rule of rules) {
+		if (!isPlainObject(rule)) return "backup.problem.badFee"
+		const goal = prop(rule, "goal")
+		if (goal !== "times" && goal !== "spend") return "backup.problem.badFee"
+		if (!isPositiveAmount(prop(rule, "target"))) return "backup.problem.badFee"
+		const shop = prop(rule, "shop")
+		if (shop !== undefined && !isMerchant(shop)) return "backup.problem.badFee"
+		const minEach = prop(rule, "minEach")
+		if (minEach !== undefined && !isPositiveAmount(minEach)) return "backup.problem.badFee"
+	}
+	return null
+}
+
 /** DR-25 and DR-26, checked once the card's shape is known to be sound. */
 function cardRangeProblem(card: Record<string, unknown>): MessageKey | null {
 	if (!/^\d{4}$/.test(String(prop(card, "last4")))) return "backup.problem.badLast4"
@@ -138,7 +171,7 @@ const cardAllProblem =
 		const group = prop(card, "limitGroupId")
 		if (group === undefined || group === "") return "backup.problem.missingLimitGroup"
 		if (typeof group !== "string" || !groupIds.has(group)) return "backup.problem.unknownLimitGroup"
-		return cardRangeProblem(card)
+		return cardRangeProblem(card) ?? feeProblem(prop(card, "annualFee"))
 	}
 
 function purchaseAllProblem(value: unknown): MessageKey | null {
@@ -146,6 +179,8 @@ function purchaseAllProblem(value: unknown): MessageKey | null {
 	if (problem) return problem
 	const listId = prop(value as Record<string, unknown>, "listId")
 	if (listId !== undefined && !isNonEmptyString(listId)) return "backup.problem.badListId"
+	const merchant = prop(value as Record<string, unknown>, "merchant")
+	if (merchant !== undefined && !isMerchant(merchant)) return "backup.problem.badMerchant"
 	return isPositiveAmount(prop(value as Record<string, unknown>, "amount")) ? null : "backup.problem.badAmountRange"
 }
 
@@ -203,6 +238,8 @@ function listProblem(value: unknown): MessageKey | null {
 		if (note !== undefined && typeof note !== "string") return "backup.problem.badNote"
 		const purchaseId = prop(line, "purchaseId")
 		if (purchaseId !== undefined && !isNonEmptyString(purchaseId)) return "backup.problem.badPurchaseId"
+		const merchant = prop(line, "merchant")
+		if (merchant !== undefined && !isMerchant(merchant)) return "backup.problem.badMerchant"
 	}
 	return null
 }
@@ -238,10 +275,10 @@ function trimmedNote<T extends { note?: string }>(record: T): T {
 }
 
 /**
- * Reads a version 3, 4 or 5 file as version 5, rejecting the whole file before anything is
+ * Reads a version 3, 4, 5 or 6 file as version 6, rejecting the whole file before anything is
  * written when any record breaks a shape or range rule (RD-06). Any other version, the
  * retired versions 1 and 2 included, is rejected as one this app does not read. A file's cards
- * must each name one of its own locations. A version 4 or 5 file's groups and supplementary cards
+ * must each name one of its own locations. A version 4, 5 or 6 file's groups and supplementary cards
  * must each name one of its own owners; a version 3 file keeps the closed set of owners and
  * carries the starting three (DC-06).
  */
@@ -259,7 +296,12 @@ export function parseAnyBackup(text: string): Backup {
 	const version = prop(value, "version")
 	// With no version at all it is some other JSON, not a backup of a version this app skips.
 	if (version === undefined) throw new MessageError("backup.unreadable")
-	if (version !== BACKUP_OLDEST && version !== BACKUP_OWNERS && version !== BACKUP_VERSION) {
+	if (
+		version !== BACKUP_OLDEST &&
+		version !== BACKUP_OWNERS &&
+		version !== BACKUP_LINKS &&
+		version !== BACKUP_VERSION
+	) {
 		throw new MessageError("backup.version", {
 			found: JSON.stringify(version),
 			oldest: BACKUP_OLDEST,

@@ -641,7 +641,7 @@ test.each([1, 2])("a version %i file is refused as unsupported, and nothing is w
 	)
 
 	expect(flat(restoreSheet(root)?.querySelector('[role="alert"]'))).toContain(
-		`This backup is version ${version}, but this app reads versions 3–5.`,
+		`This backup is version ${version}, but this app reads versions 3–6.`,
 	)
 	expect(await repo.listCards()).toEqual([])
 	expect(await repo.listCardPayments("k1")).toEqual([])

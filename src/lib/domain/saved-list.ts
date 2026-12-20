@@ -32,7 +32,7 @@ export function listPurchasesOf(list: PurchaseList, purchases: readonly Purchase
 
 /**
  * Every list as it reads: a saved list's made line takes its purchase's card, amount (`actual`,
- * when not the planned one), note and, when it differs from the list's, its date (`on`). A made
+ * when not the planned one), note, shop and, when it differs from the list's, its date (`on`). A made
  * line whose purchase is gone is marked `gone` and keeps the `actual` it cost. Other lists, and
  * lines with no link, are as stored.
  */
@@ -45,12 +45,13 @@ export function liveLists(lists: readonly PurchaseList[], purchases: readonly Pu
 			if (!line.made || !line.purchaseId) return line
 			const purchase = byId.get(`${list.id}/${line.purchaseId}`)
 			if (!purchase) return { ...line, gone: true }
-			const { actual: _actual, note: _note, ...rest } = line
+			const { actual: _actual, note: _note, merchant: _merchant, ...rest } = line
 			return {
 				...rest,
 				cardId: purchase.cardId,
 				...(purchase.amount !== line.amount ? { actual: purchase.amount } : {}),
 				...(purchase.note ? { note: purchase.note } : {}),
+				...(purchase.merchant ? { merchant: purchase.merchant } : {}),
 				...(purchase.date !== list.date ? { on: purchase.date } : {}),
 			}
 		})

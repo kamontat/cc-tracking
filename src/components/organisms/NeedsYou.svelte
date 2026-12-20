@@ -13,7 +13,9 @@
 	import { formatAmount, MINUS } from "#lib/domain/money"
 	import { listTotal } from "#lib/domain/purchase-list"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
+	import { cardOwnerName } from "#lib/ui/card-label"
 	import { PAST_TODAY } from "#lib/ui/cycle-line"
+	import { ruleWords } from "#lib/ui/fee-words"
 	import { OpenRows } from "#lib/ui/open-row.svelte"
 	import {
 		draftText,
@@ -37,7 +39,10 @@
 	 * up to today, *Pay* the amount left (`onpay`, the card's panel on its pay form) and *Open card*
 	 * (`onopencard`, the card's panel); a plan *Paid* (`onmarkpaid`) and a two-step *Delete*
 	 * (`ondeletepayment`). A waiting list or a draft opens the list's panel (`onopenlist`), which
-	 * holds its lines and its actions; the open list's row is marked (`current`). Home writes them.
+	 * holds its lines and its actions; the open list's row is marked (`current`). An annual fee
+	 * still to waive (DD-237), last, is an amber row naming the card, the fee and the days left,
+	 * with the conditions not met yet under it; it opens the card's panel (`onopencard`). Home
+	 * writes them.
 	 */
 	interface Props {
 		items?: NeedsItem[]
@@ -57,7 +62,7 @@
 		ondeletepayment?: ((payment: CardPayment) => void) | undefined
 		/** A waiting list's or a draft's row: open the list's panel. */
 		onopenlist?: ((list: PurchaseList) => void) | undefined
-		/** *Open card* on an overdue bill: open the card's panel. */
+		/** *Open card* on an overdue bill, or an annual fee's row: open the card's panel. */
 		onopencard?: ((id: string) => void) | undefined
 		/** *Pay* on an overdue bill: the card's panel on its pay form, with `amount` (satang) filled in. */
 		onpay?: ((card: Card, amount: number) => void) | undefined
@@ -101,6 +106,8 @@
 				return `due:${item.card.id}`
 			case "planned":
 				return `plan:${item.payment.cardId}:${item.payment.id}`
+			case "fee":
+				return `fee:${item.card.id}`
 			default:
 				return `list:${item.list.id}`
 		}
@@ -137,7 +144,25 @@
 		return { text: `${total > 0 ? MINUS : ""}${formatAmount(total)}`, tone: "muted" as const }
 	}
 
-	const wordsOf = (item: NeedsItem): Words => {
+	/** An annual fee's row: the card, the fee and the days left; under it, each rule not met yet. */
+	const feeWords = (item: NeedsItem & { kind: "fee" }) => {
+		void lang
+		const { card, progress } = item
+		const name = cardOwnerName(card.id, card, groups, owners)
+		const amount = formatAmount(progress.fee.amount)
+		const missing: string[] = []
+		for (const rule of progress.rules) if (!rule.met) missing.push(ruleWords(rule))
+		return {
+			title: progress.year.billing
+				? t("home.fee.left.charged", { name, amount })
+				: progress.daysLeft === 1
+					? t("home.fee.left.day", { name, amount })
+					: t("home.fee.left.days", { name, amount, days: progress.daysLeft }),
+			subtitle: missing.join(" · "),
+		}
+	}
+
+	const wordsOf = (item: Exclude<NeedsItem, { kind: "fee" }>): Words => {
 		void lang
 		switch (item.kind) {
 			case "waiting":
@@ -201,8 +226,17 @@
 		<div class="row-panel panel" id="needs-list">
 			{#each items as item (rowId(item))}
 				{@const id = rowId(item)}
-				{@const words = wordsOf(item)}
-				{#if item.kind === "waiting" || item.kind === "draft"}
+				{#if item.kind === "fee"}
+					{@const fee = feeWords(item)}
+					{@const feeCard = item.card}
+					<ActionRow
+						kind="fee"
+						title={fee.title}
+						subtitle={fee.subtitle}
+						{id}
+						onopen={() => onopencard?.(feeCard.id)} />
+				{:else if item.kind === "waiting" || item.kind === "draft"}
+					{@const words = wordsOf(item)}
 					{@const list = item.list}
 					<ActionRow
 						kind={words.kind}
@@ -213,6 +247,7 @@
 						current={current === list.id}
 						onopen={() => onopenlist?.(list)} />
 				{:else}
+					{@const words = wordsOf(item)}
 					<ActionRow
 						kind={words.kind}
 						title={words.title}
@@ -276,6 +311,8 @@
 		overflow: clip;
 		box-shadow: var(--cc-shadow-sm);
 	}
+
+	/* An annual fee's icon tile, the size of the row's own kind tile, in the warning tone. */
 
 	.needs .note {
 		padding: var(--cc-space-3) var(--cc-space-4);
