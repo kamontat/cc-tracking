@@ -575,6 +575,9 @@ describe("the annual fee section (DD-235)", () => {
 		await settle()
 	}
 
+	const add = (kind: string) => press(`[data-action="add-condition"][data-kind="${kind}"]`)
+	const remove = (kind: string) => press(`[data-condition="${kind}"] [data-action="remove-condition"]`)
+
 	const ready = async () => {
 		const shown = await show()
 		await fillCard()
@@ -611,9 +614,14 @@ describe("the annual fee section (DD-235)", () => {
 		expect(options[1]?.value).toBe("1")
 		expect(options[1]?.textContent?.trim()).toBe("January")
 		expect(options[12]?.textContent?.trim()).toBe("December")
-		expect($('input[type="checkbox"][name="feeTimesOn"]')).not.toBeNull()
+		expect($('input[type="checkbox"][name="feeTimesOn"]')).toBeNull()
 		expect($('[name="feeTimes"]')).toBeNull()
+		expect($("[data-condition]")).toBeNull()
 		expect($("[data-match]")).toBeNull()
+		expect(text()).toContain("No condition yet, so the fee can't be waived.")
+		const adds = [...document.body.querySelectorAll('[data-action="add-condition"]')]
+		expect(adds.map((b) => b.getAttribute("data-kind"))).toEqual(["times", "spend", "merchants"])
+		expect(adds.map((b) => b.getAttribute("data-variant"))).toEqual(["quiet", "quiet", "quiet"])
 	})
 
 	test("a fee with no condition saves as one that can't be waived", async () => {
@@ -634,21 +642,27 @@ describe("the annual fee section (DD-235)", () => {
 		expect(text()).toContain("Choose the month the fee is billed in.")
 	})
 
-	test("each condition shows its field when ticked; two or more show Needs, and the card carries them", async () => {
+	test("each condition added joins the list with its field, leaves the add choices; two or more show Needs, and the card carries them", async () => {
 		const { saves } = await ready()
 		await tick("feeOn")
 		await fill("feeAmount", "2000")
 		await fill("feeMonth", "11")
-		await tick("feeTimesOn")
-		expect($('[name="feeTimes"]')?.getAttribute("type")).toBe("number")
+		await add("times")
+		expect($('[data-condition="times"] [name="feeTimes"]')?.getAttribute("type")).toBe("number")
+		expect($('[data-action="add-condition"][data-kind="times"]')).toBeNull()
+		expect(text()).not.toContain("No condition yet")
 		await fill("feeTimes", "12")
 		expect($("[data-match]")).toBeNull()
-		await tick("feeSpendOn")
+		await add("spend")
 		await fill("feeSpend", "50000")
 		expect($('[data-match="all"]')?.getAttribute("aria-pressed")).toBe("true")
 		await press('[data-match="any"]')
 		expect($('[data-match="any"]')?.getAttribute("aria-pressed")).toBe("true")
-		await tick("feeMerchantsOn")
+		await add("merchants")
+		expect($('[data-action="add-condition"]')).toBeNull()
+		expect(
+			[...document.body.querySelectorAll("[data-condition]")].map((c) => c.getAttribute("data-condition")),
+		).toEqual(["times", "spend", "merchants"])
 		const first = $<HTMLInputElement>('[name="feeMerchant"]')
 		expect(first?.getAttribute("aria-label")).toBe("Shop 1")
 		expect($('[data-action="remove-merchant"]')).toBeNull()
@@ -677,7 +691,7 @@ describe("the annual fee section (DD-235)", () => {
 	test("removing a shop drops its row", async () => {
 		await show()
 		await tick("feeOn")
-		await tick("feeMerchantsOn")
+		await add("merchants")
 		await fill("feeMerchant", "Lazada")
 		await press('[data-action="add-merchant"]')
 		const second = document.body.querySelectorAll<HTMLInputElement>('[name="feeMerchant"]')[1] as HTMLInputElement
@@ -690,19 +704,23 @@ describe("the annual fee section (DD-235)", () => {
 		expect($('[data-action="remove-merchant"]')).toBeNull()
 	})
 
-	test("a condition turned off is left out of the card, and keeps what was typed for when it is back", async () => {
+	test("a removed condition leaves the list and the card, comes back blank, and is offered again", async () => {
 		const { saves } = await ready()
 		await tick("feeOn")
 		await fill("feeAmount", "2000")
 		await fill("feeMonth", "11")
-		await tick("feeTimesOn")
+		await add("times")
 		await fill("feeTimes", "12")
-		await tick("feeTimesOn", false)
+		const button = $('[data-condition="times"] [data-action="remove-condition"]')
+		expect(button?.getAttribute("aria-label")).toBe("Remove Used enough times")
+		expect(button?.getAttribute("data-variant")).toBe("quiet")
+		await remove("times")
 		expect($('[name="feeTimes"]')).toBeNull()
+		expect($('[data-action="add-condition"][data-kind="times"]')).not.toBeNull()
 		await submit()
 		expect(saves[0]?.annualFee).toEqual({ amount: 200_000, month: 11 })
-		await tick("feeTimesOn")
-		expect($<HTMLInputElement>('[name="feeTimes"]')?.value).toBe("12")
+		await add("times")
+		expect($<HTMLInputElement>('[name="feeTimes"]')?.value).toBe("")
 	})
 
 	test("an edit opens on the card's stored fee", async () => {
@@ -713,7 +731,8 @@ describe("the annual fee section (DD-235)", () => {
 		expect($<HTMLInputElement>('[name="feeAmount"]')?.value).toBe("1500")
 		expect($<HTMLSelectElement>('[name="feeMonth"]')?.value).toBe("4")
 		expect($<HTMLInputElement>('[name="feeTimes"]')?.value).toBe("6")
-		expect($<HTMLInputElement>('[name="feeSpendOn"]')?.checked).toBe(false)
+		expect($('[data-condition="spend"]')).toBeNull()
+		expect($('[data-action="add-condition"][data-kind="spend"]')).not.toBeNull()
 		expect($<HTMLInputElement>('[name="feeMerchant"]')?.value).toBe("Lazada")
 		expect($('[data-match="all"]')?.getAttribute("aria-pressed")).toBe("true")
 	})
