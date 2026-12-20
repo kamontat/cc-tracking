@@ -376,8 +376,24 @@ test("Home's two-column grid is gone from app.css: each tab has the screen to it
 test("an annual fee still to waive, ending within 60 days, needs you; its row opens the card (DD-235)", async () => {
 	const repo = new InMemoryRepository()
 	await seed(repo)
-	await repo.saveCard(card("A", { annualFee: { amount: 5_000_00, month: 12, waive: { times: 12, match: "all" } } }))
-	await repo.saveCard(card("B", { annualFee: { amount: 5_000_00, month: 2, waive: { times: 12, match: "all" } } }))
+	await repo.saveCard(
+		card("A", {
+			annualFee: {
+				amount: 5_000_00,
+				month: 12,
+				waive: { rules: [{ goal: "times" as const, target: 12 }], match: "all" },
+			},
+		}),
+	)
+	await repo.saveCard(
+		card("B", {
+			annualFee: {
+				amount: 5_000_00,
+				month: 2,
+				waive: { rules: [{ goal: "times" as const, target: 12 }], match: "all" },
+			},
+		}),
+	)
 	await repo.savePurchase({ id: "p1", cardId: "A", date: "2026-10-20", amount: 1_000_00, note: "" })
 	const { history } = await setup(repo, { seeded: true })
 	expect(needsRows()).toEqual(["fee:A"])

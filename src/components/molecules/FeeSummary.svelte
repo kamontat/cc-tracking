@@ -9,13 +9,14 @@
 	import { displayDate, monthName } from "#lib/domain/date"
 	import { formatAmount } from "#lib/domain/money"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
+	import { ruleWords } from "#lib/ui/fee-words"
 
 	/**
 	 * A card's annual fee summed up (DD-235): the amount and the month it is billed in, with a tag
 	 * for where it stands (waived, not yet, can't be, or charged this month when the year ended
 	 * unmet); the fee year, with the days left while a waiver is still to meet; and while it can be
-	 * waived, one row per condition (times, spend, shops), each tagged met or not in words and
-	 * colour (UI-07), times and spend with a thin bar of how far along.
+	 * waived, one row per rule (`ruleWords`), each tagged met or not in words and colour (UI-07),
+	 * with a thin bar of how far along.
 	 */
 	interface Props {
 		progress: FeeProgress
@@ -55,36 +56,18 @@
 		return `${span} · ${left}`
 	})
 
-	type Row = { condition: "times" | "spend" | "merchants"; text: string; met: boolean; share?: number }
+	type Row = { goal: "times" | "spend"; text: string; met: boolean; share: number }
 
 	const share = (done: number, need: number) => (need > 0 ? Math.min(100, Math.max(0, (done / need) * 100)) : 100)
 
 	const rows = $derived.by((): Row[] => {
-		const list: Row[] = []
-		const { times, spend, merchants } = progress
-		if (times)
-			list.push({
-				condition: "times",
-				text: tr("fee.times", { done: times.done, need: times.need }),
-				met: times.met,
-				share: share(times.done, times.need),
-			})
-		if (spend)
-			list.push({
-				condition: "spend",
-				text: tr("fee.spend", { done: formatAmount(spend.done), need: formatAmount(spend.need) }),
-				met: spend.met,
-				share: share(spend.done, spend.need),
-			})
-		if (merchants)
-			list.push({
-				condition: "merchants",
-				text: merchants.met
-					? tr("fee.merchants.used", { names: merchants.used.join(", ") })
-					: tr("fee.merchants.none", { names: merchants.names.join(", ") }),
-				met: merchants.met,
-			})
-		return list
+		void lang
+		return progress.rules.map((rule) => ({
+			goal: rule.rule.goal,
+			text: ruleWords(rule),
+			met: rule.met,
+			share: share(rule.done, rule.rule.target),
+		}))
 	})
 
 	const TAG_KEYS: Record<Tag, MessageKey> = {
@@ -114,19 +97,17 @@
 			</p>
 		{/if}
 		<ul class="row-panel fee-summary__rows">
-			{#each rows as row (row.condition)}
-				<li data-condition={row.condition}>
+			{#each rows as row, index (index)}
+				<li data-rule={index} data-goal={row.goal}>
 					<span class="fee-summary__line">
 						<span class="fee-summary__what">{row.text}</span>
 						<span class="fee-summary__tag" data-met={row.met ? "true" : "false"}>
 							{tr(row.met ? "fee.condition.met" : "fee.condition.notMet")}
 						</span>
 					</span>
-					{#if row.share !== undefined}
-						<span class="fee-summary__bar" data-met={row.met ? "true" : "false"} role="presentation">
-							<span style:inline-size="{row.share}%"></span>
-						</span>
-					{/if}
+					<span class="fee-summary__bar" data-met={row.met ? "true" : "false"} role="presentation">
+						<span style:inline-size="{row.share}%"></span>
+					</span>
 				</li>
 			{/each}
 		</ul>

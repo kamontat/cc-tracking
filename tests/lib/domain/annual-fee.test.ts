@@ -1,4 +1,4 @@
-import type { AnnualFee, Card, Purchase } from "#lib/domain/types"
+import type { AnnualFee, Card, FeeRule, Purchase } from "#lib/domain/types"
 
 import { describe, expect, test } from "vitest"
 
@@ -8,7 +8,7 @@ import {
 	feeYear,
 	isFeeMerchant,
 	merchantsOf,
-	normalizeMerchants,
+	ruleCounts,
 	sameMerchant,
 } from "#lib/domain/annual-fee"
 
@@ -21,6 +21,12 @@ const card = (annualFee?: AnnualFee): Card => ({
 	archived: false,
 	limitGroupId: "g1",
 	...(annualFee ? { annualFee } : {}),
+})
+
+const fee = (rules: FeeRule[], match: "all" | "any" = "all"): AnnualFee => ({
+	amount: 50_000,
+	month: 3,
+	waive: { rules, match },
 })
 
 let n = 0
@@ -66,6 +72,34 @@ describe("feeYear", () => {
 	})
 })
 
+describe("ruleCounts", () => {
+	const mine = [
+		purchase("2026-04-01", 50_000, "Central"),
+		purchase("2026-04-02", 200_000, "central "),
+		purchase("2026-04-03", 150_000, "Shell"),
+		purchase("2026-04-04", 90_000),
+	]
+
+	test("with no shop and no minimum every purchase counts", () => {
+		expect(ruleCounts({ goal: "times", target: 10 }, mine)).toEqual({ count: 4, total: 490_000 })
+	})
+
+	test("a shop counts only purchases there, in any case and spacing", () => {
+		expect(ruleCounts({ goal: "spend", target: 1, shop: "Central" }, mine)).toEqual({ count: 2, total: 250_000 })
+	})
+
+	test("each at least counts only purchases of that much or more", () => {
+		expect(ruleCounts({ goal: "times", target: 1, minEach: 100_000 }, mine)).toEqual({ count: 2, total: 350_000 })
+	})
+
+	test("a shop and a minimum both apply", () => {
+		expect(ruleCounts({ goal: "times", target: 1, shop: "Central", minEach: 100_000 }, mine)).toEqual({
+			count: 1,
+			total: 200_000,
+		})
+	})
+})
+
 describe("feeProgress", () => {
 	test("a card with no fee has none", () => {
 		expect(feeProgress(card(), [], "2026-06-01")).toBeNull()
@@ -73,52 +107,64 @@ describe("feeProgress", () => {
 
 	test("a fee with no waiver can't be waived", () => {
 		const progress = feeProgress(card({ amount: 50_000, month: 3 }), [], "2026-06-01")
-		expect(progress).toMatchObject({ waivable: false, met: false })
+		expect(progress).toMatchObject({ waivable: false, met: false, rules: [] })
 		expect(feeState(progress)).toBe("fixed")
 	})
 
-	test("counts this card's purchases inside the fee year only", () => {
-		const fee: AnnualFee = { amount: 50_000, month: 3, waive: { times: 3, spend: 1_000_000, match: "all" } }
+	test("spend ฿10,000: this card's purchases inside the fee year only", () => {
 		const purchases = [
 			purchase("2026-02-28", 900_000), // previous year
 			purchase("2026-03-01", 200_000),
 			purchase("2026-05-20", 300_000),
 			purchase("2026-05-21", 100_000, undefined, "6"), // another card
 		]
-		const progress = feeProgress(card(fee), purchases, "2026-06-01")
-		expect(progress?.times).toEqual({ done: 2, need: 3, met: false })
-		expect(progress?.spend).toEqual({ done: 500_000, need: 1_000_000, met: false })
+		const progress = feeProgress(card(fee([{ goal: "spend", target: 1_000_000 }])), purchases, "2026-06-01")
+		expect(progress?.rules).toEqual([
+			{ rule: { goal: "spend", target: 1_000_000 }, count: 2, total: 500_000, done: 500_000, met: false },
+		])
 		expect(progress?.met).toBe(false)
 		expect(feeState(progress)).toBe("pending")
 	})
 
-	test("all: every condition must be met", () => {
-		const fee: AnnualFee = { amount: 50_000, month: 3, waive: { times: 1, spend: 1_000_000, match: "all" } }
-		const progress = feeProgress(card(fee), [purchase("2026-04-01", 10_000)], "2026-06-01")
-		expect(progress?.times?.met).toBe(true)
-		expect(progress?.met).toBe(false)
-	})
-
-	test("any: one condition met is enough", () => {
-		const fee: AnnualFee = { amount: 50_000, month: 3, waive: { times: 1, spend: 1_000_000, match: "any" } }
-		const progress = feeProgress(card(fee), [purchase("2026-04-01", 10_000)], "2026-06-01")
-		expect(progress?.met).toBe(true)
+	test("10 times, any amount", () => {
+		const purchases = Array.from({ length: 10 }, (_, i) => purchase(`2026-04-${String(i + 1).padStart(2, "0")}`, 100))
+		const progress = feeProgress(card(fee([{ goal: "times", target: 10 }])), purchases, "2026-06-01")
+		expect(progress?.rules[0]).toMatchObject({ done: 10, met: true })
 		expect(feeState(progress)).toBe("met")
 	})
 
-	test("merchants: met once a purchase is made at any of them, ignoring case and spaces", () => {
-		const fee: AnnualFee = { amount: 50_000, month: 3, waive: { merchants: ["Central", "Shell"], match: "all" } }
-		const none = feeProgress(card(fee), [purchase("2026-04-01", 10_000, "Lotus")], "2026-06-01")
-		expect(none?.merchants).toEqual({ names: ["Central", "Shell"], used: [], met: false })
-		const some = feeProgress(card(fee), [purchase("2026-04-01", 10_000, " shell ")], "2026-06-01")
-		expect(some?.merchants).toEqual({ names: ["Central", "Shell"], used: ["Shell"], met: true })
-		expect(some?.met).toBe(true)
+	test("5 times at ฿1,000 or more each", () => {
+		const rule: FeeRule = { goal: "times", target: 5, minEach: 100_000 }
+		const purchases = [
+			...Array.from({ length: 4 }, () => purchase("2026-04-01", 100_000)),
+			...Array.from({ length: 3 }, () => purchase("2026-04-02", 99_999)),
+		]
+		expect(feeProgress(card(fee([rule])), purchases, "2026-06-01")?.rules[0]).toMatchObject({ done: 4, met: false })
+	})
+
+	test("฿1,000 at shop A, or 10 times at shop B: one is enough with any", () => {
+		const rules: FeeRule[] = [
+			{ goal: "spend", target: 100_000, shop: "A" },
+			{ goal: "times", target: 10, shop: "B" },
+		]
+		const purchases = [
+			purchase("2026-04-01", 60_000, "A"),
+			purchase("2026-04-02", 50_000, "A"),
+			purchase("2026-04-03", 1, "B"),
+		]
+		const any = feeProgress(card(fee(rules, "any")), purchases, "2026-06-01")
+		expect(any?.rules.map((r) => [r.done, r.met])).toEqual([
+			[110_000, true],
+			[1, false],
+		])
+		expect(any?.met).toBe(true)
+		expect(feeProgress(card(fee(rules, "all")), purchases, "2026-06-01")?.met).toBe(false)
 	})
 
 	test("days left counts to the year's last day, 0 while billing", () => {
-		const fee: AnnualFee = { amount: 50_000, month: 3, waive: { times: 1, match: "all" } }
-		expect(feeProgress(card(fee), [], "2026-02-20")?.daysLeft).toBe(8)
-		expect(feeProgress(card(fee), [], "2026-03-05")?.daysLeft).toBe(0)
+		const f = fee([{ goal: "times", target: 1 }])
+		expect(feeProgress(card(f), [], "2026-02-20")?.daysLeft).toBe(8)
+		expect(feeProgress(card(f), [], "2026-03-05")?.daysLeft).toBe(0)
 	})
 })
 
@@ -128,19 +174,23 @@ describe("merchants", () => {
 		expect(sameMerchant("Central", "Shell")).toBe(false)
 	})
 
-	test("merchantsOf lists a card's waiver merchants, none without one", () => {
+	test("merchantsOf lists the shops a card's rules name, once each in rule order; none without", () => {
 		expect(merchantsOf(card())).toEqual([])
-		expect(merchantsOf(card({ amount: 1, month: 1, waive: { merchants: ["Shell"], match: "all" } }))).toEqual(["Shell"])
+		const c = card(
+			fee([
+				{ goal: "spend", target: 1, shop: "Shell" },
+				{ goal: "times", target: 1 },
+				{ goal: "times", target: 2, shop: "shell" },
+				{ goal: "times", target: 3, shop: "Central" },
+			]),
+		)
+		expect(merchantsOf(c)).toEqual(["Shell", "Central"])
 	})
 
-	test("isFeeMerchant matches one of the card's merchants", () => {
-		const c = card({ amount: 1, month: 1, waive: { merchants: ["Shell"], match: "all" } })
+	test("isFeeMerchant matches one of the card's shops", () => {
+		const c = card(fee([{ goal: "times", target: 1, shop: "Shell" }]))
 		expect(isFeeMerchant(c, "shell")).toBe(true)
 		expect(isFeeMerchant(c, "Lotus")).toBe(false)
 		expect(isFeeMerchant(c, undefined)).toBe(false)
-	})
-
-	test("normalizeMerchants trims, drops blanks and repeats, keeping the first spelling", () => {
-		expect(normalizeMerchants([" Central ", "", "central", "Shell"])).toEqual(["Central", "Shell"])
 	})
 })

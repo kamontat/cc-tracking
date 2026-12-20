@@ -88,7 +88,17 @@ test("the look is drawn with the cc tokens only", async () => {
 
 const shopCard: Card = {
 	...card,
-	annualFee: { amount: 3_000_00, month: 3, waive: { merchants: ["Big C", "Lotus's"], match: "any" } },
+	annualFee: {
+		amount: 3_000_00,
+		month: 3,
+		waive: {
+			rules: [
+				{ goal: "times" as const, target: 1, shop: "Big C" },
+				{ goal: "times" as const, target: 1, shop: "Lotus's" },
+			],
+			match: "any",
+		},
+	},
 }
 
 const submit = () => $("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))

@@ -435,7 +435,7 @@ describe("the annual fee (DD-235)", () => {
 		const repo = await stocked()
 		// A year-long waiver window that started at least 11 months ago, so yesterday counts.
 		const month = Number(today().slice(5, 7))
-		const waive = { times: 1, match: "all" as const }
+		const waive = { rules: [{ goal: "times" as const, target: 1 }], match: "all" as const }
 		await repo.saveCard({ ...card, annualFee: { amount: 100_000, month: month === 12 ? 1 : month + 1, waive } })
 		await show(repo)
 		expect(feeSection()?.querySelector("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("pending")
@@ -448,6 +448,6 @@ describe("the annual fee (DD-235)", () => {
 		await show(repo)
 		const section = feeSection()
 		expect(section?.querySelector("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("met")
-		expect(section?.querySelector('[data-condition="times"]')).not.toBeNull()
+		expect(section?.querySelector('[data-rule="0"]')).not.toBeNull()
 	})
 })

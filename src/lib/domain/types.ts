@@ -41,16 +41,23 @@ export type Card = {
 export type FeeMatch = "all" | "any"
 
 /**
- * What the bank asks for in a fee year to waive the annual fee. Each condition is on while its
- * field is present: at least `times` purchases, at least `spend` satang, or at least one purchase
- * at one of `merchants`. At least one is present.
+ * One way to earn the waiver in a fee year: purchases counted (`times`) or summed (`spend`) up to
+ * `target`, counting only those at `shop` when set, and only those of at least `minEach` satang
+ * when set.
  */
+export type FeeRule = {
+	goal: "times" | "spend"
+	/** A whole number of purchases, or satang, above zero. */
+	target: number
+	/** A shop name as typed, trimmed; absent means any shop. */
+	shop?: string
+	/** Satang a purchase must reach to count; absent means any amount. */
+	minEach?: number
+}
+
+/** What the bank asks for to waive the annual fee: at least one rule, all or any of them met. */
 export type FeeWaiver = {
-	times?: number
-	/** Satang, a positive integer. */
-	spend?: number
-	/** Shop names as typed, trimmed, without repeats (any case). */
-	merchants?: string[]
+	rules: FeeRule[]
 	match: FeeMatch
 }
 

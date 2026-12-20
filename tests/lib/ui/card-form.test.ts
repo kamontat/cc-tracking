@@ -2,7 +2,15 @@ import type { Card, LimitGroup, LocationRecord } from "#lib/domain/types"
 
 import { describe, expect, test } from "vitest"
 
-import { type CardDraft, draftOf, type FeeDraft, keptIn, readCardDraft } from "#lib/ui/card-form"
+import {
+	blankRule,
+	type CardDraft,
+	draftOf,
+	type FeeDraft,
+	keptIn,
+	type RuleDraft,
+	readCardDraft,
+} from "#lib/ui/card-form"
 
 const groups: LimitGroup[] = [{ id: "pool", name: "KBank account", limit: 500_000 }]
 
@@ -172,30 +180,30 @@ describe("annual fee (DD-235)", () => {
 		month: "3",
 		...extra,
 	})
+	const rule = (extra: Partial<RuleDraft> = {}): RuleDraft => ({ ...blankRule(), ...extra })
 	const read = (extra: Partial<FeeDraft>) => readCardDraft(valid({ fee: fee(extra) }), null, groups, places)
 
-	test("a new card has no fee, every condition off, all to be met", () => {
-		expect(draftOf(null).fee).toEqual({
-			on: false,
-			amount: "",
-			month: "",
-			timesOn: false,
-			times: "",
-			spendOn: false,
-			spend: "",
-			merchantsOn: false,
-			merchants: [""],
-			match: "all",
-		})
+	test("a new card has no fee and no rule, all to be met", () => {
+		expect(draftOf(null).fee).toEqual({ on: false, amount: "", month: "", rules: [], match: "all" })
 	})
 
-	test("a stored fee fills the draft", () => {
+	test("a blank rule counts times, with no shop and no minimum", () => {
+		expect(blankRule()).toEqual({ goal: "times", target: "", shop: "", minEach: "" })
+	})
+
+	test("a stored fee fills the draft, a rule per rule", () => {
 		const draft = draftOf(
 			stored({
 				annualFee: {
 					amount: 50_000,
 					month: 3,
-					waive: { times: 12, spend: 10_000_000, merchants: ["Central"], match: "any" },
+					waive: {
+						rules: [
+							{ goal: "spend", target: 100_000, shop: "Central" },
+							{ goal: "times", target: 5, minEach: 100_000 },
+						],
+						match: "any",
+					},
 				},
 			}),
 		)
@@ -203,47 +211,52 @@ describe("annual fee (DD-235)", () => {
 			on: true,
 			amount: "500",
 			month: "3",
-			timesOn: true,
-			times: "12",
-			spendOn: true,
-			spend: "100000",
-			merchantsOn: true,
-			merchants: ["Central"],
+			rules: [
+				{ goal: "spend", target: "1000", shop: "Central", minEach: "" },
+				{ goal: "times", target: "5", shop: "", minEach: "1000" },
+			],
 			match: "any",
 		})
 	})
 
 	test("with the fee off, the card is saved without one", () => {
-		const result = readCardDraft(valid({ fee: fee({ on: false }) }), null, groups, places)
-		expect(result.ok && result.card.annualFee).toBeUndefined()
+		const result = readCardDraft(
+			valid({ fee: fee({ on: false, rules: [rule({ target: "x" })] }) }),
+			null,
+			groups,
+			places,
+		)
 		expect(result.ok && "annualFee" in result.card).toBe(false)
 	})
 
-	test("a fee with no condition on can't be waived", () => {
+	test("a fee with no rule can't be waived", () => {
 		const result = read({})
 		expect(result.ok && result.card.annualFee).toEqual({ amount: 50_000, month: 3 })
 	})
 
-	test("reads every condition that is on", () => {
+	test("reads every rule: the goal and target, a trimmed shop and a minimum, each only when given", () => {
 		const result = read({
-			timesOn: true,
-			times: "12",
-			spendOn: true,
-			spend: "100,000",
-			merchantsOn: true,
-			merchants: [" Central ", "", "central", "Shell"],
+			rules: [
+				rule({ goal: "spend", target: "1,000", shop: " Shop A " }),
+				rule({ goal: "times", target: "10", shop: "Shop B" }),
+				rule({ goal: "spend", target: "10000" }),
+				rule({ goal: "times", target: "5", minEach: "1000", shop: "  " }),
+			],
 			match: "any",
 		})
 		expect(result.ok && result.card.annualFee).toEqual({
 			amount: 50_000,
 			month: 3,
-			waive: { times: 12, spend: 10_000_000, merchants: ["Central", "Shell"], match: "any" },
+			waive: {
+				rules: [
+					{ goal: "spend", target: 100_000, shop: "Shop A" },
+					{ goal: "times", target: 10, shop: "Shop B" },
+					{ goal: "spend", target: 1_000_000 },
+					{ goal: "times", target: 5, minEach: 100_000 },
+				],
+				match: "any",
+			},
 		})
-	})
-
-	test("a condition that is off is left out, whatever was typed", () => {
-		const result = read({ timesOn: false, times: "x", spendOn: true, spend: "1000" })
-		expect(result.ok && result.card.annualFee?.waive).toEqual({ spend: 100_000, match: "all" })
 	})
 
 	test.each([
@@ -251,10 +264,10 @@ describe("annual fee (DD-235)", () => {
 		[{ amount: "0" }, "form.error.feeAmount"],
 		[{ month: "" }, "form.error.feeMonth"],
 		[{ month: "13" }, "form.error.feeMonth"],
-		[{ timesOn: true, times: "0" }, "form.error.feeTimes"],
-		[{ timesOn: true, times: "1.5" }, "form.error.feeTimes"],
-		[{ spendOn: true, spend: "abc" }, "form.error.feeSpend"],
-		[{ merchantsOn: true, merchants: [" ", ""] }, "form.error.feeMerchants"],
+		[{ rules: [rule({ target: "0" })] }, "form.error.feeTimes"],
+		[{ rules: [rule({ target: "1.5" })] }, "form.error.feeTimes"],
+		[{ rules: [rule({ goal: "spend", target: "abc" })] }, "form.error.feeSpend"],
+		[{ rules: [rule({ target: "3", minEach: "0" })] }, "form.error.feeMinEach"],
 	] satisfies [Partial<FeeDraft>, string][])("refuses %j", (extra, key) => {
 		expect(read(extra)).toEqual({ ok: false, key })
 	})

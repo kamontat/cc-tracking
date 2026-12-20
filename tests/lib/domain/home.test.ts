@@ -397,7 +397,7 @@ describe("needsYou", () => {
 })
 
 describe("needsYou: annual fees (DD-235)", () => {
-	const waive = { times: 12, match: "all" as const }
+	const waive = { rules: [{ goal: "times" as const, target: 12 }], match: "all" as const }
 	/** A fee billed in `month`; on 31 Oct 2026 a December fee's year ends 30 Nov (30 days), a February one 31 Jan (92). */
 	const feeCard = (id: string, month: number, extra: Partial<Card> = {}): Card =>
 		mk(id, { annualFee: { amount: 5_000_00, month, waive }, ...extra })
@@ -410,11 +410,17 @@ describe("needsYou: annual fees (DD-235)", () => {
 		const [item] = items
 		if (item?.kind !== "fee") throw new Error("expected fee")
 		expect(item.progress.daysLeft).toBe(30)
-		expect(item.progress.times).toEqual({ done: 1, need: 12, met: false })
+		expect(item.progress.rules.map((r) => [r.done, r.met])).toEqual([[1, false]])
 	})
 
 	test("a met waiver, a fee that can't be waived, an archived card and a card with no fee need nothing", () => {
-		const met = feeCard("M", 12, { annualFee: { amount: 5_000_00, month: 12, waive: { times: 1, match: "all" } } })
+		const met = feeCard("M", 12, {
+			annualFee: {
+				amount: 5_000_00,
+				month: 12,
+				waive: { rules: [{ goal: "times" as const, target: 1 }], match: "all" },
+			},
+		})
 		const fixed = feeCard("F", 12, { annualFee: { amount: 5_000_00, month: 12 } })
 		const archived = feeCard("X", 12, { archived: true })
 		const d = { ...data([met, fixed, archived, mk("N")]), purchases: [buy("p", "M", "2026-03-01", 100)] }

@@ -409,7 +409,15 @@ test("Usage and the used sort are applied from the sheet, kept in the address, a
 test("Annual fee is applied from the sheet, kept in the address, shown as a chip, and sorts by fee month", async () => {
 	const { address } = await setup("/cards?by=none", {
 		before: async (repo) => {
-			await repo.saveCard(card("A", { annualFee: { amount: 500_00, month: 12, waive: { times: 5, match: "all" } } }))
+			await repo.saveCard(
+				card("A", {
+					annualFee: {
+						amount: 500_00,
+						month: 12,
+						waive: { rules: [{ goal: "times" as const, target: 5 }], match: "all" },
+					},
+				}),
+			)
 		},
 	})
 	expect(shownTiles()).toEqual(["A", "B"])
@@ -430,7 +438,15 @@ test("Annual fee is applied from the sheet, kept in the address, shown as a chip
 test("a fee waiver still to meet within 60 days is tagged on its tile", async () => {
 	await setup("/cards?by=none", {
 		before: async (repo) => {
-			await repo.saveCard(card("A", { annualFee: { amount: 500_00, month: 12, waive: { times: 5, match: "all" } } }))
+			await repo.saveCard(
+				card("A", {
+					annualFee: {
+						amount: 500_00,
+						month: 12,
+						waive: { rules: [{ goal: "times" as const, target: 5 }], match: "all" },
+					},
+				}),
+			)
 			await repo.saveCard(
 				card("B", { location: "bangkok", limitGroupId: "g2", annualFee: { amount: 500_00, month: 12 } }),
 			)

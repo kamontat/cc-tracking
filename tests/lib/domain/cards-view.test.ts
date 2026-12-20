@@ -405,7 +405,7 @@ describe("cardsResults", () => {
 	})
 	test("fee: met, pending, fixed or none, counted from the card's ledger; any of the picked ones", () => {
 		const today = "2026-10-25"
-		const waive = { times: 1, match: "all" as const }
+		const waive = { rules: [{ goal: "times" as const, target: 1 }], match: "all" as const }
 		const cs = [
 			card("a", { annualFee: { amount: 50_000, month: 12, waive } }),
 			card("b", { annualFee: { amount: 50_000, month: 12, waive } }),

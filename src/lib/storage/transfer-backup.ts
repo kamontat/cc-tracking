@@ -128,14 +128,17 @@ function feeProblem(fee: unknown): MessageKey | null {
 	if (!isPlainObject(waive)) return "backup.problem.badFee"
 	const match = prop(waive, "match")
 	if (match !== "all" && match !== "any") return "backup.problem.badFee"
-	const times = prop(waive, "times")
-	const spend = prop(waive, "spend")
-	const merchants = prop(waive, "merchants")
-	if (times === undefined && spend === undefined && merchants === undefined) return "backup.problem.badFee"
-	if (times !== undefined && !isPositiveAmount(times)) return "backup.problem.badFee"
-	if (spend !== undefined && !isPositiveAmount(spend)) return "backup.problem.badFee"
-	if (merchants !== undefined && !(isList(merchants) && merchants.length > 0 && merchants.every(isMerchant))) {
-		return "backup.problem.badFee"
+	const rules = prop(waive, "rules")
+	if (!isList(rules) || rules.length === 0) return "backup.problem.badFee"
+	for (const rule of rules) {
+		if (!isPlainObject(rule)) return "backup.problem.badFee"
+		const goal = prop(rule, "goal")
+		if (goal !== "times" && goal !== "spend") return "backup.problem.badFee"
+		if (!isPositiveAmount(prop(rule, "target"))) return "backup.problem.badFee"
+		const shop = prop(rule, "shop")
+		if (shop !== undefined && !isMerchant(shop)) return "backup.problem.badFee"
+		const minEach = prop(rule, "minEach")
+		if (minEach !== undefined && !isPositiveAmount(minEach)) return "backup.problem.badFee"
 	}
 	return null
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Card, CycleRule, FeeMatch, LimitGroup, LocationRecord, OwnerRecord } from "#lib/domain/types"
+	import type { Card, CycleRule, FeeMatch, FeeRule, LimitGroup, LocationRecord, OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { CardDraft, TextField } from "#lib/ui/card-form"
 
@@ -21,7 +21,7 @@
 	} from "#lib/domain/owner"
 	import { locationName, sortLocations } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
+	import { blankRule, draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
 	import { LIMITS_ADDRESS } from "#lib/ui/cards-query"
 
 	/**
@@ -145,33 +145,7 @@
 	/** A month's name in the reader's language, for the bill month's options. */
 	const monthLabel = (month: number) => monthName(`2000-${String(month).padStart(2, "0")}-01`, lang)
 
-	/** The waive conditions in the order they list and are offered. */
-	type Condition = "times" | "spend" | "merchants"
-	const CONDITIONS: readonly Condition[] = ["times", "spend", "merchants"]
-	const CONDITION_NAMES: Record<Condition, MessageKey> = {
-		times: "form.fee.timesOn",
-		spend: "form.fee.spendOn",
-		merchants: "form.fee.merchantsOn",
-	}
-	const isOn = (kind: Condition): boolean =>
-		kind === "times" ? draft.fee.timesOn : kind === "spend" ? draft.fee.spendOn : draft.fee.merchantsOn
-
-	/** Adds a condition to the list, or takes it off and clears what was typed in it. */
-	const setOn = (kind: Condition, on: boolean) => {
-		if (kind === "times") {
-			draft.fee.timesOn = on
-			if (!on) draft.fee.times = ""
-		} else if (kind === "spend") {
-			draft.fee.spendOn = on
-			if (!on) draft.fee.spend = ""
-		} else {
-			draft.fee.merchantsOn = on
-			if (!on) draft.fee.merchants = [""]
-		}
-	}
-
-	/** How many waive conditions are on: from two, *Needs* all or any shows. */
-	const conditionsOn = $derived([draft.fee.timesOn, draft.fee.spendOn, draft.fee.merchantsOn].filter(Boolean).length)
+	const GOALS: readonly FeeRule["goal"][] = ["times", "spend"]
 
 	const onSubmit = (event: Event) => {
 		event.preventDefault()
@@ -419,109 +393,98 @@
 
 				<fieldset class="waive">
 					<legend>{tr("form.fee.waive")}</legend>
-					{#if conditionsOn === 0}
+					{#if draft.fee.rules.length === 0}
 						<p class="hint">{tr("form.fee.waiveNone")}</p>
 					{:else}
-						<ul class="conds">
-							{#if draft.fee.timesOn}
-								<li class="cond" data-condition="times">
-									{@render condHead("times")}
-									<label>
-										{tr("form.fee.times")}
-										<input
-											name="feeTimes"
-											type="number"
-											inputmode="numeric"
-											min="1"
-											value={draft.fee.times}
-											autocomplete="off"
-											oninput={(event) => {
-												draft.fee.times = (event.currentTarget as HTMLInputElement).value
-											}}>
-									</label>
-								</li>
-							{/if}
-							{#if draft.fee.spendOn}
-								<li class="cond" data-condition="spend">
-									{@render condHead("spend")}
-									<label>
-										{tr("form.fee.spend")}
-										<input
-											name="feeSpend"
-											type="text"
-											inputmode="decimal"
-											value={draft.fee.spend}
-											autocomplete="off"
-											oninput={(event) => {
-												draft.fee.spend = (event.currentTarget as HTMLInputElement).value
-											}}>
-									</label>
-								</li>
-							{/if}
-							{#if draft.fee.merchantsOn}
-								<li class="cond shops" data-condition="merchants">
-									{@render condHead("merchants")}
-									{#each draft.fee.merchants as merchant, index (index)}
-										<div row class="shop">
-											<input
-												name="feeMerchant"
-												type="text"
-												value={merchant}
-												aria-label={tr("form.fee.merchantFor", { n: index + 1 })}
-												autocomplete="off"
-												oninput={(event) => {
-													draft.fee.merchants[index] = (event.currentTarget as HTMLInputElement).value
-												}}>
-											{#if draft.fee.merchants.length > 1}
-												<button
-													type="button"
-													data-variant="quiet"
-													data-action="remove-merchant"
-													aria-label={tr("form.fee.merchantRemove", { n: index + 1 })}
-													onclick={() => {
-														draft.fee.merchants = draft.fee.merchants.filter((_, at) => at !== index)
-													}}>
-													<SvgIcon name="close" />
-												</button>
-											{/if}
-										</div>
-									{/each}
-									<button
-										type="button"
-										data-variant="quiet"
-										data-action="add-merchant"
-										onclick={() => {
-											draft.fee.merchants = [...draft.fee.merchants, ""]
-										}}>
-										{tr("form.fee.merchantAdd")}
-									</button>
-								</li>
-							{/if}
-						</ul>
-					{/if}
-					{#if conditionsOn < CONDITIONS.length}
-						<div class="adds">
-							<span>{tr("form.fee.add")}</span>
-							<div row class="add-row">
-								{#each CONDITIONS as kind (kind)}
-									{#if !isOn(kind)}
+						<ol class="conds">
+							{#each draft.fee.rules as rule, index (index)}
+								{@const n = index + 1}
+								<li class="cond" data-rule={index}>
+									<div row class="cond-head">
+										<span>{tr("form.fee.rule", { n })}</span>
 										<button
 											type="button"
 											data-variant="quiet"
-											data-action="add-condition"
-											data-kind={kind}
-											onclick={() => setOn(kind, true)}>
-											<SvgIcon name="plus" />
-											{tr(CONDITION_NAMES[kind])}
+											data-action="remove-rule"
+											aria-label={tr("form.fee.ruleRemove", { n })}
+											onclick={() => {
+												draft.fee.rules = draft.fee.rules.filter((_, at) => at !== index)
+											}}>
+											<SvgIcon name="close" />
 										</button>
-									{/if}
-								{/each}
-							</div>
-						</div>
+									</div>
+									<fieldset class="kinds" aria-label={tr("form.fee.goal", { n })}>
+										<div class="seg">
+											{#each GOALS as goal (goal)}
+												<button
+													type="button"
+													data-goal={goal}
+													aria-pressed={goal === rule.goal ? "true" : "false"}
+													onclick={() => {
+														rule.goal = goal
+													}}>
+													{tr(goal === "times" ? "form.fee.goalTimes" : "form.fee.goalSpend")}
+												</button>
+											{/each}
+										</div>
+									</fieldset>
+									<label>
+										{tr(rule.goal === "times" ? "form.fee.times" : "form.fee.spend")}
+										<input
+											name="ruleTarget"
+											type="text"
+											inputmode={rule.goal === "times" ? "numeric" : "decimal"}
+											value={rule.target}
+											autocomplete="off"
+											oninput={(event) => {
+												rule.target = (event.currentTarget as HTMLInputElement).value
+											}}>
+									</label>
+									<div class="pair">
+										<label>
+											{tr("form.fee.shop")}
+											<input
+												name="ruleShop"
+												type="text"
+												placeholder={tr("form.fee.shopAny")}
+												value={rule.shop}
+												autocomplete="off"
+												oninput={(event) => {
+													rule.shop = (event.currentTarget as HTMLInputElement).value
+												}}>
+										</label>
+										<label>
+											{tr("form.fee.minEach")}
+											<input
+												name="ruleMinEach"
+												type="text"
+												placeholder={tr("form.fee.minEachAny")}
+												inputmode="decimal"
+												value={rule.minEach}
+												autocomplete="off"
+												oninput={(event) => {
+													rule.minEach = (event.currentTarget as HTMLInputElement).value
+												}}>
+										</label>
+									</div>
+								</li>
+							{/each}
+						</ol>
 					{/if}
+					<button
+						type="button"
+						class="add-rule"
+						data-variant="quiet"
+						data-action="add-rule"
+						onclick={() => {
+							draft.fee.rules = [...draft.fee.rules, blankRule()]
+						}}>
+						<SvgIcon name="plus" />
+						{tr("form.fee.add")}
+					</button>
 				</fieldset>
 
-				{#if conditionsOn >= 2}
+				{#if draft.fee.rules.length >= 2}
 					<fieldset>
 						<legend>{tr("form.fee.match")}</legend>
 						<div class="seg">
@@ -570,20 +533,6 @@
 	The form's styles, scoped. Every rule starts at `.card-form`, so it outranks app.css's `.page button`, `.page input`, `.page label`
 	and `.page h2`.
 -->
-{#snippet condHead(kind: Condition)}
-	<div row class="cond-head">
-		<span>{tr(CONDITION_NAMES[kind])}</span>
-		<button
-			type="button"
-			data-variant="quiet"
-			data-action="remove-condition"
-			aria-label={tr("form.fee.remove", { name: tr(CONDITION_NAMES[kind]) })}
-			onclick={() => setOn(kind, false)}>
-			<SvgIcon name="close" />
-		</button>
-	</div>
-{/snippet}
-
 <style>
 	.card-form {
 		display: flex;
@@ -861,45 +810,14 @@
 		padding-block: var(--cc-space-1);
 	}
 
-	.card-form .adds {
-		display: flex;
-		flex-direction: column;
-		gap: var(--cc-space-2);
-		font-size: var(--cc-text-sm);
-		color: var(--cc-text-muted);
-	}
-
-	.card-form .add-row {
-		flex-wrap: wrap;
-		gap: var(--cc-space-2);
-	}
-
-	.card-form .add-row > button {
+	.card-form .add-rule {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--cc-space-1);
 	}
 
-	.card-form .add-row :global(.icon),
+	.card-form .add-rule :global(.icon),
 	.card-form .cond-head :global(.icon) {
-		inline-size: var(--cc-icon-size-sm);
-		block-size: var(--cc-icon-size-sm);
-	}
-
-	.card-form .shop {
-		align-items: center;
-		gap: var(--cc-space-2);
-	}
-
-	.card-form .shop > button {
-		display: inline-grid;
-		flex: none;
-		place-items: center;
-		align-self: stretch;
-		padding: 0 var(--cc-space-3);
-	}
-
-	.card-form .shop :global(.icon) {
 		inline-size: var(--cc-icon-size-sm);
 		block-size: var(--cc-icon-size-sm);
 	}

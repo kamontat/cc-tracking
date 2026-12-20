@@ -312,7 +312,14 @@ export function buildMockBackup(today: PlainDate, seed: string = today): Backup 
 	main.annualFee = {
 		amount: baht(500, 3_000),
 		month: monthIn(between(3, 9)),
-		waive: { times: 12, spend: baht(100_000, 300_000), merchants: ["Central", "Shell"], match: "any" },
+		waive: {
+			rules: [
+				{ goal: "times", target: 5, minEach: baht(1_000, 2_000) },
+				{ goal: "spend", target: baht(5_000, 20_000), shop: "Central" },
+				{ goal: "times", target: 10, shop: "Shell" },
+			],
+			match: "any",
+		},
 	}
 	purchase(main.id, addDays(today, -between(5, 40)), baht(500, 4_000), "Fuel")
 	const shopped = purchases.at(-1)
@@ -320,7 +327,7 @@ export function buildMockBackup(today: PlainDate, seed: string = today): Backup 
 	soon.annualFee = {
 		amount: baht(1_000, 5_000),
 		month: monthIn(1),
-		waive: { spend: baht(400_000, 800_000), match: "all" },
+		waive: { rules: [{ goal: "spend", target: baht(400_000, 800_000) }], match: "all" },
 	}
 	inCredit.annualFee = { amount: baht(2_000, 6_000), month: monthIn(between(1, 11)) }
 

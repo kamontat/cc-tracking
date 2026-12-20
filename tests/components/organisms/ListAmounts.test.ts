@@ -806,7 +806,17 @@ test("in the side panel Mark as sent centres its icon and words, as Save as draf
 /** A card whose annual fee is waived by buying at one of its shops (DD-236). */
 const S: Card = {
 	...card("S", "g1"),
-	annualFee: { amount: 500_00, month: 3, waive: { merchants: ["Central", "Lotus"], match: "any" } },
+	annualFee: {
+		amount: 500_00,
+		month: 3,
+		waive: {
+			rules: [
+				{ goal: "times" as const, target: 1, shop: "Central" },
+				{ goal: "times" as const, target: 1, shop: "Lotus" },
+			],
+			match: "any",
+		},
+	},
 }
 const shopsReady = (c: Card) => readyRow(c, room(g1, 50_000_00))
 const shopSelect = async (id: string, order = 0) =>

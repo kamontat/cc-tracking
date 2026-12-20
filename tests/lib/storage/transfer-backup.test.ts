@@ -656,7 +656,13 @@ describe("backup version 6", () => {
 		const annualFee = {
 			amount: 50_000,
 			month: 3,
-			waive: { times: 12, spend: 1_000_000, merchants: ["Central"], match: "any" },
+			waive: {
+				rules: [
+					{ goal: "spend", target: 100_000, shop: "Central" },
+					{ goal: "times", target: 5, minEach: 100_000 },
+				],
+				match: "any",
+			},
 		}
 		const card = cardWith(annualFee)
 		const purchase = samplePurchase({ merchant: "Central" })
@@ -678,12 +684,32 @@ describe("backup version 6", () => {
 		["no amount", { month: 3 }],
 		["a zero amount", { amount: 0, month: 3 }],
 		["a month out of range", { amount: 100, month: 13 }],
-		["a waiver with no condition", { amount: 100, month: 3, waive: { match: "all" } }],
-		["a waiver with a bad match", { amount: 100, month: 3, waive: { times: 1, match: "some" } }],
-		["zero times", { amount: 100, month: 3, waive: { times: 0, match: "all" } }],
-		["a fractional spend", { amount: 100, month: 3, waive: { spend: 1.5, match: "all" } }],
-		["no merchants", { amount: 100, month: 3, waive: { merchants: [], match: "all" } }],
-		["a blank merchant", { amount: 100, month: 3, waive: { merchants: [" "], match: "all" } }],
+		["a waiver with no rules", { amount: 100, month: 3, waive: { rules: [], match: "all" } }],
+		[
+			"a waiver with a bad match",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "times", target: 1 }], match: "some" } },
+		],
+		[
+			"a rule with an unknown goal",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "visits", target: 1 }], match: "all" } },
+		],
+		[
+			"a rule with a zero target",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "times", target: 0 }], match: "all" } },
+		],
+		[
+			"a fractional target",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "spend", target: 1.5 }], match: "all" } },
+		],
+		[
+			"a blank shop",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "times", target: 1, shop: " " }], match: "all" } },
+		],
+		[
+			"a zero minimum",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "times", target: 1, minEach: 0 }], match: "all" } },
+		],
+		["rules that are not a list", { amount: 100, month: 3, waive: { rules: {}, match: "all" } }],
 		["not an object", 5],
 	])("a card's annual fee with %s is refused", (_, annualFee) => {
 		const text = v6({ cards: [cardWith(annualFee)] })

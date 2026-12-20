@@ -28,7 +28,19 @@ afterEach(cleanup)
 /** Card A's annual fee is waived by buying at Central or Lotus; card B names no shop. */
 const withShops = async (repo: Repository) => {
 	await repo.saveCard(
-		card("A", { annualFee: { amount: 500_00, month: 3, waive: { merchants: ["Central", "Lotus"], match: "any" } } }),
+		card("A", {
+			annualFee: {
+				amount: 500_00,
+				month: 3,
+				waive: {
+					rules: [
+						{ goal: "times" as const, target: 1, shop: "Central" },
+						{ goal: "times" as const, target: 1, shop: "Lotus" },
+					],
+					match: "any",
+				},
+			},
+		}),
 	)
 }
 

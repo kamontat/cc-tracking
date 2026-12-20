@@ -15,6 +15,7 @@
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { cardOwnerName } from "#lib/ui/card-label"
 	import { PAST_TODAY } from "#lib/ui/cycle-line"
+	import { ruleWords } from "#lib/ui/fee-words"
 	import { OpenRows } from "#lib/ui/open-row.svelte"
 	import {
 		draftText,
@@ -143,18 +144,14 @@
 		return { text: `${total > 0 ? MINUS : ""}${formatAmount(total)}`, tone: "muted" as const }
 	}
 
-	/** An annual fee's row: the card, the fee and the days left; under it, each condition not met yet. */
+	/** An annual fee's row: the card, the fee and the days left; under it, each rule not met yet. */
 	const feeWords = (item: NeedsItem & { kind: "fee" }) => {
 		void lang
 		const { card, progress } = item
 		const name = cardOwnerName(card.id, card, groups, owners)
 		const amount = formatAmount(progress.fee.amount)
 		const missing: string[] = []
-		if (progress.times && !progress.times.met) missing.push(t("fee.times", progress.times))
-		if (progress.spend && !progress.spend.met)
-			missing.push(t("fee.spend", { done: formatAmount(progress.spend.done), need: formatAmount(progress.spend.need) }))
-		if (progress.merchants && !progress.merchants.met)
-			missing.push(t("fee.merchants.none", { names: progress.merchants.names.join(", ") }))
+		for (const rule of progress.rules) if (!rule.met) missing.push(ruleWords(rule))
 		return {
 			title: progress.year.billing
 				? t("home.fee.left.charged", { name, amount })

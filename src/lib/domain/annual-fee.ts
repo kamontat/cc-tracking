@@ -1,4 +1,4 @@
-import type { AnnualFee, Card, Period, PlainDate, Purchase } from "#lib/domain/types"
+import type { AnnualFee, Card, FeeRule, Period, PlainDate, Purchase } from "#lib/domain/types"
 
 import {
 	addPeriods,
@@ -40,24 +40,35 @@ export function feeYear(month: number, today: PlainDate): FeeYear {
 /** Two shop names are one shop when they match trimmed, in any case. */
 export const sameMerchant = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-/** Shop names trimmed, blanks dropped, and a repeat (any case) dropped, keeping the first spelling. */
-export function normalizeMerchants(names: readonly string[]): string[] {
+/** The shops a card's waiver rules name, once each (any case), in rule order; none without. */
+export function merchantsOf(card: Card | null | undefined): string[] {
 	const kept: string[] = []
-	for (const raw of names) {
-		const name = raw.trim()
-		if (name && !kept.some((other) => sameMerchant(other, name))) kept.push(name)
+	for (const rule of card?.annualFee?.waive?.rules ?? []) {
+		const shop = rule.shop?.trim()
+		if (shop && !kept.some((other) => sameMerchant(other, shop))) kept.push(shop)
 	}
 	return kept
 }
-
-/** The shops a card's waiver names, in its order; none when it has no merchant condition. */
-export const merchantsOf = (card: Card | null | undefined): string[] => card?.annualFee?.waive?.merchants ?? []
 
 /** Whether `merchant` is one of the card's waiver shops. */
 export const isFeeMerchant = (card: Card, merchant: string | undefined): boolean =>
 	merchant !== undefined && merchantsOf(card).some((name) => sameMerchant(name, merchant))
 
-export type FeeCount = { done: number; need: number; met: boolean }
+/** How many of `purchases` a rule counts (at its shop, of at least its minimum), and their total. */
+export function ruleCounts(rule: FeeRule, purchases: readonly Purchase[]): { count: number; total: number } {
+	let count = 0
+	let total = 0
+	for (const p of purchases) {
+		if (rule.shop !== undefined && (p.merchant === undefined || !sameMerchant(p.merchant, rule.shop))) continue
+		if (rule.minEach !== undefined && p.amount < rule.minEach) continue
+		count++
+		total += p.amount
+	}
+	return { count, total }
+}
+
+/** One rule's progress: what it counts, how far towards its target (`done`), and whether it is reached. */
+export type RuleProgress = { rule: FeeRule; count: number; total: number; done: number; met: boolean }
 
 /** How far a card has come towards waiving its fee this fee year. */
 export type FeeProgress = {
@@ -65,15 +76,11 @@ export type FeeProgress = {
 	year: FeeYear
 	/** Days from today to the year's last day; 0 once it has ended (`billing`). */
 	daysLeft: number
-	/** Present while the waiver counts purchases. */
-	times?: FeeCount
-	/** Present while the waiver counts satang spent. */
-	spend?: FeeCount
-	/** Present while the waiver names shops: those bought at this year, in the waiver's spelling. */
-	merchants?: { names: string[]; used: string[]; met: boolean }
+	/** One per waiver rule, in its order; none when the fee can't be waived. */
+	rules: RuleProgress[]
 	/** Whether the fee can be waived at all. */
 	waivable: boolean
-	/** Whether the waiver's conditions are met (all or any, by its `match`); false when not waivable. */
+	/** Whether the waiver's rules are met (all or any, by its `match`); false when not waivable. */
 	met: boolean
 }
 
@@ -86,32 +93,18 @@ export function feeProgress(card: Card, purchases: readonly Purchase[], today: P
 	if (!fee) return null
 	const year = feeYear(fee.month, today)
 	const daysLeft = year.billing ? 0 : Math.max(0, daysBetween(today, year.to))
+	const waive = fee.waive
+	if (!waive || waive.rules.length === 0) return { fee, year, daysLeft, rules: [], waivable: false, met: false }
 	const mine = purchases.filter(
 		(p) => p.cardId === card.id && compareDates(p.date, year.from) >= 0 && compareDates(p.date, year.to) <= 0,
 	)
-	const waive = fee.waive
-	if (!waive) return { fee, year, daysLeft, waivable: false, met: false }
-
-	const progress: FeeProgress = { fee, year, daysLeft, waivable: true, met: false }
-	const results: boolean[] = []
-	if (waive.times !== undefined) {
-		const done = mine.length
-		progress.times = { done, need: waive.times, met: done >= waive.times }
-		results.push(progress.times.met)
-	}
-	if (waive.spend !== undefined) {
-		const done = mine.reduce((sum, p) => sum + p.amount, 0)
-		progress.spend = { done, need: waive.spend, met: done >= waive.spend }
-		results.push(progress.spend.met)
-	}
-	if (waive.merchants !== undefined) {
-		const names = waive.merchants
-		const used = names.filter((name) => mine.some((p) => p.merchant !== undefined && sameMerchant(p.merchant, name)))
-		progress.merchants = { names, used, met: used.length > 0 }
-		results.push(progress.merchants.met)
-	}
-	progress.met = results.length > 0 && (waive.match === "any" ? results.some(Boolean) : results.every(Boolean))
-	return progress
+	const rules = waive.rules.map((rule): RuleProgress => {
+		const { count, total } = ruleCounts(rule, mine)
+		const done = rule.goal === "times" ? count : total
+		return { rule, count, total, done, met: done >= rule.target }
+	})
+	const met = waive.match === "any" ? rules.some((r) => r.met) : rules.every((r) => r.met)
+	return { fee, year, daysLeft, rules, waivable: true, met }
 }
 
 /**

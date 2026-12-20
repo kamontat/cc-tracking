@@ -1,8 +1,7 @@
 import type { Owner } from "#lib/domain/owner"
-import type { AnnualFee, Card, CycleRule, FeeMatch, FeeWaiver, LimitGroup, LocationRecord } from "#lib/domain/types"
+import type { AnnualFee, Card, CycleRule, FeeMatch, FeeRule, LimitGroup, LocationRecord } from "#lib/domain/types"
 import type { MessageKey } from "#lib/i18n/catalog"
 
-import { normalizeMerchants } from "#lib/domain/annual-fee"
 import { isCardId } from "#lib/domain/card"
 import { DEFAULT_LOCATION } from "#lib/domain/location"
 import { amountOf, formatAmountInput } from "#lib/domain/money"
@@ -27,71 +26,6 @@ export type CardDraft = {
 	owner: Owner | ""
 	/** The annual fee section (DD-235). */
 	fee: FeeDraft
-}
-
-/**
- * The annual fee as typed: whether the card has one, its amount (baht) and bill month, and each
- * waive condition with its own switch, so turning one off keeps what was typed in it.
- */
-export type FeeDraft = {
-	on: boolean
-	amount: string
-	/** "1" to "12", or "" until picked. */
-	month: string
-	timesOn: boolean
-	times: string
-	spendOn: boolean
-	spend: string
-	merchantsOn: boolean
-	/** One input per shop; a blank one is dropped on save. */
-	merchants: string[]
-	match: FeeMatch
-}
-
-/** The fee section filled from `fee`, or off and blank for none. */
-export function feeDraftOf(fee: AnnualFee | undefined): FeeDraft {
-	const waive = fee?.waive
-	return {
-		on: fee !== undefined,
-		amount: fee ? formatAmountInput(fee.amount) : "",
-		month: fee ? String(fee.month) : "",
-		timesOn: waive?.times !== undefined,
-		times: waive?.times !== undefined ? String(waive.times) : "",
-		spendOn: waive?.spend !== undefined,
-		spend: waive?.spend !== undefined ? formatAmountInput(waive.spend) : "",
-		merchantsOn: waive?.merchants !== undefined,
-		merchants: waive?.merchants?.length ? [...waive.merchants] : [""],
-		match: waive?.match ?? "all",
-	}
-}
-
-/** The fee the section describes (`undefined` when off), or the key of the first thing wrong. */
-export function readFeeDraft(
-	draft: FeeDraft,
-): { ok: true; fee: AnnualFee | undefined } | { ok: false; key: MessageKey } {
-	if (!draft.on) return { ok: true, fee: undefined }
-	const amount = amountOf(draft.amount)
-	if (amount === null) return { ok: false, key: "form.error.feeAmount" }
-	const month = numberOf(draft.month)
-	if (!inRange(month, 1, 12)) return { ok: false, key: "form.error.feeMonth" }
-	const waive: Omit<FeeWaiver, "match"> = {}
-	if (draft.timesOn) {
-		const times = numberOf(draft.times)
-		if (!Number.isInteger(times) || times < 1) return { ok: false, key: "form.error.feeTimes" }
-		waive.times = times
-	}
-	if (draft.spendOn) {
-		const spend = amountOf(draft.spend)
-		if (spend === null) return { ok: false, key: "form.error.feeSpend" }
-		waive.spend = spend
-	}
-	if (draft.merchantsOn) {
-		const merchants = normalizeMerchants(draft.merchants)
-		if (merchants.length === 0) return { ok: false, key: "form.error.feeMerchants" }
-		waive.merchants = merchants
-	}
-	const waivable = Object.keys(waive).length > 0
-	return { ok: true, fee: { amount, month, ...(waivable ? { waive: { ...waive, match: draft.match } } : {}) } }
 }
 
 /** The form's fields filled from `card`, or blank for a new one. */
@@ -132,6 +66,84 @@ const numberOf = (text: string): number => {
 }
 
 const inRange = (value: number, low: number, high: number) => Number.isInteger(value) && value >= low && value <= high
+
+/** One waiver rule as typed: its goal, target, and optional shop and minimum (DD-235). */
+export type RuleDraft = {
+	goal: FeeRule["goal"]
+	target: string
+	shop: string
+	minEach: string
+}
+
+/** The annual fee as typed: whether the card has one, its amount (baht), bill month and rules. */
+export type FeeDraft = {
+	on: boolean
+	amount: string
+	/** "1" to "12", or "" until picked. */
+	month: string
+	rules: RuleDraft[]
+	match: FeeMatch
+}
+
+/** A new rule: count times, at any shop, of any amount. */
+export const blankRule = (): RuleDraft => ({ goal: "times", target: "", shop: "", minEach: "" })
+
+/** The fee section filled from `fee`, or off and blank for none. */
+export function feeDraftOf(fee: AnnualFee | undefined): FeeDraft {
+	return {
+		on: fee !== undefined,
+		amount: fee ? formatAmountInput(fee.amount) : "",
+		month: fee ? String(fee.month) : "",
+		rules: (fee?.waive?.rules ?? []).map((rule) => ({
+			goal: rule.goal,
+			target: rule.goal === "times" ? String(rule.target) : formatAmountInput(rule.target),
+			shop: rule.shop ?? "",
+			minEach: rule.minEach !== undefined ? formatAmountInput(rule.minEach) : "",
+		})),
+		match: fee?.waive?.match ?? "all",
+	}
+}
+
+/** One rule as stored, or the key of the first thing wrong with it. */
+function readRule(draft: RuleDraft): { ok: true; rule: FeeRule } | { ok: false; key: MessageKey } {
+	let target: number | null
+	if (draft.goal === "times") {
+		const times = numberOf(draft.target)
+		target = Number.isInteger(times) && times >= 1 ? times : null
+		if (target === null) return { ok: false, key: "form.error.feeTimes" }
+	} else {
+		target = amountOf(draft.target)
+		if (target === null) return { ok: false, key: "form.error.feeSpend" }
+	}
+	const shop = draft.shop.trim()
+	let minEach: number | null = null
+	if (draft.minEach.trim() !== "") {
+		minEach = amountOf(draft.minEach)
+		if (minEach === null) return { ok: false, key: "form.error.feeMinEach" }
+	}
+	return {
+		ok: true,
+		rule: { goal: draft.goal, target, ...(shop ? { shop } : {}), ...(minEach !== null ? { minEach } : {}) },
+	}
+}
+
+/** The fee the section describes (`undefined` when off), or the key of the first thing wrong. */
+export function readFeeDraft(
+	draft: FeeDraft,
+): { ok: true; fee: AnnualFee | undefined } | { ok: false; key: MessageKey } {
+	if (!draft.on) return { ok: true, fee: undefined }
+	const amount = amountOf(draft.amount)
+	if (amount === null) return { ok: false, key: "form.error.feeAmount" }
+	const month = numberOf(draft.month)
+	if (!inRange(month, 1, 12)) return { ok: false, key: "form.error.feeMonth" }
+	const rules: FeeRule[] = []
+	for (const typed of draft.rules) {
+		const read = readRule(typed)
+		if (!read.ok) return read
+		rules.push(read.rule)
+	}
+	return { ok: true, fee: { amount, month, ...(rules.length > 0 ? { waive: { rules, match: draft.match } } : {}) } }
+}
 
 /** The card the form describes, or the catalog key of the first thing wrong with it. */
 export type CardRead = { ok: true; card: Card } | { ok: false; key: MessageKey }

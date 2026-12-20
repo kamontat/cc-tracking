@@ -575,13 +575,23 @@ describe("the annual fee section (DD-235)", () => {
 		await settle()
 	}
 
-	const add = (kind: string) => press(`[data-action="add-condition"][data-kind="${kind}"]`)
-	const remove = (kind: string) => press(`[data-condition="${kind}"] [data-action="remove-condition"]`)
+	const rule = (index: number) => $(`[data-rule="${index}"]`)
+	const typeIn = async (index: number, name: string, value: string) => {
+		const input = rule(index)?.querySelector<HTMLInputElement>(`[name="${name}"]`)
+		if (!input) throw new Error(`no ${name} on rule ${index}`)
+		input.value = value
+		input.dispatchEvent(new Event("input", { bubbles: true }))
+		await settle()
+	}
+	const addRule = () => press('[data-action="add-rule"]')
 
 	const ready = async () => {
 		const shown = await show()
 		await fillCard()
 		await fill("limitGroupId", "pool")
+		await tick("feeOn")
+		await fill("feeAmount", "2000")
+		await fill("feeMonth", "11")
 		return shown
 	}
 
@@ -597,13 +607,15 @@ describe("the annual fee section (DD-235)", () => {
 	})
 
 	test("a card saved with the toggle off carries no fee", async () => {
-		const { saves } = await ready()
+		const { saves } = await show()
+		await fillCard()
+		await fill("limitGroupId", "pool")
 		await submit()
 		expect(saves[0]).toBeDefined()
 		expect(saves[0]?.annualFee).toBeUndefined()
 	})
 
-	test("the toggle shows the amount and the bill month, twelve months after a placeholder", async () => {
+	test("the toggle shows the amount, the bill month and an empty rule list with Add a condition", async () => {
 		await show()
 		await tick("feeOn")
 		expect($('[name="feeAmount"]')?.getAttribute("inputmode")).toBe("decimal")
@@ -611,30 +623,26 @@ describe("the annual fee section (DD-235)", () => {
 		expect(options).toHaveLength(13)
 		expect(options[0]?.value).toBe("")
 		expect(options[0]?.disabled).toBe(true)
-		expect(options[1]?.value).toBe("1")
 		expect(options[1]?.textContent?.trim()).toBe("January")
 		expect(options[12]?.textContent?.trim()).toBe("December")
-		expect($('input[type="checkbox"][name="feeTimesOn"]')).toBeNull()
-		expect($('[name="feeTimes"]')).toBeNull()
-		expect($("[data-condition]")).toBeNull()
+		expect($("[data-rule]")).toBeNull()
 		expect($("[data-match]")).toBeNull()
 		expect(text()).toContain("No condition yet, so the fee can't be waived.")
-		const adds = [...document.body.querySelectorAll('[data-action="add-condition"]')]
-		expect(adds.map((b) => b.getAttribute("data-kind"))).toEqual(["times", "spend", "merchants"])
-		expect(adds.map((b) => b.getAttribute("data-variant"))).toEqual(["quiet", "quiet", "quiet"])
+		const add = $('[data-action="add-rule"]')
+		expect(add?.getAttribute("data-variant")).toBe("quiet")
+		expect(add?.textContent?.trim()).toBe("Add a condition")
 	})
 
-	test("a fee with no condition saves as one that can't be waived", async () => {
+	test("a fee with no rule saves as one that can't be waived", async () => {
 		const { saves } = await ready()
-		await tick("feeOn")
-		await fill("feeAmount", "1,500")
-		await fill("feeMonth", "3")
 		await submit()
-		expect(saves[0]?.annualFee).toEqual({ amount: 150_000, month: 3 })
+		expect(saves[0]?.annualFee).toEqual({ amount: 200_000, month: 11 })
 	})
 
 	test("a fee with no month is refused", async () => {
-		const { saves } = await ready()
+		const { saves } = await show()
+		await fillCard()
+		await fill("limitGroupId", "pool")
 		await tick("feeOn")
 		await fill("feeAmount", "1500")
 		await submit()
@@ -642,98 +650,114 @@ describe("the annual fee section (DD-235)", () => {
 		expect(text()).toContain("Choose the month the fee is billed in.")
 	})
 
-	test("each condition added joins the list with its field, leaves the add choices; two or more show Needs, and the card carries them", async () => {
+	test("a new rule counts times; Baht switches its field; shop and each-at-least are optional", async () => {
+		await ready()
+		await addRule()
+		const first = rule(0)
+		expect(first?.querySelector(".cond-head")?.textContent?.trim()).toBe("Condition 1")
+		expect(first?.querySelector('[data-goal="times"]')?.getAttribute("aria-pressed")).toBe("true")
+		expect(first?.querySelector("label")?.textContent).toContain("Times a year")
+		expect(first?.querySelector('[name="ruleTarget"]')?.getAttribute("inputmode")).toBe("numeric")
+		expect(first?.querySelector('[name="ruleShop"]')?.closest("label")?.textContent).toContain("Only at shop")
+		expect(first?.querySelector('[name="ruleShop"]')?.getAttribute("placeholder")).toBe("Any shop")
+		expect(first?.querySelector('[name="ruleMinEach"]')?.closest("label")?.textContent).toContain("Each at least (฿)")
+		expect(first?.querySelector('[name="ruleMinEach"]')?.getAttribute("placeholder")).toBe("Any amount")
+		await press('[data-rule="0"] [data-goal="spend"]')
+		expect(rule(0)?.querySelector('[data-goal="spend"]')?.getAttribute("aria-pressed")).toBe("true")
+		expect(rule(0)?.querySelector("label")?.textContent).toContain("Baht a year (฿)")
+		expect(rule(0)?.querySelector('[name="ruleTarget"]')?.getAttribute("inputmode")).toBe("decimal")
+	})
+
+	test("฿1,000 at shop A, or 10 times at shop B: two rules, Needs any, saved as typed", async () => {
 		const { saves } = await ready()
-		await tick("feeOn")
-		await fill("feeAmount", "2000")
-		await fill("feeMonth", "11")
-		await add("times")
-		expect($('[data-condition="times"] [name="feeTimes"]')?.getAttribute("type")).toBe("number")
-		expect($('[data-action="add-condition"][data-kind="times"]')).toBeNull()
-		expect(text()).not.toContain("No condition yet")
-		await fill("feeTimes", "12")
+		await addRule()
+		await press('[data-rule="0"] [data-goal="spend"]')
+		await typeIn(0, "ruleTarget", "1,000")
+		await typeIn(0, "ruleShop", " Shop A ")
 		expect($("[data-match]")).toBeNull()
-		await add("spend")
-		await fill("feeSpend", "50000")
+		await addRule()
+		expect(rule(1)?.querySelector(".cond-head")?.textContent?.trim()).toBe("Condition 2")
+		await typeIn(1, "ruleTarget", "10")
+		await typeIn(1, "ruleShop", "Shop B")
 		expect($('[data-match="all"]')?.getAttribute("aria-pressed")).toBe("true")
 		await press('[data-match="any"]')
-		expect($('[data-match="any"]')?.getAttribute("aria-pressed")).toBe("true")
-		await add("merchants")
-		expect($('[data-action="add-condition"]')).toBeNull()
-		expect(
-			[...document.body.querySelectorAll("[data-condition]")].map((c) => c.getAttribute("data-condition")),
-		).toEqual(["times", "spend", "merchants"])
-		const first = $<HTMLInputElement>('[name="feeMerchant"]')
-		expect(first?.getAttribute("aria-label")).toBe("Shop 1")
-		expect($('[data-action="remove-merchant"]')).toBeNull()
-		await fill("feeMerchant", "Lazada")
-		await press('[data-action="add-merchant"]')
-		const inputs = document.body.querySelectorAll<HTMLInputElement>('[name="feeMerchant"]')
-		expect(inputs).toHaveLength(2)
-		expect(inputs[1]?.getAttribute("aria-label")).toBe("Shop 2")
-		expect($('[data-action="add-merchant"]')?.getAttribute("data-variant")).toBe("quiet")
-		const removes = document.body.querySelectorAll('[data-action="remove-merchant"]')
-		expect(removes).toHaveLength(2)
-		expect(removes[1]?.getAttribute("aria-label")).toBe("Remove shop 2")
-		expect(removes[1]?.getAttribute("data-variant")).toBe("quiet")
-		const second = inputs[1] as HTMLInputElement
-		second.value = "Shopee"
-		second.dispatchEvent(new Event("input", { bubbles: true }))
-		await settle()
 		await submit()
 		expect(saves[0]?.annualFee).toEqual({
 			amount: 200_000,
 			month: 11,
-			waive: { times: 12, spend: 5_000_000, merchants: ["Lazada", "Shopee"], match: "any" },
+			waive: {
+				rules: [
+					{ goal: "spend", target: 100_000, shop: "Shop A" },
+					{ goal: "times", target: 10, shop: "Shop B" },
+				],
+				match: "any",
+			},
 		})
 	})
 
-	test("removing a shop drops its row", async () => {
-		await show()
-		await tick("feeOn")
-		await add("merchants")
-		await fill("feeMerchant", "Lazada")
-		await press('[data-action="add-merchant"]')
-		const second = document.body.querySelectorAll<HTMLInputElement>('[name="feeMerchant"]')[1] as HTMLInputElement
-		second.value = "Shopee"
-		second.dispatchEvent(new Event("input", { bubbles: true }))
-		await settle()
-		await press('[data-action="remove-merchant"]')
-		const left = [...document.body.querySelectorAll<HTMLInputElement>('[name="feeMerchant"]')]
-		expect(left.map((input) => input.value)).toEqual(["Shopee"])
-		expect($('[data-action="remove-merchant"]')).toBeNull()
-	})
-
-	test("a removed condition leaves the list and the card, comes back blank, and is offered again", async () => {
+	test("5 times at ฿1,000 or more each", async () => {
 		const { saves } = await ready()
-		await tick("feeOn")
-		await fill("feeAmount", "2000")
-		await fill("feeMonth", "11")
-		await add("times")
-		await fill("feeTimes", "12")
-		const button = $('[data-condition="times"] [data-action="remove-condition"]')
-		expect(button?.getAttribute("aria-label")).toBe("Remove Used enough times")
-		expect(button?.getAttribute("data-variant")).toBe("quiet")
-		await remove("times")
-		expect($('[name="feeTimes"]')).toBeNull()
-		expect($('[data-action="add-condition"][data-kind="times"]')).not.toBeNull()
+		await addRule()
+		await typeIn(0, "ruleTarget", "5")
+		await typeIn(0, "ruleMinEach", "1000")
 		await submit()
-		expect(saves[0]?.annualFee).toEqual({ amount: 200_000, month: 11 })
-		await add("times")
-		expect($<HTMLInputElement>('[name="feeTimes"]')?.value).toBe("")
+		expect(saves[0]?.annualFee?.waive).toEqual({
+			rules: [{ goal: "times", target: 5, minEach: 100_000 }],
+			match: "all",
+		})
 	})
 
-	test("an edit opens on the card's stored fee", async () => {
+	test("a rule with a bad target is refused with the reason", async () => {
+		const { saves } = await ready()
+		await addRule()
+		await typeIn(0, "ruleTarget", "0")
+		await submit()
+		expect(saves).toHaveLength(0)
+		expect(text()).toContain("Times a year must be a whole number, 1 or more.")
+	})
+
+	test("removing a rule takes it out of the list and the card; the rest renumber", async () => {
+		const { saves } = await ready()
+		await addRule()
+		await typeIn(0, "ruleTarget", "12")
+		await addRule()
+		await press('[data-rule="1"] [data-goal="spend"]')
+		await typeIn(1, "ruleTarget", "50000")
+		const remove = rule(0)?.querySelector('[data-action="remove-rule"]')
+		expect(remove?.getAttribute("aria-label")).toBe("Remove condition 1")
+		expect(remove?.getAttribute("data-variant")).toBe("quiet")
+		await press('[data-rule="0"] [data-action="remove-rule"]')
+		expect(document.body.querySelectorAll("[data-rule]")).toHaveLength(1)
+		expect(rule(0)?.querySelector(".cond-head")?.textContent?.trim()).toBe("Condition 1")
+		expect(rule(0)?.querySelector<HTMLInputElement>('[name="ruleTarget"]')?.value).toBe("50000")
+		expect($("[data-match]")).toBeNull()
+		await submit()
+		expect(saves[0]?.annualFee?.waive).toEqual({ rules: [{ goal: "spend", target: 5_000_000 }], match: "all" })
+	})
+
+	test("an edit opens on the card's stored fee and rules", async () => {
 		await show(
-			stored({ annualFee: { amount: 150_000, month: 4, waive: { times: 6, merchants: ["Lazada"], match: "all" } } }),
+			stored({
+				annualFee: {
+					amount: 150_000,
+					month: 4,
+					waive: {
+						rules: [
+							{ goal: "times", target: 6, minEach: 50_000 },
+							{ goal: "spend", target: 100_000, shop: "Lazada" },
+						],
+						match: "all",
+					},
+				},
+			}),
 		)
 		expect($<HTMLInputElement>('[name="feeOn"]')?.checked).toBe(true)
 		expect($<HTMLInputElement>('[name="feeAmount"]')?.value).toBe("1500")
 		expect($<HTMLSelectElement>('[name="feeMonth"]')?.value).toBe("4")
-		expect($<HTMLInputElement>('[name="feeTimes"]')?.value).toBe("6")
-		expect($('[data-condition="spend"]')).toBeNull()
-		expect($('[data-action="add-condition"][data-kind="spend"]')).not.toBeNull()
-		expect($<HTMLInputElement>('[name="feeMerchant"]')?.value).toBe("Lazada")
+		expect(rule(0)?.querySelector<HTMLInputElement>('[name="ruleTarget"]')?.value).toBe("6")
+		expect(rule(0)?.querySelector<HTMLInputElement>('[name="ruleMinEach"]')?.value).toBe("500")
+		expect(rule(1)?.querySelector('[data-goal="spend"]')?.getAttribute("aria-pressed")).toBe("true")
+		expect(rule(1)?.querySelector<HTMLInputElement>('[name="ruleShop"]')?.value).toBe("Lazada")
 		expect($('[data-match="all"]')?.getAttribute("aria-pressed")).toBe("true")
 	})
 })

@@ -33,7 +33,7 @@ test("the tile wears its group's colour; no group, a missing one or a bad colour
 })
 
 test("the fee tag: days left on a waiver still to meet within 60 days, or charged while billing", () => {
-	const waive = { times: 2, match: "all" as const }
+	const waive = { rules: [{ goal: "times" as const, target: 2 }], match: "all" as const }
 	const fee = (month: number, today: string, o: Partial<Card> = {}) =>
 		feeTag(feeProgress(card({ annualFee: { amount: 500_00, month, waive }, ...o }), [], today))
 	expect(fee(12, "2026-10-31")).toBe("Fee · 30 days left")
