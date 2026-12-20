@@ -1110,14 +1110,22 @@
 		grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
 	}
 
+	/* The browser's arrow is dropped for the token chevron, a gutter from the edge on both sides. */
 	.order-fields .shop-in {
 		align-self: stretch;
 		min-inline-size: 0;
 		max-inline-size: 100%;
 		padding: var(--cc-space-2) var(--cc-space-3);
+		padding-right: calc(var(--cc-space-3) * 2 + var(--cc-select-chevron-size));
 		font-size: var(--cc-text-sm);
 		color: var(--cc-text);
-		background: transparent;
+		appearance: none;
+		-webkit-appearance: none;
+		background-color: transparent;
+		background-image: var(--cc-select-chevron);
+		background-repeat: no-repeat;
+		background-position: right var(--cc-space-3) center;
+		background-size: var(--cc-select-chevron-size);
 		border: 0;
 		border-inline-start: var(--cc-border-width) solid var(--cc-border);
 		border-radius: 0;

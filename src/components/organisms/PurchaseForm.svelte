@@ -297,6 +297,17 @@
 		border-radius: var(--cc-radius-sm);
 	}
 
+	/* The shop picker paints the token chevron instead of the browser's arrow, like the card form. */
+	.fields > label > select {
+		appearance: none;
+		-webkit-appearance: none;
+		padding-right: calc(var(--cc-space-3) * 2 + var(--cc-select-chevron-size));
+		background-image: var(--cc-select-chevron);
+		background-repeat: no-repeat;
+		background-position: right var(--cc-space-3) center;
+		background-size: var(--cc-select-chevron-size);
+	}
+
 	form p[role="alert"] {
 		margin: 0;
 		padding: var(--cc-space-2) var(--cc-space-3);
