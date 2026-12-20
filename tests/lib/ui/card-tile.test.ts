@@ -2,7 +2,9 @@ import type { Card, LimitGroup } from "#lib/domain/types"
 
 import { expect, test } from "vitest"
 
-import { lastFour, tileTone } from "#lib/ui/card-tile"
+import { feeProgress } from "#lib/domain/annual-fee"
+import { setLocale } from "#lib/i18n/index"
+import { feeTag, lastFour, tileTone } from "#lib/ui/card-tile"
 
 const card = (o: Partial<Card> = {}): Card => ({
 	id: "A",
@@ -28,4 +30,22 @@ test("the tile wears its group's colour; no group, a missing one or a bad colour
 	const { limitGroupId: _, ...bare } = card()
 	expect(tileTone(bare, [group("teal")])).toBeUndefined()
 	expect(tileTone(undefined, [group("teal")])).toBeUndefined()
+})
+
+test("the fee tag: days left on a waiver still to meet within 60 days, or charged while billing", () => {
+	const waive = { times: 2, match: "all" as const }
+	const fee = (month: number, today: string, o: Partial<Card> = {}) =>
+		feeTag(feeProgress(card({ annualFee: { amount: 500_00, month, waive }, ...o }), [], today))
+	expect(fee(12, "2026-10-31")).toBe("Fee · 30 days left")
+	expect(fee(12, "2026-11-29")).toBe("Fee · 1 day left")
+	expect(fee(12, "2026-12-05")).toBe("Fee · Charged this month")
+	expect(fee(12, "2026-08-01")).toBeUndefined()
+	expect(feeTag(feeProgress(card({ annualFee: { amount: 500_00, month: 12 } }), [], "2026-11-20"))).toBeUndefined()
+	expect(feeTag(feeProgress(card(), [], "2026-11-20"))).toBeUndefined()
+	setLocale("th")
+	try {
+		expect(fee(12, "2026-10-31")).toBe("ค่าธรรมเนียม · เหลือ 30 วัน")
+	} finally {
+		setLocale("en")
+	}
 })

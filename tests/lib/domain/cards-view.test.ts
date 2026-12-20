@@ -5,10 +5,12 @@ import { describe, expect, test } from "vitest"
 
 import {
 	CARDS_DIRS,
+	CARDS_FEES,
 	CARDS_GROUPS,
 	CARDS_SORTS,
 	CARDS_STATES,
 	CARDS_USAGES,
+	cardFeeProgress,
 	cardShownDates,
 	cardStates,
 	cardsResults,
@@ -136,12 +138,22 @@ describe("cardsResults", () => {
 			usage: [],
 			states: [],
 			status: [],
+			fee: [],
 		})
 		expect(CARDS_STATES).toEqual(["owes", "open", "overdue", "soon", "credit"])
-		expect(CARDS_SORTS).toEqual(["card", "room", "name", "close", "due", "used"])
+		expect(CARDS_SORTS).toEqual(["card", "room", "name", "close", "due", "used", "fee"])
+		expect(CARDS_FEES).toEqual(["met", "pending", "fixed", "none"])
 		expect(CARDS_GROUPS).toEqual(["place", "holder", "limit", "none"])
 		expect(CARDS_USAGES).toEqual(["current", "idle", "used", "unused"])
-		expect(CARDS_DIRS).toEqual({ card: "asc", room: "desc", name: "asc", close: "asc", due: "asc", used: "desc" })
+		expect(CARDS_DIRS).toEqual({
+			card: "asc",
+			room: "desc",
+			name: "asc",
+			close: "asc",
+			due: "asc",
+			used: "desc",
+			fee: "asc",
+		})
 	})
 	test("a sort runs inside each place", () => {
 		const r = cardsResults(cards, [g], rooms, view({ sort: "name", dir: "desc" }), order)
@@ -390,6 +402,45 @@ describe("cardsResults", () => {
 		expect(r(["ready"]).flat?.map((c) => c.id)).toEqual(["a"])
 		expect(r(["ready"]).archived).toEqual([])
 		expect(r([]).flat?.map((c) => c.id)).toEqual(["a", "b"])
+	})
+	test("fee: met, pending, fixed or none, counted from the card's ledger; any of the picked ones", () => {
+		const today = "2026-10-25"
+		const waive = { times: 1, match: "all" as const }
+		const cs = [
+			card("a", { annualFee: { amount: 50_000, month: 12, waive } }),
+			card("b", { annualFee: { amount: 50_000, month: 12, waive } }),
+			card("c", { annualFee: { amount: 50_000, month: 12 } }),
+			card("d"),
+		]
+		const buy = (cardId: string, date: string) => ({ id: `p-${cardId}`, cardId, date, amount: 1_000, note: "" })
+		const ledgers = new Map([["a", cardLedger(cs[0] as Card, [buy("a", "2026-03-05")], [], [], today)]])
+		expect(cardFeeProgress(cs[0] as Card, ledgers.get("a"), today)?.met).toBe(true)
+		expect(cardFeeProgress(cs[1] as Card, undefined, today)?.met).toBe(false)
+		expect(cardFeeProgress(cs[3] as Card, undefined, today)).toBeNull()
+		const shown = (fee: ("met" | "pending" | "fixed" | "none")[]) =>
+			cardsResults(cs, [g], rooms, view({ by: "none", fee }), order, today, ledgers).flat?.map((c) => c.id)
+		expect(shown([])).toEqual(["a", "b", "c", "d"])
+		expect(shown(["met"])).toEqual(["a"])
+		expect(shown(["pending"])).toEqual(["b"])
+		expect(shown(["fixed"])).toEqual(["c"])
+		expect(shown(["none"])).toEqual(["d"])
+		expect(shown(["met", "none"])).toEqual(["a", "d"])
+	})
+	test("fee: soonest bill month first, cards with no fee last either way, ties by id", () => {
+		const today = "2026-10-25"
+		const cs = [
+			card("a"),
+			card("b", { annualFee: { amount: 1, month: 3 } }),
+			card("c", { annualFee: { amount: 1, month: 11 } }),
+			card("d", { annualFee: { amount: 1, month: 10 } }),
+			card("e", { annualFee: { amount: 1, month: 3 } }),
+			card("f"),
+		]
+		const ids = (dir: "asc" | "desc") =>
+			cardsResults(cs, [g], rooms, view({ by: "none", sort: "fee", dir }), order, today).flat?.map((c) => c.id)
+		// October is billing now, then November, then March next year.
+		expect(ids("asc")).toEqual(["d", "c", "b", "e", "a", "f"])
+		expect(ids("desc")).toEqual(["b", "e", "c", "d", "a", "f"])
 	})
 	test("nothing matches or no cards", () => {
 		const r = cardsResults([], [], new Map(), view(), order)

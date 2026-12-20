@@ -2,7 +2,7 @@ import type { Card, LimitGroup, LocationRecord, OwnerRecord } from "#lib/domain/
 
 import { flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, describe, expect, test } from "vitest"
 
 import CardForm from "#components/organisms/CardForm.svelte"
 import { DEFAULT_OWNERS } from "#lib/domain/owner"
@@ -492,13 +492,14 @@ test("editing saves changes, with no Archive or Delete -- they live on the card 
 	expect(text()).not.toContain("Delete card")
 })
 
-test("groups the fields in sections: Card, Where and who, Billing cycle, Comment, then Save", async () => {
+test("groups the fields in sections: Card, Where and who, Billing cycle, Annual fee, Comment, then Save", async () => {
 	await show(stored())
 	const sections = [...document.body.querySelectorAll("form > section")]
 	expect(sections.map((section) => section.querySelector("h2")?.textContent?.trim())).toEqual([
 		"Card",
 		"Where and who",
 		"Billing cycle",
+		"Annual fee",
 		"Comment",
 	])
 	const names = (section: Element | undefined) =>
@@ -508,7 +509,8 @@ test("groups the fields in sections: Card, Where and who, Billing cycle, Comment
 	expect(names(sections[0])).toEqual(["name", "id", "last4"])
 	expect([...new Set(names(sections[1]))]).toEqual(["location", "limitGroupId", "holder"])
 	expect([...new Set(names(sections[2]))]).toEqual(["kind", "closeDay", "dueOffsetDays"])
-	expect(names(sections[3])).toEqual(["comment"])
+	expect(names(sections[3])).toEqual(["feeOn"])
+	expect(names(sections[4])).toEqual(["comment"])
 	// Each section is named by its heading.
 	for (const section of sections) {
 		const id = section.getAttribute("aria-labelledby")
@@ -560,4 +562,159 @@ test("Cancel shows only with oncancel, beside the submit, and calls it", async (
 	expect(cancel?.getAttribute("data-variant")).toBe("quiet")
 	cancel?.click()
 	expect(cancelled).toBe(1)
+})
+
+describe("the annual fee section (DD-235)", () => {
+	const tick = async (name: string, on = true) => {
+		const box = $<HTMLInputElement>(`input[type="checkbox"][name="${name}"]`)
+		if (!box) throw new Error(`no checkbox ${name}`)
+		if (box.checked !== on) {
+			box.checked = on
+			box.dispatchEvent(new Event("change", { bubbles: true }))
+		}
+		await settle()
+	}
+
+	const ready = async () => {
+		const shown = await show()
+		await fillCard()
+		await fill("limitGroupId", "pool")
+		return shown
+	}
+
+	test("sits after Billing cycle and before Comment, off, with no fee fields", async () => {
+		await show()
+		const headings = [...document.body.querySelectorAll("section > h2")].map((h) => h.textContent?.trim())
+		expect(headings).toEqual(["Card", "Where and who", "Billing cycle", "Annual fee", "Comment"])
+		const box = $<HTMLInputElement>('input[type="checkbox"][name="feeOn"]')
+		expect(box?.checked).toBe(false)
+		expect(box?.closest("label")?.textContent?.trim()).toBe("This card has an annual fee")
+		expect($('[name="feeAmount"]')).toBeNull()
+		expect($('[name="feeMonth"]')).toBeNull()
+	})
+
+	test("a card saved with the toggle off carries no fee", async () => {
+		const { saves } = await ready()
+		await submit()
+		expect(saves[0]).toBeDefined()
+		expect(saves[0]?.annualFee).toBeUndefined()
+	})
+
+	test("the toggle shows the amount and the bill month, twelve months after a placeholder", async () => {
+		await show()
+		await tick("feeOn")
+		expect($('[name="feeAmount"]')?.getAttribute("inputmode")).toBe("decimal")
+		const options = [...document.body.querySelectorAll<HTMLOptionElement>('[name="feeMonth"] option')]
+		expect(options).toHaveLength(13)
+		expect(options[0]?.value).toBe("")
+		expect(options[0]?.disabled).toBe(true)
+		expect(options[1]?.value).toBe("1")
+		expect(options[1]?.textContent?.trim()).toBe("January")
+		expect(options[12]?.textContent?.trim()).toBe("December")
+		expect($('input[type="checkbox"][name="feeTimesOn"]')).not.toBeNull()
+		expect($('[name="feeTimes"]')).toBeNull()
+		expect($("[data-match]")).toBeNull()
+	})
+
+	test("a fee with no condition saves as one that can't be waived", async () => {
+		const { saves } = await ready()
+		await tick("feeOn")
+		await fill("feeAmount", "1,500")
+		await fill("feeMonth", "3")
+		await submit()
+		expect(saves[0]?.annualFee).toEqual({ amount: 150_000, month: 3 })
+	})
+
+	test("a fee with no month is refused", async () => {
+		const { saves } = await ready()
+		await tick("feeOn")
+		await fill("feeAmount", "1500")
+		await submit()
+		expect(saves).toHaveLength(0)
+		expect(text()).toContain("Choose the month the fee is billed in.")
+	})
+
+	test("each condition shows its field when ticked; two or more show Needs, and the card carries them", async () => {
+		const { saves } = await ready()
+		await tick("feeOn")
+		await fill("feeAmount", "2000")
+		await fill("feeMonth", "11")
+		await tick("feeTimesOn")
+		expect($('[name="feeTimes"]')?.getAttribute("type")).toBe("number")
+		await fill("feeTimes", "12")
+		expect($("[data-match]")).toBeNull()
+		await tick("feeSpendOn")
+		await fill("feeSpend", "50000")
+		expect($('[data-match="all"]')?.getAttribute("aria-pressed")).toBe("true")
+		await press('[data-match="any"]')
+		expect($('[data-match="any"]')?.getAttribute("aria-pressed")).toBe("true")
+		await tick("feeMerchantsOn")
+		const first = $<HTMLInputElement>('[name="feeMerchant"]')
+		expect(first?.getAttribute("aria-label")).toBe("Shop 1")
+		expect($('[data-action="remove-merchant"]')).toBeNull()
+		await fill("feeMerchant", "Lazada")
+		await press('[data-action="add-merchant"]')
+		const inputs = document.body.querySelectorAll<HTMLInputElement>('[name="feeMerchant"]')
+		expect(inputs).toHaveLength(2)
+		expect(inputs[1]?.getAttribute("aria-label")).toBe("Shop 2")
+		expect($('[data-action="add-merchant"]')?.getAttribute("data-variant")).toBe("quiet")
+		const removes = document.body.querySelectorAll('[data-action="remove-merchant"]')
+		expect(removes).toHaveLength(2)
+		expect(removes[1]?.getAttribute("aria-label")).toBe("Remove shop 2")
+		expect(removes[1]?.getAttribute("data-variant")).toBe("quiet")
+		const second = inputs[1] as HTMLInputElement
+		second.value = "Shopee"
+		second.dispatchEvent(new Event("input", { bubbles: true }))
+		await settle()
+		await submit()
+		expect(saves[0]?.annualFee).toEqual({
+			amount: 200_000,
+			month: 11,
+			waive: { times: 12, spend: 5_000_000, merchants: ["Lazada", "Shopee"], match: "any" },
+		})
+	})
+
+	test("removing a shop drops its row", async () => {
+		await show()
+		await tick("feeOn")
+		await tick("feeMerchantsOn")
+		await fill("feeMerchant", "Lazada")
+		await press('[data-action="add-merchant"]')
+		const second = document.body.querySelectorAll<HTMLInputElement>('[name="feeMerchant"]')[1] as HTMLInputElement
+		second.value = "Shopee"
+		second.dispatchEvent(new Event("input", { bubbles: true }))
+		await settle()
+		await press('[data-action="remove-merchant"]')
+		const left = [...document.body.querySelectorAll<HTMLInputElement>('[name="feeMerchant"]')]
+		expect(left.map((input) => input.value)).toEqual(["Shopee"])
+		expect($('[data-action="remove-merchant"]')).toBeNull()
+	})
+
+	test("a condition turned off is left out of the card, and keeps what was typed for when it is back", async () => {
+		const { saves } = await ready()
+		await tick("feeOn")
+		await fill("feeAmount", "2000")
+		await fill("feeMonth", "11")
+		await tick("feeTimesOn")
+		await fill("feeTimes", "12")
+		await tick("feeTimesOn", false)
+		expect($('[name="feeTimes"]')).toBeNull()
+		await submit()
+		expect(saves[0]?.annualFee).toEqual({ amount: 200_000, month: 11 })
+		await tick("feeTimesOn")
+		expect($<HTMLInputElement>('[name="feeTimes"]')?.value).toBe("12")
+	})
+
+	test("an edit opens on the card's stored fee", async () => {
+		await show(
+			stored({ annualFee: { amount: 150_000, month: 4, waive: { times: 6, merchants: ["Lazada"], match: "all" } } }),
+		)
+		expect($<HTMLInputElement>('[name="feeOn"]')?.checked).toBe(true)
+		expect($<HTMLInputElement>('[name="feeAmount"]')?.value).toBe("1500")
+		expect($<HTMLSelectElement>('[name="feeMonth"]')?.value).toBe("4")
+		expect($<HTMLInputElement>('[name="feeTimes"]')?.value).toBe("6")
+		expect($<HTMLInputElement>('[name="feeSpendOn"]')?.checked).toBe(false)
+		expect($<HTMLInputElement>('[name="feeMerchant"]')?.value).toBe("Lazada")
+		expect($('[data-match="all"]')?.getAttribute("aria-pressed")).toBe("true")
+	})
 })

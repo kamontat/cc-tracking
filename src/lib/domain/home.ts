@@ -5,9 +5,11 @@ import type {
 	LimitGroup,
 	LocationRecord,
 	PlainDate,
+	Purchase,
 	PurchaseList,
 } from "#lib/domain/types"
 
+import { type FeeProgress, feeNeedsAttention, feeProgress } from "#lib/domain/annual-fee"
 import { canPurchase } from "#lib/domain/card"
 import { closeDateOf, dueDateOf } from "#lib/domain/cycle"
 import { compareDates, daysBetween } from "#lib/domain/date"
@@ -126,10 +128,20 @@ export type NeedsItem =
 	  }
 	| { kind: "planned"; payment: CardPayment; card: Card | undefined }
 	| { kind: "draft"; list: PurchaseList; total: number }
+	/** An annual fee whose waiver is still to meet and ends soon, or has just ended unmet (DD-235). */
+	| { kind: "fee"; card: Card; progress: FeeProgress }
 
 const byDateThenId = (a: PurchaseList, b: PurchaseList): number => compareDates(a.date, b.date) || byId(a, b)
 
-export function needsYou(data: RoomData, today: PlainDate, planned: CardPayment[] = []): NeedsItem[] {
+/**
+ * Home's _Needs you_ items. `data.purchases` (the stored purchases) counts towards each card's
+ * fee waiver; without them no purchase counts.
+ */
+export function needsYou(
+	data: RoomData & { purchases?: readonly Purchase[] },
+	today: PlainDate,
+	planned: CardPayment[] = [],
+): NeedsItem[] {
 	const ofStatus = (status: PurchaseList["status"]) => data.lists.filter((l) => l.status === status).sort(byDateThenId)
 
 	const overdue: Extract<NeedsItem, { kind: "overdue" }>[] = []
@@ -163,13 +175,22 @@ export function needsYou(data: RoomData, today: PlainDate, planned: CardPayment[
 	const late = dueSoon.filter((p) => compareDates(p.date, today) <= 0)
 	const soon = dueSoon.filter((p) => compareDates(p.date, today) > 0)
 
+	const fees: Extract<NeedsItem, { kind: "fee" }>[] = []
+	for (const card of data.cards) {
+		if (card.archived) continue
+		const progress = feeProgress(card, data.purchases ?? [], today)
+		if (progress && feeNeedsAttention(progress)) fees.push({ kind: "fee", card, progress })
+	}
+	fees.sort((a, b) => compareDates(a.progress.year.to, b.progress.year.to) || byId(a.card, b.card))
+
 	// Money at risk first (DD-62): overdue bills, late plans, waiting lists, plans in the next
-	// three days, then drafts.
+	// three days, drafts, then annual fees still to waive (DD-235).
 	return [
 		...overdue,
 		...late.map(plannedItem),
 		...ofStatus("sent").map((list): NeedsItem => ({ kind: "waiting", list, total: listTotal(list) })),
 		...soon.map(plannedItem),
 		...ofStatus("draft").map((list): NeedsItem => ({ kind: "draft", list, total: listTotal(list) })),
+		...fees,
 	]
 }

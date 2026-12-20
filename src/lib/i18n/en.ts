@@ -1063,6 +1063,8 @@ export const en = {
 	"sort.order.fee.desc": "Latest fee",
 	"sort.short.fee.asc": "Soonest",
 	"sort.short.fee.desc": "Latest",
+	// Annual fee: the Cards tab's tiles.
+	"cards.tile.fee": "Fee · {left}",
 	// Annual fee: where a purchase was made (DD-236).
 	"merchant.label": "Shop",
 	"merchant.none": "No shop",
@@ -1071,6 +1073,7 @@ export const en = {
 	"merchant.at": "at {name}",
 	// Annual fee: Home's Needs you.
 	"home.fee.title": "Annual fee to waive",
+	"home.fee.left.day": "{name}: {amount} fee, 1 day left",
 	"home.fee.left.days": "{name}: {amount} fee, {days} days left",
 	"home.fee.left.charged": "{name}: {amount} fee charged this month",
 } as const

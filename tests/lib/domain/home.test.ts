@@ -395,3 +395,49 @@ describe("needsYou", () => {
 		expect(needsYou(data([mk("A")]), TODAY)).toEqual([])
 	})
 })
+
+describe("needsYou: annual fees (DD-235)", () => {
+	const waive = { times: 12, match: "all" as const }
+	/** A fee billed in `month`; on 31 Oct 2026 a December fee's year ends 30 Nov (30 days), a February one 31 Jan (92). */
+	const feeCard = (id: string, month: number, extra: Partial<Card> = {}): Card =>
+		mk(id, { annualFee: { amount: 5_000_00, month, waive }, ...extra })
+	const feeIds = (items: ReturnType<typeof needsYou>) => items.flatMap((i) => (i.kind === "fee" ? [i.card.id] : []))
+
+	test("a waiver still to meet that ends within 60 days needs you; one ending in 90 days doesn't", () => {
+		const d = { ...data([feeCard("A", 12), feeCard("B", 2)]), purchases: [buy("p", "A", "2026-03-01", 100)] }
+		const items = needsYou(d, TODAY)
+		expect(feeIds(items)).toEqual(["A"])
+		const [item] = items
+		if (item?.kind !== "fee") throw new Error("expected fee")
+		expect(item.progress.daysLeft).toBe(30)
+		expect(item.progress.times).toEqual({ done: 1, need: 12, met: false })
+	})
+
+	test("a met waiver, a fee that can't be waived, an archived card and a card with no fee need nothing", () => {
+		const met = feeCard("M", 12, { annualFee: { amount: 5_000_00, month: 12, waive: { times: 1, match: "all" } } })
+		const fixed = feeCard("F", 12, { annualFee: { amount: 5_000_00, month: 12 } })
+		const archived = feeCard("X", 12, { archived: true })
+		const d = { ...data([met, fixed, archived, mk("N")]), purchases: [buy("p", "M", "2026-03-01", 100)] }
+		expect(needsYou(d, TODAY)).toEqual([])
+	})
+
+	test("a fee billed this month, unmet, needs you", () => {
+		const items = needsYou({ ...data([feeCard("A", 10)]), purchases: [] }, TODAY)
+		const [item] = items
+		if (item?.kind !== "fee") throw new Error("expected fee")
+		expect(item.progress.year.billing).toBe(true)
+		expect(item.progress.daysLeft).toBe(0)
+	})
+
+	test("fees come last, soonest year end first, then by card id; no purchases given counts none", () => {
+		const d = data(
+			[feeCard("C", 12), feeCard("B", 12), feeCard("Z", 10), feeCard("A", 1)],
+			[],
+			[list("d", "draft", [{ cardId: "A", amount: 2_00 }])],
+		)
+		const items = needsYou(d, TODAY)
+		expect(items.map((i) => i.kind)).toEqual(["draft", "fee", "fee", "fee"])
+		// A's year ends 31 Dec, 61 days off; Z's ended 30 Sep and bills now.
+		expect(feeIds(items)).toEqual(["Z", "B", "C"])
+	})
+})

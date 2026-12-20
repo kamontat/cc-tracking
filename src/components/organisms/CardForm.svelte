@@ -1,11 +1,13 @@
 <script lang="ts">
-	import type { Card, CycleRule, LimitGroup, LocationRecord, OwnerRecord } from "#lib/domain/types"
+	import type { Card, CycleRule, FeeMatch, LimitGroup, LocationRecord, OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { CardDraft, TextField } from "#lib/ui/card-form"
 
 	import { onMount, untrack } from "svelte"
 
+	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
+	import { monthName } from "#lib/domain/date"
 	import { byGroupName } from "#lib/domain/list-view"
 	import { formatAmount } from "#lib/domain/money"
 	import {
@@ -28,7 +30,9 @@
 	 * segmented control of every stored location, A to Z by shown name; the limit group,
 	 * `name (holder) · limit`, required, or with none stored a note to add one from Limits; the cardholder, the group's account holder or a supplementary card
 	 * with its own holder), *Billing cycle* (the kind, then the close day beside *due days after
-	 * close* or *due on day*) and *Comment*; then the submit. Archive and Delete live on the card
+	 * close* or *due on day*), *Annual fee* (DD-235: a switch, then the fee beside its bill month and
+	 * the conditions that waive it, each with its own switch, *Needs* all or any once two are on)
+	 * and *Comment*; then the submit. Archive and Delete live on the card
 	 * panel's More menu, not here.
 	 *
 	 * Calls `onsave` with the card; with `oncancel`, a quiet *Cancel* beside the submit calls that
@@ -67,6 +71,8 @@
 	const headingId = (section: string) => `${uid}-section-${section}`
 
 	const KINDS: readonly CycleRule["kind"][] = ["offset", "fixed"]
+	const MATCHES: readonly FeeMatch[] = ["all", "any"]
+	const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1)
 
 	/** The reader's language; reading it makes a translation follow a switch. */
 	let lang = $state(getLocale())
@@ -133,6 +139,14 @@
 	}
 
 	const picked = (event: Event) => (event.currentTarget as HTMLSelectElement).value
+
+	const ticked = (event: Event) => (event.currentTarget as HTMLInputElement).checked
+
+	/** A month's name in the reader's language, for the bill month's options. */
+	const monthLabel = (month: number) => monthName(`2000-${String(month).padStart(2, "0")}-01`, lang)
+
+	/** How many waive conditions are on: from two, *Needs* all or any shows. */
+	const conditionsOn = $derived([draft.fee.timesOn, draft.fee.spendOn, draft.fee.merchantsOn].filter(Boolean).length)
 
 	const onSubmit = (event: Event) => {
 		event.preventDefault()
@@ -332,6 +346,176 @@
 					</label>
 				{/if}
 			</div>
+		</article>
+	</section>
+
+	<section aria-labelledby={headingId("fee")}>
+		<h2 id={headingId("fee")}>{tr("form.section.fee")}</h2>
+		<article>
+			<label class="check">
+				<input
+					name="feeOn"
+					type="checkbox"
+					checked={draft.fee.on}
+					onchange={(event) => {
+						draft.fee.on = ticked(event)
+					}}>
+				<span>{tr("form.fee.has")}</span>
+			</label>
+			{#if draft.fee.on}
+				<div class="pair">
+					<label>
+						{tr("form.fee.amount")}
+						<input
+							name="feeAmount"
+							type="text"
+							inputmode="decimal"
+							value={draft.fee.amount}
+							autocomplete="off"
+							oninput={(event) => {
+								draft.fee.amount = (event.currentTarget as HTMLInputElement).value
+							}}>
+					</label>
+					<label>
+						{tr("form.fee.month")}
+						<select
+							name="feeMonth"
+							value={draft.fee.month}
+							onchange={(event) => {
+								draft.fee.month = picked(event)
+							}}>
+							<option value="" disabled>{tr("form.fee.monthNone")}</option>
+							{#each MONTHS as month (month)}
+								<option value={String(month)}>{monthLabel(month)}</option>
+							{/each}
+						</select>
+					</label>
+				</div>
+
+				<fieldset class="waive" aria-describedby={`${uid}-fee-hint`}>
+					<legend>{tr("form.fee.waive")}</legend>
+					<p class="hint" id={`${uid}-fee-hint`}>{tr("form.fee.waiveHint")}</p>
+
+					<label class="check">
+						<input
+							name="feeTimesOn"
+							type="checkbox"
+							checked={draft.fee.timesOn}
+							onchange={(event) => {
+								draft.fee.timesOn = ticked(event)
+							}}>
+						<span>{tr("form.fee.timesOn")}</span>
+					</label>
+					{#if draft.fee.timesOn}
+						<label class="sub">
+							{tr("form.fee.times")}
+							<input
+								name="feeTimes"
+								type="number"
+								inputmode="numeric"
+								min="1"
+								value={draft.fee.times}
+								autocomplete="off"
+								oninput={(event) => {
+									draft.fee.times = (event.currentTarget as HTMLInputElement).value
+								}}>
+						</label>
+					{/if}
+
+					<label class="check">
+						<input
+							name="feeSpendOn"
+							type="checkbox"
+							checked={draft.fee.spendOn}
+							onchange={(event) => {
+								draft.fee.spendOn = ticked(event)
+							}}>
+						<span>{tr("form.fee.spendOn")}</span>
+					</label>
+					{#if draft.fee.spendOn}
+						<label class="sub">
+							{tr("form.fee.spend")}
+							<input
+								name="feeSpend"
+								type="text"
+								inputmode="decimal"
+								value={draft.fee.spend}
+								autocomplete="off"
+								oninput={(event) => {
+									draft.fee.spend = (event.currentTarget as HTMLInputElement).value
+								}}>
+						</label>
+					{/if}
+
+					<label class="check">
+						<input
+							name="feeMerchantsOn"
+							type="checkbox"
+							checked={draft.fee.merchantsOn}
+							onchange={(event) => {
+								draft.fee.merchantsOn = ticked(event)
+							}}>
+						<span>{tr("form.fee.merchantsOn")}</span>
+					</label>
+					{#if draft.fee.merchantsOn}
+						<div class="sub shops">
+							{#each draft.fee.merchants as merchant, index (index)}
+								<div row class="shop">
+									<input
+										name="feeMerchant"
+										type="text"
+										value={merchant}
+										aria-label={tr("form.fee.merchantFor", { n: index + 1 })}
+										autocomplete="off"
+										oninput={(event) => {
+											draft.fee.merchants[index] = (event.currentTarget as HTMLInputElement).value
+										}}>
+									{#if draft.fee.merchants.length > 1}
+										<button
+											type="button"
+											data-variant="quiet"
+											data-action="remove-merchant"
+											aria-label={tr("form.fee.merchantRemove", { n: index + 1 })}
+											onclick={() => {
+												draft.fee.merchants = draft.fee.merchants.filter((_, at) => at !== index)
+											}}>
+											<SvgIcon name="close" />
+										</button>
+									{/if}
+								</div>
+							{/each}
+							<button
+								type="button"
+								data-variant="quiet"
+								data-action="add-merchant"
+								onclick={() => {
+									draft.fee.merchants = [...draft.fee.merchants, ""]
+								}}>
+								{tr("form.fee.merchantAdd")}
+							</button>
+						</div>
+					{/if}
+				</fieldset>
+
+				{#if conditionsOn >= 2}
+					<fieldset>
+						<legend>{tr("form.fee.match")}</legend>
+						<div class="seg">
+							{#each MATCHES as match (match)}
+								<button
+									type="button"
+									data-match={match}
+									aria-pressed={match === draft.fee.match ? "true" : "false"}
+									onclick={() => {
+										draft.fee.match = match
+									}}>
+									{tr(match === "all" ? "form.fee.matchAll" : "form.fee.matchAny")}
+								</button>
+							{/each}
+						</div>
+					</fieldset>
+				{/if}
+			{/if}
 		</article>
 	</section>
 
@@ -566,13 +750,70 @@
 		flex: 1;
 	}
 
-	.card-form .actions > button[data-variant="quiet"] {
+	.card-form button[data-variant="quiet"] {
 		color: var(--cc-text);
 		background: var(--cc-surface-sunken);
 		border-color: var(--cc-border);
 	}
 
-	.card-form .actions > button[data-variant="quiet"]:hover {
+	.card-form button[data-variant="quiet"]:hover {
 		background: var(--cc-border);
+	}
+
+	/* A switch: the box at the start of its row, the words beside it in the body's colour. */
+	.card-form label.check {
+		flex-direction: row;
+		align-items: center;
+		gap: var(--cc-space-2);
+		font-size: var(--cc-text-md);
+		line-height: var(--cc-leading);
+		color: var(--cc-text);
+		cursor: pointer;
+	}
+
+	.card-form input[type="checkbox"] {
+		flex: none;
+		inline-size: var(--cc-icon-size-sm);
+		block-size: var(--cc-icon-size-sm);
+		padding: 0;
+		margin: 0;
+		accent-color: var(--cc-accent);
+		cursor: pointer;
+	}
+
+	.card-form .hint {
+		margin: 0;
+		font-size: var(--cc-text-sm);
+		line-height: var(--cc-leading);
+		color: var(--cc-text-muted);
+	}
+
+	/* A condition's field, indented under its switch. */
+	.card-form .sub {
+		margin-inline-start: calc(var(--cc-icon-size-sm) + var(--cc-space-2));
+	}
+
+	.card-form .shops {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cc-space-2);
+	}
+
+	.card-form .shop {
+		align-items: center;
+		gap: var(--cc-space-2);
+	}
+
+	.card-form .shop > button {
+		display: inline-grid;
+		flex: none;
+		place-items: center;
+		align-self: stretch;
+		padding: 0 var(--cc-space-3);
+	}
+
+	.card-form .shop :global(.icon) {
+		inline-size: var(--cc-icon-size-sm);
+		block-size: var(--cc-icon-size-sm);
 	}
 </style>

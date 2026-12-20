@@ -1058,6 +1058,8 @@ export const th: Catalog = {
 	"sort.order.fee.desc": "ค่าธรรมเนียมช้าสุด",
 	"sort.short.fee.asc": "เร็วที่สุด",
 	"sort.short.fee.desc": "ช้าสุด",
+	// Annual fee: the Cards tab's tiles.
+	"cards.tile.fee": "ค่าธรรมเนียม · {left}",
 	// Annual fee: where a purchase was made (DD-236).
 	"merchant.label": "ร้าน",
 	"merchant.none": "ไม่ระบุร้าน",
@@ -1066,6 +1068,7 @@ export const th: Catalog = {
 	"merchant.at": "ที่ {name}",
 	// Annual fee: Home's Needs you.
 	"home.fee.title": "ค่าธรรมเนียมรายปีที่ยังไม่ได้รับยกเว้น",
+	"home.fee.left.day": "{name}: ค่าธรรมเนียม {amount} เหลือ 1 วัน",
 	"home.fee.left.days": "{name}: ค่าธรรมเนียม {amount} เหลือ {days} วัน",
 	"home.fee.left.charged": "{name}: เรียกเก็บค่าธรรมเนียม {amount} เดือนนี้",
 }
