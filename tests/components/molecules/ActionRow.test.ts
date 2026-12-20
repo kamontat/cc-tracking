@@ -169,3 +169,9 @@ test("a row that opens a panel (onopen) has no drawer: its head opens the record
 	head?.click()
 	expect(opens).toBe(1)
 })
+
+test("a body snippet sits at the top of the drawer, before the sentence", () => {
+	const { details } = draw({ body: raw(`<div class="custom-body">records</div>`) })
+	expect(details.firstElementChild?.className).toBe("custom-body")
+	expect(details.querySelector(".a-say")?.textContent?.trim()).toBe("Planned for 5 Nov.")
+})
