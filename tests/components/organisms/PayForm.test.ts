@@ -4,7 +4,7 @@ import type { PayDetail, PayFigures } from "#lib/ui/pay-form"
 import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 
 import PayForm from "#components/organisms/PayForm.svelte"
 import { setLocale } from "#lib/i18n/index"
@@ -15,6 +15,7 @@ import { setLocale } from "#lib/i18n/index"
 let mounted: ReturnType<typeof mount> | undefined
 
 afterEach(() => {
+	vi.restoreAllMocks()
 	if (mounted) unmount(mounted)
 	mounted = undefined
 	document.body.innerHTML = ""
@@ -146,15 +147,82 @@ test("an overdue bill is marked, and no bill reads as a dash", async () => {
 	expect(q(".chips")).toBeNull()
 })
 
-test("the button asks for an amount until there is one", async () => {
+const BAD_DATE = "That date does not exist. Use YYYY-MM-DD."
+const BAD_AMOUNT = "Enter the amount in baht, like 1234.56."
+/** The message under the field `name`, through its `aria-describedby`. */
+const problemOf = (name: string) => {
+	const id = q(`[name="${name}"]`)?.getAttribute("aria-describedby")
+	return id ? document.getElementById(id) : null
+}
+
+test("the button starts enabled, asking for an amount, with no message", async () => {
 	await show()
 	expect(submitText()).toBe("Enter an amount")
-	expect(submitButton()?.disabled).toBe(true)
-	await type("amount", "abc")
+	expect(submitButton()?.disabled).toBe(false)
+	expect(q("[data-problem]")).toBeNull()
+})
+
+test("pressing with no amount says why under it and holds the button until it is fixed", async () => {
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
+	const { sent } = await show()
+	await submit()
+	expect(sent).toEqual([])
+	expect(flat(problemOf("amount"))).toBe(BAD_AMOUNT)
+	expect(q('[name="amount"]')?.getAttribute("aria-invalid")).toBe("true")
+	expect(q(".amount-box")?.hasAttribute("data-bad")).toBe(true)
+	expect(problemOf("amount")?.closest("label")?.contains(q('[name="amount"]'))).toBe(true)
 	expect(submitButton()?.disabled).toBe(true)
 	await type("amount", "120.5")
+	expect(problemOf("amount")).toBeNull()
 	expect(submitText()).toBe("Record ฿120.50 to Alpha")
 	expect(submitButton()?.disabled).toBe(false)
+	await submit()
+	expect(sent).toEqual([{ amount: 120_50, date: "2026-10-31" }])
+})
+
+test("the amount and date check themselves as they are typed in", async () => {
+	await show()
+	await type("amount", "abc")
+	expect(flat(problemOf("amount"))).toBe(BAD_AMOUNT)
+	expect(problemOf("date")).toBeNull()
+	expect(submitText()).toBe("Enter an amount")
+	expect(submitButton()?.disabled).toBe(true)
+	await type("amount", "100")
+	expect(problemOf("amount")).toBeNull()
+	expect(submitButton()?.disabled).toBe(false)
+	await type("date", "2026-02-31")
+	expect(flat(problemOf("date"))).toBe(BAD_DATE)
+	expect(q('[name="date"]')?.getAttribute("aria-invalid")).toBe("true")
+	// The label still says what the typed amount would do.
+	expect(submitText()).toBe("Record ฿100.00 to Alpha")
+	expect(submitButton()?.disabled).toBe(true)
+	await type("date", "2026-10-30")
+	expect(problemOf("date")).toBeNull()
+	expect(submitButton()?.disabled).toBe(false)
+})
+
+test("a refused payment scrolls to and focuses the topmost wrong field", async () => {
+	const scrolled: Element[] = []
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) {
+		scrolled.push(this)
+	})
+	await show()
+	await type("date", "2026-02-31")
+	await submit()
+	expect(flat(problemOf("amount"))).toBe(BAD_AMOUNT)
+	expect(flat(problemOf("date"))).toBe(BAD_DATE)
+	expect(scrolled[0]).toBe(q('[name="amount"]'))
+	expect(document.activeElement).toBe(q('[name="amount"]'))
+})
+
+test("a chip clears the amount's error at once", async () => {
+	await show()
+	await type("amount", "abc")
+	expect(submitButton()?.disabled).toBe(true)
+	await click('[data-chip="bill"]')
+	expect(problemOf("amount")).toBeNull()
+	expect(submitButton()?.disabled).toBe(false)
+	expect(submitText()).toBe("Record ฿300.00 to Alpha")
 })
 
 test("a later date plans the payment", async () => {
@@ -165,7 +233,7 @@ test("a later date plans the payment", async () => {
 		"Planned for 05 Nov 2026. It shows under Upcoming and counts once you mark it paid.",
 	)
 	await type("date", "2026-02-31")
-	expect(submitText()).toBe("Enter an amount")
+	expect(submitText()).toBe("Record ฿100.00 to Alpha")
 	expect(submitButton()?.disabled).toBe(true)
 })
 
@@ -243,11 +311,14 @@ test("the same values handed again keep what was typed", async () => {
 	expect(q<HTMLInputElement>('[name="note"]')?.value).toBe("typed")
 })
 
-test("submitting a zero amount sends nothing, as the disabled button says", async () => {
+test("submitting a zero amount sends nothing and says why", async () => {
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
 	const { sent } = await show(usual, "0")
-	expect(submitButton()?.disabled).toBe(true)
+	expect(submitButton()?.disabled).toBe(false)
 	await submit()
 	expect(sent).toEqual([])
+	expect(flat(problemOf("amount"))).toBe(BAD_AMOUNT)
+	expect(submitButton()?.disabled).toBe(true)
 })
 
 test("the text follows a language switch", async () => {

@@ -1,24 +1,29 @@
 <script lang="ts">
 	import type { Card, LimitGroup, PlainDate } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
-	import type { PayDetail, PayFigures } from "#lib/ui/pay-form"
+	import type { PayDetail, PayField, PayFigures } from "#lib/ui/pay-form"
 
 	import { onMount, untrack } from "svelte"
 
+	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
-	import { displayDate } from "#lib/domain/date"
+	import { compareDates, displayDate, isValidDate } from "#lib/domain/date"
 	import { amountOf, formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { payPreview } from "#lib/domain/pay"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { cardLine, cardName, groupColor } from "#lib/ui/card-label"
-	import { figureParts, payDetail, readyAmount } from "#lib/ui/pay-form"
+	import { FormCheck, type Problem, problemError } from "#lib/ui/form-check.svelte"
+	import { figureParts, payDetail, payFieldError, readyAmount } from "#lib/ui/pay-form"
 
 	/**
 	 * The pay form in a card's panel (RD-24): the card, its owed, next bill and credit, chips that
 	 * fill the amount, the amount, the date and a note. A date after today plans the payment
 	 * instead of recording it. Sending calls `onpay` with the amount and date (and the note when
 	 * one was typed); *Cancel*, shown with `oncancel`, calls it (back to the card in its panel).
-	 * Renders nothing without a card.
+	 * Renders nothing without a card. Checked through `FormCheck` (UI-23): the submit starts
+	 * enabled; the amount and date each check themselves as they change (a chip's fill included),
+	 * and a refused press names each wrong one under it, scrolls to the topmost and holds the
+	 * submit until both are fixed. The extra and plan notes say what will happen, not a mistake.
 	 */
 	interface Props {
 		card: Card | null
@@ -65,6 +70,9 @@
 	let text = $state(untrack(() => amount))
 	let date = $state<PlainDate>(untrack(() => startDate || today))
 	let note = $state(untrack(() => startNote))
+	let form: HTMLFormElement | undefined = $state()
+	const uid = $props.id()
+	const check = new FormCheck<PayField>(uid, () => form)
 
 	// Each prop refills its own field only when its value changes: the page hands a fresh copy of
 	// the same values after every reload (a failed save's included), and that must keep what was
@@ -109,22 +117,42 @@
 	const color = $derived(card ? groupColor(card, groups) : null)
 	const typed = $derived(amountOf(text))
 
+	/**
+	 * Says what the press will do with the amount typed: recorded, or planned on a later date that
+	 * exists. A wrong date still names the amount (the date's message says what to fix); with no
+	 * amount above zero to name -- blank, not money, zero -- it asks for one.
+	 */
 	const submitLabel = $derived.by(() => {
-		if (!card || ready === null || !preview) return tr("pay.submit.empty")
-		const params = { amount: formatAmount(ready), card: cardName(card.id, card) }
-		return preview.plan
+		if (!card || typed === null || typed <= 0) return tr("pay.submit.empty")
+		const params = { amount: formatAmount(typed), card: cardName(card.id, card) }
+		return isValidDate(date) && compareDates(date, today) > 0
 			? tr("pay.submit.plan", { ...params, date: displayDate(date, getLocale()) })
 			: tr("pay.submit.record", params)
 	})
 
+	const fieldProblem = (field: PayField): Problem | null => {
+		const key = payFieldError(field, text, date)
+		return key ? problemError(key) : null
+	}
+
+	/** A field's live check: its own error shows, or clears, at once. */
+	const recheck = (field: PayField) => check.set(field, fieldProblem(field))
+
 	const onSubmit = (event: Event) => {
 		event.preventDefault()
-		if (busy || ready === null) return
+		if (busy) return
+		const found: Partial<Record<PayField, Problem>> = {}
+		for (const field of ["amount", "date"] as const) {
+			const problem = fieldProblem(field)
+			if (problem) found[field] = problem
+		}
+		if (!check.submit(found) || ready === null) return
 		onpay(payDetail(ready, date, note))
 	}
 
 	const fill = (satang: number) => {
 		text = formatAmountInput(satang)
+		recheck("amount")
 	}
 
 	onMount(() =>
@@ -137,6 +165,14 @@
 <!-- An amount with a <wbr> after its sign and each comma; on one line, as whitespace would show. -->
 <!-- biome-ignore format: whitespace between the parts would print as spaces in the figure -->
 {#snippet figure(satang: number)}{#each figureParts(satang) as part, i}{#if i > 0}<wbr>{/if}{part}{/each}{/snippet}
+
+<!-- The message under a field with a problem; inside its label it is the field's description. -->
+{#snippet problem(field: PayField)}
+	{@const found = check.problems[field]}
+	{#if found}
+		<FieldProblem id={check.id(field)} level={found.level} text={tr(found.key, found.params)} />
+	{/if}
+{/snippet}
 
 {#snippet chip(kind: "bill" | "owed", satang: number, label: string)}
 	<button
@@ -178,7 +214,7 @@
 				<b data-numeric>{@render figure(figures.credit)}</b>
 			</div>
 		</div>
-		<form onsubmit={onSubmit}>
+		<form bind:this={form} onsubmit={onSubmit} novalidate>
 			{#if figures.nextBill > 0 || figures.owed > 0}
 				<div class="chips">
 					{#if figures.nextBill > 0}
@@ -198,14 +234,22 @@
 			<div class="fields">
 				<label>
 					{tr("pay.amount")}
-					<span class="amount-box amount-in">
+					<span class="amount-box amount-in" data-bad={check.problems.amount ? "" : undefined}>
 						<span aria-hidden="true">฿</span>
-						<input name="amount" inputmode="decimal" placeholder={tr("quickAdd.amountPlaceholder")} bind:value={text}>
+						<input
+							name="amount"
+							inputmode="decimal"
+							placeholder={tr("quickAdd.amountPlaceholder")}
+							bind:value={text}
+							oninput={() => recheck("amount")}
+							{...check.attrs("amount")}>
 					</span>
+					{@render problem("amount")}
 				</label>
 				<label>
 					{tr("pay.date")}
-					<input name="date" type="date" bind:value={date}>
+					<input name="date" type="date" bind:value={date} oninput={() => recheck("date")} {...check.attrs("date")}>
+					{@render problem("date")}
 				</label>
 				<label class="wide">
 					{tr("pay.noteLabel")}
@@ -225,10 +269,10 @@
 					<button type="button" data-variant="quiet" data-action="cancel" onclick={() => oncancel()}>
 						{tr("common.cancel")}
 					</button>
-					<button type="submit" disabled={ready === null || busy}>{submitLabel}</button>
+					<button type="submit" disabled={busy || check.mode === "blocked"}>{submitLabel}</button>
 				</div>
 			{:else}
-				<button type="submit" disabled={ready === null || busy}>{submitLabel}</button>
+				<button type="submit" disabled={busy || check.mode === "blocked"}>{submitLabel}</button>
 			{/if}
 			<p class="hint">{tr("pay.dateHint")}</p>
 		</form>
@@ -405,6 +449,11 @@
 		background: var(--cc-surface);
 		border: var(--cc-border-width) solid var(--cc-border);
 		border-radius: var(--cc-radius-sm);
+	}
+
+	/* A field with an error: its border in the danger colour (the amount's box is app.css's `data-bad`). */
+	.fields [data-problem="error"] {
+		border-color: var(--cc-danger);
 	}
 
 	.note {
