@@ -33,7 +33,7 @@ const month = (period: string, purchases: number, payments: number, owed: number
 
 const months = [month("2025-12", 300_000, 100_000, 200_000), month("2026-01", 100_000, 400_000, -100_000)]
 
-const show = (props: Record<string, unknown>) => {
+const show = (props: Record<string, unknown> & { kind: "flow" | "owed" }) => {
 	const target = document.createElement("div")
 	target.className = "page"
 	document.body.append(target)

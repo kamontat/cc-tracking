@@ -10,8 +10,7 @@ export type Period = string
 export type DateParts = { year: number; month: number; day: number }
 
 export type CycleRule =
-	| { kind: "offset"; closeDay: number; dueOffsetDays: number }
-	| { kind: "fixed"; closeDay: number; dueDay: number }
+	{ kind: "offset"; closeDay: number; dueOffsetDays: number } | { kind: "fixed"; closeDay: number; dueDay: number }
 
 export type Card = {
 	id: string

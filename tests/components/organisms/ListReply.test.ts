@@ -74,7 +74,7 @@ const show = async (list: PurchaseList = w1, extra: Record<string, unknown> = {}
 				return values.get("groups") as LimitGroup[]
 			},
 			get owners() {
-				return values.get("owners") as OwnerRecord[] | undefined
+				return (values.get("owners") as OwnerRecord[] | undefined) ?? []
 			},
 			get sheet() {
 				return values.get("sheet") as string | null
