@@ -4,7 +4,30 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-21: Card form mistakes show on the field that is wrong, and the limit group form does too
+## 2026-12-21: Card form mistakes show on the field that is wrong, and the limit group form does too, and restoring a copy shows what Merge changes
+
+### BREAKING CHANGES
+
+- _Merge_ no longer writes a copy's record over one changed here more recently: the newer one
+  stays. To make the copy win everywhere, use _Replace_ instead.
+- A copy saved from now on can't be restored by an older version of the app. Copies saved
+  before still restore.
+
+### Features
+
+- _Restore a copy_ now shows what _Merge_ will do before you choose. A line of totals (such as
+  `2 added · 1 updated · 1 deleted · 1 newer here`) sits over a row for each kind of record:
+  cards, purchases, payments, purchase lists, limit groups, locations and owners. Open a row to
+  see each record by name, grouped as added, updated, deleted, kept because it changed here
+  more recently, or only here, with each field that changes (`Amount: ฿890.00 → ฿900.00`).
+  _Replace_ says how many records here it would lose.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  <img src="docs/changelog/2026-12-21/restore-preview-en.png" width="320" alt="Restore a copy showing What Merge does, with the Purchases row open on an added, a deleted and a kept purchase">
+
+  </details>
 
 ### Improvements
 
@@ -36,6 +59,16 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
 - A save that fails for another reason, not because of a field, still shows above the form,
   since it belongs to no one field.
+- _Merge_ keeps whichever side of a record was changed last, so an old copy can't undo newer
+  edits here. Deletes count too: a record deleted on one side goes on the other, unless it was
+  changed there later. Not chosen: picking a side for each record by hand, since _Replace_
+  already lets the copy win.
+- _Merge_ never deletes something still in use: a card with purchases on it stays, even when
+  the copy deleted it.
+- With an older copy that doesn't say when its records changed, locations and owners keep the
+  names given here, as before, and everything else takes the copy's.
+- _Clean old data_ remembers what it deleted, so merging an older copy doesn't bring those
+  purchases back.
 
 ### Technical
 
@@ -48,6 +81,24 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - `GroupForm` does the same for name, limit and holder (DD-236); the holder radio group carries
   `aria-invalid`, and focus goes to its tab stop. The scroll and focus step is the shared
   `showFirstError` in `#lib/ui/field-errors`, used by both forms.
+- The app's repository (`createRepository`) stamps every save with `updatedAt` and leaves a
+  tombstone `cc:deleted:<kind>:<key>` (`{ kind, key, deletedAt }`) for every delete of a stored
+  record, a card's cascade included (DD-237, DD-238). Seeds, startup repairs and restores write
+  with `{ raw: true }`, keeping the record's stamp; any save forgets the record's tombstone.
+  `repositoryClockContract` holds both repositories to it.
+- Backups are version 6: every record may carry `updatedAt`, and `deleted` holds the tombstones.
+  Restore reads versions 3 to 6 and checks the stamps and tombstones (`backup.deleted`,
+  `backup.problem.badUpdatedAt`, `badKind`, `missingKey`, `badDeletedAt`).
+- `planMerge` (`#lib/storage/merge-plan`) decides each record's outcome before anything is
+  written: `added`, `updated`, `deleted`, `keptNewer`, `inUse`, `keptDeleted`, `onlyHere`,
+  `unchanged`. A stamped side beats an unstamped one, the later stamp wins and the file wins a
+  tie; a delete that would leave a reference to nothing becomes `inUse`, and a record deleted
+  here comes back when the file adds something naming it. `applyMergePlan` writes it raw;
+  `importBackup` and `replaceWithBackup` go through it.
+- `mergePreview` (`#lib/ui/merge-preview`) turns the plan into the restore question's words, and
+  the `MergePreview` organism draws it as `ActionRow`s, which take a new `body` snippet (DD-239).
+- `applyPurge` takes the cutoff and prunes tombstones from before it; _Delete all data_ and
+  _Replace_ clear them (DC-04).
 
 ## 2026-12-20: Dependencies and tools upgraded
 
