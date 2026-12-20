@@ -115,13 +115,40 @@ test.each([
 ] as const)("refuses a bad %s", (_, text, key) => {
 	const draft = valid()
 	draft.text = { ...draft.text, ...text }
-	expect(readCardDraft(draft, null, groups, places)).toEqual({ ok: false, key })
+	expect(readCardDraft(draft, null, groups, places)).toEqual({ ok: false, errors: { [_]: key } })
 })
 
 test.each(["5.", ".5", "1..2", "K1", "kbank"])("refuses a new card id %j outside the card id form (RD-28)", (id) => {
 	const draft = valid()
 	draft.text.id = id
-	expect(readCardDraft(draft, null, groups, places)).toEqual({ ok: false, key: "form.error.idFormat" })
+	expect(readCardDraft(draft, null, groups, places)).toEqual({ ok: false, errors: { id: "form.error.idFormat" } })
+})
+
+test("names every field that is wrong, keyed by input name, in the form's order top to bottom", () => {
+	const draft = valid({ groupId: "", supplementary: true })
+	draft.text = { ...draft.text, id: "", name: "", last4: "1", closeDay: "0", dueOffsetDays: "" }
+	const read = readCardDraft(draft, null, groups, places)
+	expect(read).toEqual({
+		ok: false,
+		errors: {
+			name: "form.error.name",
+			id: "form.error.id",
+			last4: "form.error.last4",
+			limitGroupId: "form.error.limitGroup",
+			owner: "form.error.owner",
+			closeDay: "form.error.closeDay",
+			dueOffsetDays: "form.error.dueOffsetDays",
+		},
+	})
+	expect(!read.ok && Object.keys(read.errors)).toEqual([
+		"name",
+		"id",
+		"last4",
+		"limitGroupId",
+		"owner",
+		"closeDay",
+		"dueOffsetDays",
+	])
 })
 
 test("a new card id is read trimmed, then checked", () => {
@@ -134,24 +161,24 @@ test("a new card id is read trimmed, then checked", () => {
 test("refuses a bad due day on the fixed rule", () => {
 	const draft = valid({ kind: "fixed" })
 	draft.text.dueDay = "0"
-	expect(readCardDraft(draft, null, groups, places)).toEqual({ ok: false, key: "form.error.dueDay" })
+	expect(readCardDraft(draft, null, groups, places)).toEqual({ ok: false, errors: { dueDay: "form.error.dueDay" } })
 })
 
 test("refuses a card with no limit group, or one no longer stored", () => {
 	expect(readCardDraft(valid({ groupId: "" }), null, groups, places)).toEqual({
 		ok: false,
-		key: "form.error.limitGroup",
+		errors: { limitGroupId: "form.error.limitGroup" },
 	})
 	expect(readCardDraft(valid({ groupId: "gone" }), null, groups, places)).toEqual({
 		ok: false,
-		key: "form.error.limitGroup",
+		errors: { limitGroupId: "form.error.limitGroup" },
 	})
 })
 
 test("a supplementary card needs its holder, and a primary one drops it", () => {
 	expect(readCardDraft(valid({ supplementary: true }), null, groups, places)).toEqual({
 		ok: false,
-		key: "form.error.owner",
+		errors: { owner: "form.error.owner" },
 	})
 	const supplementary = readCardDraft(valid({ supplementary: true, owner: "NT" }), null, groups, places)
 	expect(supplementary.ok && supplementary.card.owner).toBe("NT")
@@ -172,7 +199,7 @@ test("a new card with no place picked is kept in the default place", () => {
 	expect(read.ok && read.card.location).toBe("bangkok")
 })
 
-describe("annual fee (DD-235)", () => {
+describe("annual fee (DD-237)", () => {
 	const fee = (extra: Partial<FeeDraft> = {}): FeeDraft => ({
 		...draftOf(null).fee,
 		on: true,
@@ -260,15 +287,30 @@ describe("annual fee (DD-235)", () => {
 	})
 
 	test.each([
-		[{ amount: "" }, "form.error.feeAmount"],
-		[{ amount: "0" }, "form.error.feeAmount"],
-		[{ month: "" }, "form.error.feeMonth"],
-		[{ month: "13" }, "form.error.feeMonth"],
-		[{ rules: [rule({ target: "0" })] }, "form.error.feeTimes"],
-		[{ rules: [rule({ target: "1.5" })] }, "form.error.feeTimes"],
-		[{ rules: [rule({ goal: "spend", target: "abc" })] }, "form.error.feeSpend"],
-		[{ rules: [rule({ target: "3", minEach: "0" })] }, "form.error.feeMinEach"],
-	] satisfies [Partial<FeeDraft>, string][])("refuses %j", (extra, key) => {
-		expect(read(extra)).toEqual({ ok: false, key })
-	})
+		[{ amount: "" }, { feeAmount: "form.error.feeAmount" }],
+		[{ amount: "0" }, { feeAmount: "form.error.feeAmount" }],
+		[{ month: "" }, { feeMonth: "form.error.feeMonth" }],
+		[{ month: "13" }, { feeMonth: "form.error.feeMonth" }],
+		[{ rules: [rule({ target: "0" })] }, { "ruleTarget.0": "form.error.feeTimes" }],
+		[{ rules: [rule({ target: "1.5" })] }, { "ruleTarget.0": "form.error.feeTimes" }],
+		[
+			{ rules: [rule({ target: "2" }), rule({ goal: "spend", target: "abc" })] },
+			{ "ruleTarget.1": "form.error.feeSpend" },
+		],
+		[{ rules: [rule({ target: "3", minEach: "0" })] }, { "ruleMinEach.0": "form.error.feeMinEach" }],
+		[
+			{ amount: "", month: "", rules: [rule({ target: "", minEach: "x" })] },
+			{
+				feeAmount: "form.error.feeAmount",
+				feeMonth: "form.error.feeMonth",
+				"ruleTarget.0": "form.error.feeTimes",
+				"ruleMinEach.0": "form.error.feeMinEach",
+			},
+		],
+	] satisfies [Partial<FeeDraft>, Record<string, string>][])(
+		"refuses %j, naming every wrong field",
+		(extra, errors) => {
+			expect(read(extra)).toEqual({ ok: false, errors })
+		},
+	)
 })

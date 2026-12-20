@@ -22,7 +22,7 @@ import {
 	typeField,
 } from "./list-support"
 
-/** A line's shop (DD-236): picked on the list, sent, shown to the spender, and kept on its purchase. */
+/** A line's shop (DD-238): picked on the list, sent, shown to the spender, and kept on its purchase. */
 afterEach(cleanup)
 
 /** Card A's annual fee is waived by buying at Central or Lotus; card B names no shop. */

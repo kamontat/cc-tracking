@@ -31,7 +31,7 @@
 	 * up to, then *+ Add a card*. The add-a-card sheet (`sheet`) is the picker (every ready card
 	 * with its last 12 statements) or one card: its figures and statement chart over its orders,
 	 * each an amount, an optional note (DD-186) and, for a card whose annual fee names shops, the
-	 * shop it is bought at (DD-236), with the card's warnings. A card being added
+	 * shop it is bought at (DD-238), with the card's warnings. A card being added
 	 * joins the list only on *Add to list* or *Add & pick another*; leaving the sheet first drops
 	 * what was typed for it. A row opens its card's sheet again, to change it or take it off.
 	 * The sheet lives in the page's address, so the page moves it: every change asks `onsheet`.
@@ -1103,7 +1103,7 @@
 		border-inline-start: var(--cc-border-width) solid var(--cc-border);
 	}
 
-	/* A card with shops (DD-236): the shop picker sits between the amount and the note, after a
+	/* A card with shops (DD-238): the shop picker sits between the amount and the note, after a
 	   rule like the note's. On a phone the note wraps under the amount and shop, the full width of
 	   the box. */
 	.order .order-fields[data-shops] {

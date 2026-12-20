@@ -71,7 +71,7 @@ describe("a saved list read through its purchases", () => {
 		])
 	})
 
-	test("a line shows its purchase's shop, even one changed since (DD-236)", () => {
+	test("a line shows its purchase's shop, even one changed since (DD-238)", () => {
 		const list = saved({
 			lines: [
 				{ cardId: "a", amount: 100, made: true, purchaseId: "l1-0", merchant: "Central" },

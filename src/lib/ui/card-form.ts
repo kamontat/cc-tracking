@@ -24,7 +24,7 @@ export type CardDraft = {
 	 * lose the choice; written into the saved card only for a supplementary one.
 	 */
 	owner: Owner | ""
-	/** The annual fee section (DD-235). */
+	/** The annual fee section (DD-237). */
 	fee: FeeDraft
 }
 
@@ -67,7 +67,32 @@ const numberOf = (text: string): number => {
 
 const inRange = (value: number, low: number, high: number) => Number.isInteger(value) && value >= low && value <= high
 
-/** One waiver rule as typed: its goal, target, and optional shop and minimum (DD-235). */
+/** A field the form can name as wrong, by its input name, top to bottom as the form shows them. */
+export const ERROR_FIELDS = [
+	"name",
+	"id",
+	"last4",
+	"limitGroupId",
+	"owner",
+	"closeDay",
+	"dueOffsetDays",
+	"dueDay",
+	"feeAmount",
+	"feeMonth",
+] as const
+
+/** A waiver rule's field that can be wrong, by input name and the rule's place (DD-237). */
+export type RuleErrorField = `ruleTarget.${number}` | `ruleMinEach.${number}`
+
+export type ErrorField = (typeof ERROR_FIELDS)[number] | RuleErrorField
+
+/** What is wrong with each field, as a catalog key; a field that is fine is left out. */
+export type CardErrors = Partial<Record<ErrorField, MessageKey>>
+
+/** The card the form describes, or every field wrong with it, in the form's order. */
+export type CardRead = { ok: true; card: Card } | { ok: false; errors: CardErrors }
+
+/** One waiver rule as typed: its goal, target, and optional shop and minimum (DD-237). */
 export type RuleDraft = {
 	goal: FeeRule["goal"]
 	target: string
@@ -104,56 +129,50 @@ export function feeDraftOf(fee: AnnualFee | undefined): FeeDraft {
 	}
 }
 
-/** One rule as stored, or the key of the first thing wrong with it. */
-function readRule(draft: RuleDraft): { ok: true; rule: FeeRule } | { ok: false; key: MessageKey } {
-	let target: number | null
-	if (draft.goal === "times") {
-		const times = numberOf(draft.target)
-		target = Number.isInteger(times) && times >= 1 ? times : null
-		if (target === null) return { ok: false, key: "form.error.feeTimes" }
-	} else {
-		target = amountOf(draft.target)
-		if (target === null) return { ok: false, key: "form.error.feeSpend" }
-	}
-	const shop = draft.shop.trim()
-	let minEach: number | null = null
-	if (draft.minEach.trim() !== "") {
-		minEach = amountOf(draft.minEach)
-		if (minEach === null) return { ok: false, key: "form.error.feeMinEach" }
-	}
-	return {
-		ok: true,
-		rule: { goal: draft.goal, target, ...(shop ? { shop } : {}), ...(minEach !== null ? { minEach } : {}) },
-	}
-}
-
-/** The fee the section describes (`undefined` when off), or the key of the first thing wrong. */
+/**
+ * The fee the section describes (`undefined` when off), or every field wrong with it, in the
+ * form's order: the amount, the bill month, then each rule's target and minimum a purchase.
+ */
 export function readFeeDraft(
 	draft: FeeDraft,
-): { ok: true; fee: AnnualFee | undefined } | { ok: false; key: MessageKey } {
+): { ok: true; fee: AnnualFee | undefined } | { ok: false; errors: CardErrors } {
 	if (!draft.on) return { ok: true, fee: undefined }
+	const errors: CardErrors = {}
 	const amount = amountOf(draft.amount)
-	if (amount === null) return { ok: false, key: "form.error.feeAmount" }
+	if (amount === null) errors.feeAmount = "form.error.feeAmount"
 	const month = numberOf(draft.month)
-	if (!inRange(month, 1, 12)) return { ok: false, key: "form.error.feeMonth" }
+	if (!inRange(month, 1, 12)) errors.feeMonth = "form.error.feeMonth"
 	const rules: FeeRule[] = []
-	for (const typed of draft.rules) {
-		const read = readRule(typed)
-		if (!read.ok) return read
-		rules.push(read.rule)
-	}
+	draft.rules.forEach((typed, index) => {
+		let target: number | null
+		if (typed.goal === "times") {
+			const times = numberOf(typed.target)
+			target = Number.isInteger(times) && times >= 1 ? times : null
+			if (target === null) errors[`ruleTarget.${index}`] = "form.error.feeTimes"
+		} else {
+			target = amountOf(typed.target)
+			if (target === null) errors[`ruleTarget.${index}`] = "form.error.feeSpend"
+		}
+		let minEach: number | null = null
+		if (typed.minEach.trim() !== "") {
+			minEach = amountOf(typed.minEach)
+			if (minEach === null) errors[`ruleMinEach.${index}`] = "form.error.feeMinEach"
+		}
+		const shop = typed.shop.trim()
+		if (target !== null) {
+			rules.push({ goal: typed.goal, target, ...(shop ? { shop } : {}), ...(minEach !== null ? { minEach } : {}) })
+		}
+	})
+	if (amount === null || Object.keys(errors).length > 0) return { ok: false, errors }
 	return { ok: true, fee: { amount, month, ...(rules.length > 0 ? { waive: { rules, match: draft.match } } : {}) } }
 }
-
-/** The card the form describes, or the catalog key of the first thing wrong with it. */
-export type CardRead = { ok: true; card: Card } | { ok: false; key: MessageKey }
 
 /**
  * Reads the draft into a card: the id (kept from `card` when editing, else in the card id form,
  * `isCardId`), name, four-digit last 4,
  * close day 1-31, then due 1-60 days after close or on day 1-31, a stored limit group, and a
  * holder for a supplementary card -- which a primary card leaves off, since whoever holds its
- * group holds it.
+ * group holds it. Each field is checked, so every wrong one is named at once.
  */
 export function readCardDraft(
 	draft: CardDraft,
@@ -166,29 +185,28 @@ export function readCardDraft(
 	const name = text.name.trim()
 	const last4 = text.last4.trim()
 	const closeDay = numberOf(text.closeDay)
-
-	if (!id) return { ok: false, key: "form.error.id" }
-	if (!card && !isCardId(id)) return { ok: false, key: "form.error.idFormat" }
-	if (!name) return { ok: false, key: "form.error.name" }
-	if (!/^\d{4}$/.test(last4)) return { ok: false, key: "form.error.last4" }
-	if (!inRange(closeDay, 1, 31)) return { ok: false, key: "form.error.closeDay" }
-
-	let cycle: CycleRule
-	if (draft.kind === "offset") {
-		const dueOffsetDays = numberOf(text.dueOffsetDays)
-		if (!inRange(dueOffsetDays, 1, 60)) return { ok: false, key: "form.error.dueOffsetDays" }
-		cycle = { kind: "offset", closeDay, dueOffsetDays }
-	} else {
-		const dueDay = numberOf(text.dueDay)
-		if (!inRange(dueDay, 1, 31)) return { ok: false, key: "form.error.dueDay" }
-		cycle = { kind: "fixed", closeDay, dueDay }
-	}
-
-	if (!groups.some((group) => group.id === draft.groupId)) return { ok: false, key: "form.error.limitGroup" }
+	const dueOffsetDays = numberOf(text.dueOffsetDays)
+	const dueDay = numberOf(text.dueDay)
 	const owner = draft.supplementary ? draft.owner || null : null
-	if (draft.supplementary && !owner) return { ok: false, key: "form.error.owner" }
+
+	// Checked top to bottom, so the errors' keys come in the form's order (ERROR_FIELDS).
+	const errors: CardErrors = {}
+	if (!name) errors.name = "form.error.name"
+	if (!id) errors.id = "form.error.id"
+	else if (!card && !isCardId(id)) errors.id = "form.error.idFormat"
+	if (!/^\d{4}$/.test(last4)) errors.last4 = "form.error.last4"
+	if (!groups.some((group) => group.id === draft.groupId)) errors.limitGroupId = "form.error.limitGroup"
+	if (draft.supplementary && !owner) errors.owner = "form.error.owner"
+	if (!inRange(closeDay, 1, 31)) errors.closeDay = "form.error.closeDay"
+	if (draft.kind === "offset" && !inRange(dueOffsetDays, 1, 60)) errors.dueOffsetDays = "form.error.dueOffsetDays"
+	if (draft.kind === "fixed" && !inRange(dueDay, 1, 31)) errors.dueDay = "form.error.dueDay"
 	const fee = readFeeDraft(draft.fee)
-	if (!fee.ok) return fee
+	if (!fee.ok) Object.assign(errors, fee.errors)
+
+	if (!fee.ok || Object.keys(errors).length > 0) return { ok: false, errors }
+
+	const cycle: CycleRule =
+		draft.kind === "offset" ? { kind: "offset", closeDay, dueOffsetDays } : { kind: "fixed", closeDay, dueDay }
 
 	return {
 		ok: true,

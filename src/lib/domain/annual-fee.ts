@@ -11,7 +11,7 @@ import {
 } from "#lib/domain/date"
 
 /**
- * A card's fee year (DD-235): the 12 calendar months before the month the bank bills the fee.
+ * A card's fee year (DD-237): the 12 calendar months before the month the bank bills the fee.
  * `billMonth` is the fee month on or after today's month; while today is in it (`billing`), the
  * year that decides it has just ended.
  */
@@ -121,7 +121,7 @@ export function feeState(progress: FeeProgress | null): FeeState | null {
 	return progress.met ? "met" : "pending"
 }
 
-/** Days before the fee year ends when a pending waiver is called out (Home's _Needs you_, DD-235). */
+/** Days before the fee year ends when a pending waiver is called out (Home's _Needs you_, DD-237). */
 export const FEE_SOON_DAYS = 60
 
 /** Whether a waiver still to meet ends within `FEE_SOON_DAYS`, or has just ended unmet. */

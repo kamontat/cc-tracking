@@ -12,7 +12,7 @@
 	import { ruleWords } from "#lib/ui/fee-words"
 
 	/**
-	 * A card's annual fee summed up (DD-235): the amount and the month it is billed in, with a tag
+	 * A card's annual fee summed up (DD-237): the amount and the month it is billed in, with a tag
 	 * for where it stands (waived, not yet, can't be, or charged this month when the year ended
 	 * unmet); the fee year, with the days left while a waiver is still to meet; and while it can be
 	 * waived, one row per rule (`ruleWords`), each tagged met or not in words and colour (UI-07),

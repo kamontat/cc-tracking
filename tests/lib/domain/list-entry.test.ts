@@ -149,7 +149,7 @@ describe("list entry", () => {
 })
 
 describe("listLines with shops", () => {
-	test("each order with an amount keeps its shop (DD-236)", () => {
+	test("each order with an amount keeps its shop (DD-238)", () => {
 		expect(listLines(["a"], { a: [100, 200, 0] }, {}, { a: ["Central", "", "Shell"] })).toEqual([
 			{ cardId: "a", amount: 100, merchant: "Central" },
 			{ cardId: "a", amount: 200 },
@@ -172,7 +172,7 @@ describe("keptLines (a draft's lines)", () => {
 		])
 	})
 
-	test("keeps each order's shop, and an order with only a shop (DD-236)", () => {
+	test("keeps each order's shop, and an order with only a shop (DD-238)", () => {
 		expect(keptLines(["a"], { a: [100, 0, 0] }, {}, { a: ["Central", "Shell", ""] })).toEqual([
 			{ cardId: "a", amount: 100, merchant: "Central" },
 			{ cardId: "a", amount: 0, merchant: "Shell" },

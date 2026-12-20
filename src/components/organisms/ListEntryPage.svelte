@@ -125,7 +125,7 @@
 	// What was typed, by card, one text per order.
 	let entries = $state.raw<Record<string, string[]>>({})
 	let notes = $state.raw<Record<string, string[]>>({})
-	// Each order's shop, for a card whose annual fee names shops (DD-236); "" for none.
+	// Each order's shop, for a card whose annual fee names shops (DD-238); "" for none.
 	let merchants = $state.raw<Record<string, string[]>>({})
 	let status = $state.raw<ShareStatus | null>(null)
 	// A save waiting on its answer: the day already has `count` lists of the kind it would be.

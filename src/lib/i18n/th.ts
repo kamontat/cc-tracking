@@ -1004,7 +1004,7 @@ export const th: Catalog = {
 	"trends.panel.owes": "ค้าง {amount}",
 	"trends.panel.credit": "เครดิต {amount}",
 	"trends.panel.soFar": "ถึง {date}",
-	// Annual fee (DD-235): the card form.
+	// Annual fee (DD-237): the card form.
 	"form.section.fee": "ค่าธรรมเนียมรายปี",
 	"form.fee.has": "บัตรนี้มีค่าธรรมเนียมรายปี",
 	"form.fee.amount": "ค่าธรรมเนียม (฿)",
@@ -1062,7 +1062,7 @@ export const th: Catalog = {
 	"sort.short.fee.desc": "ช้าสุด",
 	// Annual fee: the Cards tab's tiles.
 	"cards.tile.fee": "ค่าธรรมเนียม · {left}",
-	// Annual fee: where a purchase was made (DD-236).
+	// Annual fee: where a purchase was made (DD-238).
 	"merchant.label": "ร้าน",
 	"merchant.none": "ไม่ระบุร้าน",
 	"merchant.for": "ร้านของ {card}",

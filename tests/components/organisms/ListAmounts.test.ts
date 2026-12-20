@@ -803,7 +803,7 @@ test("in the side panel Mark as sent centres its icon and words, as Save as draf
 	expect(source).toMatch(/\.list-layout__side \.action-bar button\s*\{[^}]*justify-content: center/)
 })
 
-/** A card whose annual fee is waived by buying at one of its shops (DD-236). */
+/** A card whose annual fee is waived by buying at one of its shops (DD-238). */
 const S: Card = {
 	...card("S", "g1"),
 	annualFee: {

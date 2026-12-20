@@ -60,7 +60,7 @@ export function withNote(line: ListLine, text: string | undefined): ListLine {
 	return note ? { ...line, note } : line
 }
 
-/** A line's shop as stored: trimmed, and absent when none was picked (DD-236). */
+/** A line's shop as stored: trimmed, and absent when none was picked (DD-238). */
 export function withMerchant(line: ListLine, text: string | undefined): ListLine {
 	const merchant = text?.trim()
 	return merchant ? { ...line, merchant } : line

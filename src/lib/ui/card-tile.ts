@@ -19,7 +19,7 @@ export function tileTone(card: Card | undefined, groups: LimitGroup[]): GroupCol
 export const lastFour = (card: Card): string => (card.last4 ? `•••• ${card.last4}` : "")
 
 /**
- * The tile's fee tag (DD-235): `Fee · 45 days left` while a waiver still to meet ends within
+ * The tile's fee tag (DD-237): `Fee · 45 days left` while a waiver still to meet ends within
  * `FEE_SOON_DAYS`, `Fee · Charged this month` once its year has ended unmet; else nothing.
  */
 export function feeTag(progress: FeeProgress | null): string | undefined {

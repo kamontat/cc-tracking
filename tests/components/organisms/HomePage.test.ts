@@ -373,7 +373,7 @@ test("Home's two-column grid is gone from app.css: each tab has the screen to it
 	expect(css).not.toMatch(/\.home-(grid|needs|ready)\b/)
 })
 
-test("an annual fee still to waive, ending within 60 days, needs you; its row opens the card (DD-235)", async () => {
+test("an annual fee still to waive, ending within 60 days, needs you; its row opens the card (DD-237)", async () => {
 	const repo = new InMemoryRepository()
 	await seed(repo)
 	await repo.saveCard(

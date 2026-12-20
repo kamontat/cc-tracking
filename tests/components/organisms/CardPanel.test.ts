@@ -411,7 +411,7 @@ test("the head follows a language switch", async () => {
 	expect(text($(".detail-panel__detail"))).not.toContain("Kept in")
 })
 
-describe("the annual fee (DD-235)", () => {
+describe("the annual fee (DD-237)", () => {
 	const feeSection = () => $(".detail-panel__body .card-fee")
 
 	test("a card with no fee shows no fee section", async () => {

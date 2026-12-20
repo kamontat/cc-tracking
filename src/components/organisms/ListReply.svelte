@@ -124,7 +124,7 @@
 		else parts.push(tr("reply.row.mixed", { made: made.length, notMade: indexes.length - made.length }))
 		if (bad) parts.push(tr("purchaseList.row.bad"))
 		else if (diff !== 0) parts.push(diffText(diff))
-		// Where to buy (DD-236): the spender reads it, never changes it.
+		// Where to buy (DD-238): the spender reads it, never changes it.
 		const shops = [...new Set(indexes.map((i) => list.lines[i]?.merchant ?? ""))].filter(Boolean)
 		if (shops.length > 0) parts.push(tr("merchant.at", { name: shops.join(", ") }))
 		const noted = indexes.map((i) => answers[i]?.note.trim() ?? "").filter(Boolean)

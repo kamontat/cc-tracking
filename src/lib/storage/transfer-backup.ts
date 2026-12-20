@@ -31,7 +31,7 @@ import {
 
 /**
  * The version export writes: 5 added a purchase's `listId` and a saved line's `purchaseId`
- * (DD-225); 6 adds a card's `annualFee` and a purchase's and line's `merchant` (DD-235, DD-236).
+ * (DD-225); 6 adds a card's `annualFee` and a purchase's and line's `merchant` (DD-237, DD-238).
  */
 export const BACKUP_VERSION = 6
 /** The version before the annual fee, still read as it is. */
@@ -115,10 +115,10 @@ const isPositiveAmount = (value: unknown): boolean => isInteger(value) && value 
 const inRange = (value: unknown, low: number, high: number): boolean =>
 	isInteger(value) && value >= low && value <= high
 
-/** A shop name: text with something in it besides spaces (DD-236). */
+/** A shop name: text with something in it besides spaces (DD-238). */
 const isMerchant = (value: unknown): boolean => typeof value === "string" && value.trim() !== ""
 
-/** Whether a card's `annualFee`, when present, is one the card form could have saved (DD-235). */
+/** Whether a card's `annualFee`, when present, is one the card form could have saved (DD-237). */
 function feeProblem(fee: unknown): MessageKey | null {
 	if (fee === undefined) return null
 	if (!isPlainObject(fee)) return "backup.problem.badFee"

@@ -9,7 +9,7 @@ import { feeProgress } from "#lib/domain/annual-fee"
 import { setLocale } from "#lib/i18n/index"
 
 /**
- * A card's annual fee summed up (DD-235): the amount and bill month with a state tag, the fee
+ * A card's annual fee summed up (DD-237): the amount and bill month with a state tag, the fee
  * year, and while it can be waived a row per condition with its progress.
  */
 let mounted: ReturnType<typeof mount> | undefined

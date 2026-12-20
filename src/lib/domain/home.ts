@@ -128,7 +128,7 @@ export type NeedsItem =
 	  }
 	| { kind: "planned"; payment: CardPayment; card: Card | undefined }
 	| { kind: "draft"; list: PurchaseList; total: number }
-	/** An annual fee whose waiver is still to meet and ends soon, or has just ended unmet (DD-235). */
+	/** An annual fee whose waiver is still to meet and ends soon, or has just ended unmet (DD-237). */
 	| { kind: "fee"; card: Card; progress: FeeProgress }
 
 const byDateThenId = (a: PurchaseList, b: PurchaseList): number => compareDates(a.date, b.date) || byId(a, b)
@@ -184,7 +184,7 @@ export function needsYou(
 	fees.sort((a, b) => compareDates(a.progress.year.to, b.progress.year.to) || byId(a.card, b.card))
 
 	// Money at risk first (DD-62): overdue bills, late plans, waiting lists, plans in the next
-	// three days, drafts, then annual fees still to waive (DD-235).
+	// three days, drafts, then annual fees still to waive (DD-237).
 	return [
 		...overdue,
 		...late.map(plannedItem),

@@ -4,7 +4,7 @@ import { formatAmount } from "#lib/domain/money"
 import { t } from "#lib/i18n/index"
 
 /**
- * A waiver rule's progress in words (DD-235): how far towards its target, then its shop and its
+ * A waiver rule's progress in words (DD-237): how far towards its target, then its shop and its
  * minimum a purchase when it has them, joined by ` · `, in the reader's language.
  */
 export function ruleWords(progress: RuleProgress): string {

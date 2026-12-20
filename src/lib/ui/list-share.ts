@@ -19,7 +19,7 @@ export type ShareTable = {
 	 * card no longer stored is `10)` alone, since the line's own ` — ` follows it.
 	 */
 	labels: string[]
-	/** Each row's shop as words (`at Central`, DD-236), or "" for a line with none. */
+	/** Each row's shop as words (`at Central`, DD-238), or "" for a line with none. */
 	shops: string[]
 	total: [label: string, amount: string]
 }

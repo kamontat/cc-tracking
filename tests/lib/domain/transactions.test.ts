@@ -330,7 +330,7 @@ describe("filterLists", () => {
 		expect(ids({})).toEqual(["d1", "w1", "s1"])
 	})
 
-	test("search matches a line's shop (DD-236)", () => {
+	test("search matches a line's shop (DD-238)", () => {
 		expect(ids({ q: "central" })).toEqual(["d1"])
 	})
 

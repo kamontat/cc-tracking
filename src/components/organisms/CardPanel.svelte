@@ -46,7 +46,7 @@
 	 * id and place, *Edit* and the *More* menu (*Archive card* / *Unarchive card*, and *Delete card*
 	 * while it can go, asking twice). The body is the hero, the comment, the over-room note, *Use on
 	 * a list* (or why the card takes no purchases), *Add purchase* (Developer mode only, DD-234) and
-	 * *Make a payment*, then the annual fee and how far its waiver has come (DD-235, a card with a
+	 * *Make a payment*, then the annual fee and how far its waiver has come (DD-237, a card with a
 	 * fee only), then the
 	 * statements, newest first, with *Show older statements*.
 	 *

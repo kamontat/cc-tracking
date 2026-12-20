@@ -40,7 +40,7 @@
 	 * (`onopencard`, the card's panel); a plan *Paid* (`onmarkpaid`) and a two-step *Delete*
 	 * (`ondeletepayment`). A waiting list or a draft opens the list's panel (`onopenlist`), which
 	 * holds its lines and its actions; the open list's row is marked (`current`). An annual fee
-	 * still to waive (DD-235), last, is an amber row naming the card, the fee and the days left,
+	 * still to waive (DD-237), last, is an amber row naming the card, the fee and the days left,
 	 * with the conditions not met yet under it; it opens the card's panel (`onopencard`). Home
 	 * writes them.
 	 */

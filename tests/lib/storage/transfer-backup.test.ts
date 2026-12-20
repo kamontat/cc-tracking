@@ -651,7 +651,7 @@ describe("backup version 6", () => {
 		Reflect.get((captureThrow(() => parseAnyBackup(text)) as MessageError).params ?? {}, "problem")
 	const cardWith = (annualFee: unknown) => ({ ...(JSON.parse(v4()).cards[0] as object), annualFee })
 
-	test("a card's annual fee and a purchase's and line's merchant survive export and import (DD-235, DD-236)", async () => {
+	test("a card's annual fee and a purchase's and line's merchant survive export and import (DD-237, DD-238)", async () => {
 		const repo = new InMemoryRepository()
 		const annualFee = {
 			amount: 50_000,

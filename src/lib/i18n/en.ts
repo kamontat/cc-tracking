@@ -1009,7 +1009,7 @@ export const en = {
 	"trends.panel.owes": "owes {amount}",
 	"trends.panel.credit": "{amount} credit",
 	"trends.panel.soFar": "So far, to {date}",
-	// Annual fee (DD-235): the card form.
+	// Annual fee (DD-237): the card form.
 	"form.section.fee": "Annual fee",
 	"form.fee.has": "This card has an annual fee",
 	"form.fee.amount": "Fee (฿)",
@@ -1036,7 +1036,7 @@ export const en = {
 	"form.error.feeMonth": "Choose the month the fee is billed in.",
 	"form.error.feeTimes": "Times a year must be a whole number, 1 or more.",
 	"form.error.feeSpend": "The spend that waives the fee must be an amount above zero.",
-	"form.error.feeMinEach": "Each purchase at least must be an amount above zero, or left blank.",
+	"form.error.feeMinEach": "Each at least must be an amount above zero, or left blank.",
 	// Annual fee: the card panel and wherever a card's fee is summed up.
 	"fee.title": "Annual fee",
 	"fee.billed": "{amount}, billed in {month}",
@@ -1067,7 +1067,7 @@ export const en = {
 	"sort.short.fee.desc": "Latest",
 	// Annual fee: the Cards tab's tiles.
 	"cards.tile.fee": "Fee · {left}",
-	// Annual fee: where a purchase was made (DD-236).
+	// Annual fee: where a purchase was made (DD-238).
 	"merchant.label": "Shop",
 	"merchant.none": "No shop",
 	"merchant.for": "Shop for {card}",

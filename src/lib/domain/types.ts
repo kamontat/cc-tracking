@@ -108,7 +108,7 @@ export type Purchase = {
 	 */
 	listId?: string
 	/**
-	 * Where it was bought: one of its card's waiver merchants when picked (DD-236), kept as typed
+	 * Where it was bought: one of its card's waiver merchants when picked (DD-238), kept as typed
 	 * even after the card's list changes. Absent when not picked.
 	 */
 	merchant?: string
@@ -172,7 +172,7 @@ export type ListLine = {
 	actual?: number
 	/** What the purchase is for, trimmed; absent when blank. Becomes the purchase's note. */
 	note?: string
-	/** Where to buy: one of the card's waiver merchants (DD-236); absent when not picked. Becomes the purchase's merchant. */
+	/** Where to buy: one of the card's waiver merchants (DD-238); absent when not picked. Becomes the purchase's merchant. */
 	merchant?: string
 	/** On a saved list's made line: the id of the purchase it made (DD-225). */
 	purchaseId?: string

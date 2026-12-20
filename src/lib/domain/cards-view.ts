@@ -57,7 +57,7 @@ export type CardsStatus = "ready"
 export const CARDS_STATUSES: readonly CardsStatus[] = ["ready"]
 
 /**
- * Where a card's annual fee stands this fee year (DD-235): `met`, `pending` and `fixed` as
+ * Where a card's annual fee stands this fee year (DD-237): `met`, `pending` and `fixed` as
  * `feeState` has them, `none` for a card with no fee.
  */
 export type CardsFee = "met" | "pending" | "fixed" | "none"

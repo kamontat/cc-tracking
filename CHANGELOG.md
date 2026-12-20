@@ -4,6 +4,51 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-21: Card form mistakes show on the field that is wrong, and the limit group form does too
+
+### Improvements
+
+- When _Add card_ or _Save changes_ is refused, each mistake now shows in red under the field it
+  is about, and that field gets a red border. Every wrong field is named at once, not just the
+  first. The form scrolls to the topmost wrong field and puts the cursor in it, and a field's
+  message goes away as soon as you change it.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Edit card with Last 4 outlined in red and its message underneath](docs/changelog/2026-12-21/card-form-errors-en.png)
+
+  </details>
+
+- The limit group form works the same way: _Name_, _Limit (THB)_ and _Account holder_ each show
+  their mistake underneath, and _Add limit group_ or _Save changes_ takes you to the topmost
+  one. With no holder chosen, the row of holders gets a red edge and the cursor lands on its
+  first choice.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![New limit with Limit and Account holder outlined in red and their messages underneath](docs/changelog/2026-12-21/group-form-errors-en.png)
+
+  </details>
+
+### Decisions
+
+- A save that fails for another reason, not because of a field, still shows above the form,
+  since it belongs to no one field.
+
+### Technical
+
+- `readCardDraft` returns `{ ok: false, errors }`, every wrong field keyed by input name in the
+  form's order (`ERROR_FIELDS`), instead of the first key only (DD-235).
+- `CardForm` renders each message under its field, sets `aria-invalid` and `aria-describedby`,
+  and scrolls to and focuses the first `[data-invalid]` element (smooth unless
+  prefers-reduced-motion). With no limit group stored, the message sits under the note as an
+  alert (UI-23).
+- `GroupForm` does the same for name, limit and holder (DD-236); the holder radio group carries
+  `aria-invalid`, and focus goes to its tab stop. The scroll and focus step is the shared
+  `showFirstError` in `#lib/ui/field-errors`, used by both forms.
+
 ## 2026-12-20: Dependencies and tools upgraded
 
 ### Technical

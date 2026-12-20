@@ -140,7 +140,7 @@ describe("purchase list", () => {
 		expect(r.draft?.lines).toEqual([{ cardId: "c", amount: 300, note: "next time" }])
 	})
 
-	test("a line's shop becomes its purchase's shop, and a moved line keeps it (DD-236)", () => {
+	test("a line's shop becomes its purchase's shop, and a moved line keeps it (DD-238)", () => {
 		const l = list({
 			lines: [
 				{ cardId: "a", amount: 100, made: true, merchant: "Central" },
