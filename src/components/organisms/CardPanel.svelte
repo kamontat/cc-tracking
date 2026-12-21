@@ -19,7 +19,7 @@
 	import CardStatements from "#components/organisms/CardStatements.svelte"
 	import PayForm from "#components/organisms/PayForm.svelte"
 	import PurchaseForm from "#components/organisms/PurchaseForm.svelte"
-	import { feeProgress } from "#lib/domain/annual-fee"
+	import { canLogFee, feeProgress } from "#lib/domain/annual-fee"
 	import { canPurchase } from "#lib/domain/card"
 	import { closeDateOf, dueDateOf, periodOfPurchase } from "#lib/domain/cycle"
 	import { compareDates, dayMonth, today } from "#lib/domain/date"
@@ -281,6 +281,31 @@
 			(store) => savePayment(store, loaded, payment, now),
 			"pay.error.save",
 			() => panel.back(),
+		)
+	}
+
+	/**
+	 * *Log the fee* (DD-242): the fee, saved as a purchase on the card dated today and marked as the
+	 * fee, so it counts in the statement but never towards a waiver. Editable like any purchase.
+	 */
+	const logFee = () => {
+		const current = card
+		const progress = fee
+		if (!current || !progress || !canLogFee(progress)) return
+		const purchase: Purchase = {
+			id: newId(),
+			cardId: current.id,
+			date: now,
+			amount: progress.fee.amount,
+			note: "",
+			addedAt: clock().toISOString(),
+			annualFee: true,
+		}
+		return write(
+			(store) => store.savePurchase(purchase),
+			"card.error.addPurchase",
+			() => {},
+			false,
 		)
 	}
 
@@ -618,7 +643,7 @@
 		{#if fee}
 			<section class="card-fee">
 				<h2>{tr("fee.title")}</h2>
-				<FeeSummary progress={fee} today={now} />
+				<FeeSummary progress={fee} today={now} onlog={() => void logFee()} {busy} />
 			</section>
 		{/if}
 		<section class="card-statements">

@@ -128,7 +128,10 @@ export type NeedsItem =
 	  }
 	| { kind: "planned"; payment: CardPayment; card: Card | undefined }
 	| { kind: "draft"; list: PurchaseList; total: number }
-	/** An annual fee whose waiver is still to meet and ends soon, or has just ended unmet (DD-237). */
+	/**
+	 * An annual fee whose waiver is still to meet and ends soon (DD-237), or one in its bill month,
+	 * not waived, still to log (DD-242).
+	 */
 	| { kind: "fee"; card: Card; progress: FeeProgress }
 
 const byDateThenId = (a: PurchaseList, b: PurchaseList): number => compareDates(a.date, b.date) || byId(a, b)

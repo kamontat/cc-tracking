@@ -54,8 +54,8 @@ const progressOf = (annualFee: Card["annualFee"], purchases: Purchase[], today: 
 	return progress
 }
 
-const show = (progress: FeeProgress, today = "2026-12-20") => {
-	mounted = mount(FeeSummary, { target: document.body, props: { progress, today } })
+const show = (progress: FeeProgress, today = "2026-12-20", onlog?: () => void) => {
+	mounted = mount(FeeSummary, { target: document.body, props: { progress, today, ...(onlog ? { onlog } : {}) } })
 	flushSync()
 }
 
@@ -138,6 +138,31 @@ test("an unmet waiver in its bill month says the fee is charged", () => {
 	expect(flat($("[data-fee-state]"))).toBe("Charged this month")
 	expect(flat($(".fee-summary__year"))).toBe("Counts 01 Dec 2025 – 30 Nov 2026")
 	expect(flat($('[data-rule="0"] .fee-summary__what'))).toBe("Used 0 of 10 times · at Lazada")
+})
+
+test("in its bill month an unwaived fee offers Log the fee; once logged it says when (DD-242)", () => {
+	let logs = 0
+	const fixed = { amount: 100_000, month: 12 }
+	show(progressOf(fixed, [], "2026-12-20"), "2026-12-20", () => logs++)
+	expect($("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("charged")
+	expect(flat($(".fee-summary__log"))).toBe(
+		"Charged this month? Log it as a purchase so it counts in your statement. Log the fee",
+	)
+	$<HTMLButtonElement>('[data-action="log-fee"]')?.click()
+	expect(logs).toBe(1)
+	if (mounted) unmount(mounted)
+	const logged = { ...buy("f", "2026-12-02", 100_000), annualFee: true as const }
+	show(progressOf(fixed, [logged], "2026-12-20"), "2026-12-20", () => logs++)
+	expect($('[data-action="log-fee"]')).toBeNull()
+	expect(flat($("[data-fee-logged]"))).toBe("Logged as a purchase on 02 Dec 2026.")
+})
+
+test("no Log the fee outside the bill month, or without a handler", () => {
+	show(progressOf({ amount: 100_000, month: 12 }, [], "2026-11-20"), "2026-11-20", () => {})
+	expect($('[data-action="log-fee"]')).toBeNull()
+	if (mounted) unmount(mounted)
+	show(progressOf({ amount: 100_000, month: 12 }, [], "2026-12-20"))
+	expect($('[data-action="log-fee"]')).toBeNull()
 })
 
 test("follows a switch to Thai", () => {

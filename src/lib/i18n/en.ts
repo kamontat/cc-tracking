@@ -1125,6 +1125,9 @@ export const en = {
 	"fee.match.any": "Needs any one of these",
 	"fee.times": "Used {done} of {need} times",
 	"fee.spend": "Spent {done} of {need}",
+	"fee.log.ask": "Charged this month? Log it as a purchase so it counts in your statement.",
+	"fee.log": "Log the fee",
+	"fee.logged": "Logged as a purchase on {date}.",
 	"fee.purchase": "Annual fee",
 	"fee.each": "each {amount} or more",
 	"fee.condition.met": "Met",
@@ -1153,4 +1156,5 @@ export const en = {
 	"home.fee.left.day": "{name}: {amount} fee, 1 day left",
 	"home.fee.left.days": "{name}: {amount} fee, {days} days left",
 	"home.fee.left.charged": "{name}: {amount} fee charged this month",
+	"home.fee.log": "Open the card to log it as a purchase",
 } as const

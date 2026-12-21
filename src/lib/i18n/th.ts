@@ -1120,6 +1120,9 @@ export const th: Catalog = {
 	"fee.match.any": "ข้อใดข้อหนึ่งก็ได้",
 	"fee.times": "ใช้ไป {done} จาก {need} ครั้ง",
 	"fee.spend": "ใช้จ่าย {done} จาก {need}",
+	"fee.log.ask": "เดือนนี้ถูกเรียกเก็บแล้วใช่ไหม บันทึกเป็นรายการซื้อเพื่อให้นับรวมในใบแจ้งยอด",
+	"fee.log": "บันทึกค่าธรรมเนียม",
+	"fee.logged": "บันทึกเป็นรายการซื้อแล้วเมื่อ {date}",
 	"fee.purchase": "ค่าธรรมเนียมรายปี",
 	"fee.each": "ครั้งละ {amount} ขึ้นไป",
 	"fee.condition.met": "ครบแล้ว",
@@ -1148,4 +1151,5 @@ export const th: Catalog = {
 	"home.fee.left.day": "{name}: ค่าธรรมเนียม {amount} เหลือ 1 วัน",
 	"home.fee.left.days": "{name}: ค่าธรรมเนียม {amount} เหลือ {days} วัน",
 	"home.fee.left.charged": "{name}: เรียกเก็บค่าธรรมเนียม {amount} เดือนนี้",
+	"home.fee.log": "เปิดบัตรเพื่อบันทึกเป็นรายการซื้อ",
 }

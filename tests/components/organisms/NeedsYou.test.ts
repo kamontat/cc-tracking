@@ -589,6 +589,7 @@ test("a fee billed this month, unmet, says it is charged", async () => {
 		],
 	})
 	expect(text(root, '[data-row="fee:SCB/K"] .a-title')).toBe("SCB K (RI): ฿5,000.00 fee charged this month")
+	expect(text(root, '[data-row="fee:SCB/K"] .a-sub')).toBe("Open the card to log it as a purchase")
 })
 
 test("a fee row opens the card's panel", async () => {
