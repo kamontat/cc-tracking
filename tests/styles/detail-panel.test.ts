@@ -97,7 +97,13 @@ test("from 900px the panel is docked to the screen's end edge, from under the he
 	// Full width: the screen's width (a fixed box's 100% leaves out the scrollbar), grown to and
 	// shrunk back from with the panel's own motion, never while a drag sets the width.
 	expect(rule(wide(panel), ".detail-panel[data-expanded]").get("inline-size")).toBe("100%")
-	expect(column.get("transition")).toBe("inline-size var(--cc-sheet-motion) var(--cc-sheet-ease)")
+	expect(column.get("transition")).toBe("inline-size var(--cc-panel-motion) var(--cc-sheet-ease)")
+	// The head keeps its padding at full width, so its buttons stay at the screen's edge; only the
+	// body's content keeps to the page's width.
+	expect(wide(panel)).not.toMatch(/\.detail-panel\[data-expanded\] \.detail-panel__bar/)
+	expect(rule(wide(panel), ".detail-panel[data-expanded] .detail-panel__body").get("padding-inline")).toBe(
+		"max(var(--cc-space-5), (100% - var(--cc-page-width)) / 2)",
+	)
 	expect(rule(wide(panel), ".detail-panel[data-dragging]").get("transition")).toBe("none")
 	expect(panel).toMatch(/prefers-reduced-motion: reduce\)\s*\{[^@]*\.detail-panel\s*\{[^}]*transition:\s*none/)
 })
@@ -152,4 +158,9 @@ test("the head's buttons are one set: as tall as an icon control, square when an
 	expect(trigger.get("inline-size")).toBe("var(--cc-control-size)")
 	expect(trigger.get("block-size")).toBe("var(--cc-control-size)")
 	expect(trigger.get("padding")).toBe("0")
+})
+
+test("the panel moves quicker than a sheet: its own motion token, in and out and full width", () => {
+	expect(tokens).toMatch(/--cc-panel-motion:\s*160ms;/)
+	expect(panel).not.toContain("--cc-sheet-motion")
 })

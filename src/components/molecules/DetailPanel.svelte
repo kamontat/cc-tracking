@@ -362,7 +362,7 @@
 		inset: 0;
 		z-index: 13;
 		background: var(--cc-backdrop);
-		animation: detail-fade var(--cc-sheet-motion) var(--cc-sheet-ease);
+		animation: detail-fade var(--cc-panel-motion) var(--cc-sheet-ease);
 	}
 
 	.detail-panel {
@@ -379,7 +379,7 @@
 		border-radius: var(--cc-radius-md) var(--cc-radius-md) 0 0;
 		box-shadow: var(--cc-shadow-lg);
 		outline: none;
-		animation: detail-rise var(--cc-sheet-motion) var(--cc-sheet-ease);
+		animation: detail-rise var(--cc-panel-motion) var(--cc-sheet-ease);
 	}
 
 	/* The head stays put; the body under it is what scrolls. */
@@ -520,11 +520,11 @@
 
 	/* A form slides in from the end, as a page pushed on; ‹ back brings the record in from the start. */
 	.detail-panel__body[data-slide="in"] {
-		animation: detail-forward var(--cc-sheet-motion) var(--cc-sheet-ease);
+		animation: detail-forward var(--cc-panel-motion) var(--cc-sheet-ease);
 	}
 
 	.detail-panel__body[data-slide="out"] {
-		animation: detail-backward var(--cc-sheet-motion) var(--cc-sheet-ease);
+		animation: detail-backward var(--cc-panel-motion) var(--cc-sheet-ease);
 	}
 
 	/* From 900px: a column docked to the screen's end edge, from under the header to the bottom,
@@ -549,7 +549,7 @@
 			border-inline-start: var(--cc-border-width) solid var(--cc-border);
 			border-radius: 0;
 			box-shadow: none;
-			transition: inline-size var(--cc-sheet-motion) var(--cc-sheet-ease);
+			transition: inline-size var(--cc-panel-motion) var(--cc-sheet-ease);
 			animation-name: detail-slide;
 		}
 
@@ -570,9 +570,10 @@
 			display: none;
 		}
 
-		/* Full width: the column spans the screen, and its head and body keep a readable measure. */
+		/* Full width: the column spans the screen; its body's content keeps a readable measure. */
 		/* Grows to the screen's width (a fixed box's 100% leaves out the scrollbar) and back with
-		   the panel's own motion; a drag sets the width with none. */
+		   the panel's own motion; a drag sets the width with none. The head keeps its padding, so
+		   its buttons stay at the screen's edge. */
 		.detail-panel[data-expanded] {
 			inline-size: 100%;
 			border-inline-start-color: transparent;
@@ -582,7 +583,6 @@
 			transition: none;
 		}
 
-		.detail-panel[data-expanded] .detail-panel__bar,
 		.detail-panel[data-expanded] .detail-panel__body {
 			padding-inline: max(var(--cc-space-5), (100% - var(--cc-page-width)) / 2);
 		}

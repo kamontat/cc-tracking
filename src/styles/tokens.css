@@ -101,6 +101,9 @@
 	/* How the payment sheet arrives: it slides up from the bottom edge on a phone, and fades in
 	   from slightly smaller from 900px. None of it runs under prefers-reduced-motion. */
 	--cc-sheet-motion: 240ms;
+	/* The detail panel's own motion (DD-245): coming in, going out and full width, quicker than a
+	   sheet's, since it opens and closes often. */
+	--cc-panel-motion: 160ms;
 	--cc-sheet-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 	--cc-sheet-scale-from: 0.96;
 

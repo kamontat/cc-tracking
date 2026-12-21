@@ -13,7 +13,7 @@ export type LeaveOptions = { desktop: boolean; reduce: boolean; ms: number }
 /** How far the column travels as it fades, in pixels: `--cc-space-5`, as its keyframe. */
 const COLUMN_SHIFT = 24
 
-/** `--cc-sheet-motion` (`240ms`, `0.3s`) in milliseconds; anything else is no motion. */
+/** `--cc-panel-motion` (`160ms`, `0.3s`) in milliseconds; anything else is no motion. */
 export function motionMs(value: string): number {
 	const text = value.trim()
 	const number = Number.parseFloat(text)
@@ -39,5 +39,5 @@ const matches = (query: string) => globalThis.matchMedia?.(query).matches === tr
 export const leaveNow = (): LeaveOptions => ({
 	desktop: matches("(min-width: 900px)"),
 	reduce: matches("(prefers-reduced-motion: reduce)"),
-	ms: motionMs(getComputedStyle(document.documentElement).getPropertyValue("--cc-sheet-motion")),
+	ms: motionMs(getComputedStyle(document.documentElement).getPropertyValue("--cc-panel-motion")),
 })
