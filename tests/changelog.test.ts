@@ -121,3 +121,18 @@ describe.each(Object.entries(FILES))("%s screenshots", (locale, path) => {
 		expect(folded).toEqual(images(text))
 	})
 })
+
+/**
+ * A heading names the entry's theme, not every change in it, so it stays short: about two lines
+ * on GitHub, never a paragraph. Thai vowel and tone marks take no width, so they don't count.
+ */
+const SUMMARY_MAX = 140
+
+describe.each(Object.entries(FILES))("%s headings", (_locale, path) => {
+	test(`each entry's summary is at most ${SUMMARY_MAX} characters`, async () => {
+		const long = [...(await read(path)).matchAll(/^## (\d{4}-\d{2}-\d{2}): (.+)$/gm)]
+			.map(([, date, summary = ""]) => ({ date, width: summary.replace(/\p{M}/gu, "").length }))
+			.filter(({ width }) => width > SUMMARY_MAX)
+		expect(long).toEqual([])
+	})
+})
