@@ -54,7 +54,7 @@
 	 * else _Not made_), each opening its card's panel a step deeper (`panel.deeper`), so Back
 	 * returns here; then the total; a saved list's summary (DD-212). Under them the next step: a
 	 * draft's _Edit_ opens the builder (`ListBuilder`) and a waiting list's _Record reply_ the reply
-	 * (`ListReplyForm`), each a form in this panel (`panel.openForm`, DD-245) whose ‹ returns here;
+	 * (`ListReplyForm`), each a form in this panel (`panel.openForm`, DD-246) whose ‹ returns here;
 	 * a waiting list's two-step _Confirm_ saves it as is (DD-108). `?list=new` is a new list's
 	 * builder, its cards the address's `cards`. The rest is in the head's ⋯ menu (DD-220):
 	 * _Duplicate_ (any list: a new draft dated today, opened on its edit form); _Merge_ when other
@@ -299,12 +299,13 @@
 		const current = list
 		if (!current) return []
 		const items: MoreItem[] = [
-			{ action: "duplicate", label: t("row.duplicate"), onselect: () => void duplicate(current) },
+			{ action: "duplicate", label: t("row.duplicate"), icon: "copy", onselect: () => void duplicate(current) },
 		]
 		if (others > 0)
 			items.push({
 				action: "merge",
 				label: others === 1 ? t("row.merge.one") : t("row.merge.many", { count: others }),
+				icon: "merge",
 				// Saved lists can't be pulled apart again, so their merge asks once more (DD-227).
 				...(current.status === "saved"
 					? {
@@ -320,16 +321,18 @@
 			items.push({
 				action: "delete-draft",
 				label: t("purchaseList.deleteDraft"),
+				icon: "trash",
 				variant: "danger",
 				ask: t("row.deleteDraftAsk"),
 				onselect: () => void remove(current),
 			})
 		if (current.status === "sent")
 			items.push(
-				{ action: "to-draft", label: t("row.toDraft"), onselect: () => void toDraft(current) },
+				{ action: "to-draft", label: t("row.toDraft"), icon: "undo", onselect: () => void toDraft(current) },
 				{
 					action: "cancel-list",
 					label: t("reply.cancel"),
+					icon: "cancel",
 					variant: "danger",
 					ask: t("row.cancelListAsk"),
 					onselect: () => void cancel(current),
@@ -347,6 +350,7 @@
 			items.push({
 				action: "delete-list",
 				label: t("purchaseList.deleteSaved"),
+				icon: "trash",
 				variant: "danger",
 				ask: [ask, creditNote(going)].filter(Boolean).join(" "),
 				onselect: () => void removeSaved(current),

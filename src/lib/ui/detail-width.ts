@@ -1,5 +1,5 @@
 /**
- * The detail panel's column from 900px (RD-23, DD-244): how wide each kind of panel opens, and how
+ * The detail panel's column from 900px (RD-23, DD-245): how wide each kind of panel opens, and how
  * far the reader may drag it. Nothing is remembered: a panel opens at its kind's width every time,
  * and the reader's drag lasts until it closes. The widths in rem match `tokens.css`
  * (`--cc-detail-panel-sm`, `-md`, `-lg`); the pixel bounds are what the handle's arrows and its

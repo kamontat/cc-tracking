@@ -1,7 +1,7 @@
 import { LISTS_ADDRESS } from "#lib/ui/tx-query"
 
 /**
- * A purchase list's addresses (RD-26, DD-245): every list is written, edited and answered in its
+ * A purchase list's addresses (RD-26, DD-246): every list is written, edited and answered in its
  * panel. A new list is the panel's builder on the Lists tab (`/transactions/lists?list=new`, with
  * its cards as `cards`); a stored list opens its panel (`/transactions/lists?list=<id>`), whose
  * _Edit_ and _Record reply_ open their form in place, not in the address.

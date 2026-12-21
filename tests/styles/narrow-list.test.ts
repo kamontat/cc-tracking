@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 /**
- * Beside an open side panel the list can be down to its least (DD-244), far narrower than a phone,
+ * Beside an open side panel the list can be down to its least (DD-245), far narrower than a phone,
  * on a wide screen. So the search row and the rows follow their own width (container queries),
  * not the screen's. Layout is CSS, which happy-dom doesn't lay out, so these hold the rules.
  */

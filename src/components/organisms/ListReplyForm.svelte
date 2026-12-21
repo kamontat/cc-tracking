@@ -26,7 +26,7 @@
 	import { openRepository } from "#lib/ui/startup"
 
 	/**
-	 * The spender's reply to the waiting list `listId`, a form in the list's panel (RD-26, DD-245),
+	 * The spender's reply to the waiting list `listId`, a form in the list's panel (RD-26, DD-246),
 	 * its head _Spender's reply_ over the list's date with the ⋯ (DD-220): _Duplicate_ (a new draft
 	 * dated today, opened on its edit form), _Move back to draft_ (this list, now on the builder) and
 	 * _Cancel list_, which asks once more and deletes the waiting list. Saving writes the purchases
@@ -182,6 +182,7 @@
 						{
 							action: "merge",
 							label: others === 1 ? t("row.merge.one") : t("row.merge.many", { count: others }),
+							icon: "merge",
 							onselect: () =>
 								void leaveAfter(
 									(store) => mergeSameDayLists(store, listId),
@@ -195,6 +196,7 @@
 			{
 				action: "duplicate",
 				label: t("row.duplicate"),
+				icon: "copy",
 				onselect: () =>
 					void leaveAfter(
 						async (store) => {
@@ -208,6 +210,7 @@
 			{
 				action: "to-draft",
 				label: t("row.toDraft"),
+				icon: "undo",
 				onselect: () =>
 					void leaveAfter(
 						(store) => moveListToDraft(store, listId),
@@ -218,6 +221,7 @@
 			{
 				action: "cancel-list",
 				label: t("reply.cancel"),
+				icon: "cancel",
 				variant: "danger",
 				ask: t("row.cancelListAsk"),
 				// Deletes the waiting list (DD-74), so it stops holding room; nothing was bought.

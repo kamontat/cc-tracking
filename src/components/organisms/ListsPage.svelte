@@ -71,7 +71,7 @@
 	let repo: Repository | null = null
 	let data = $state.raw<MoneyData | null>(null)
 	let view = $state.raw<ListsView>(untrack(() => readListsView(address.search())))
-	/** _+ Add list_: a new list's builder in the panel (`?list=new`, DD-245), with no cards yet. */
+	/** _+ Add list_: a new list's builder in the panel (`?list=new`, DD-246), with no cards yet. */
 	const addList = () => {
 		// The builder already open: the button closes it again (asking first about a changed list).
 		if (panel.view?.id === NEW_LIST) {

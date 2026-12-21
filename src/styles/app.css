@@ -804,7 +804,7 @@ a:any-link:hover {
 	gap: var(--cc-space-2);
 }
 
-/* A narrow row (a list squeezed beside an open side panel, DD-244): the search keeps its own
+/* A narrow row (a list squeezed beside an open side panel, DD-245): the search keeps its own
    line and the buttons share the next, so the search is never squeezed to a few letters. */
 @container tx-controls (max-width: 20rem) {
 	.tx-ctl {
@@ -1317,7 +1317,7 @@ a:any-link:hover {
 	opacity: 0.55;
 }
 
-/* A list form's bar (in the list's panel, DD-245) puts the summary on a line of its own, then the
+/* A list form's bar (in the list's panel, DD-246) puts the summary on a line of its own, then the
    total at the start and the button at the end, so a long warning never pushes the button onto a
    line alone. It sticks to the foot of the panel's body as it scrolls. */
 .list-layout .action-bar {
@@ -1543,7 +1543,7 @@ a:any-link:hover {
 
 /*
  * The purchase list's forms in its panel (the builder, `ListAmounts`, and the reply, `ListReply`,
- * DD-245). In the panel's column the side block's pieces flow into the one column
+ * DD-246). In the panel's column the side block's pieces flow into the one column
  * (`display: contents`), a `data-place="start"` piece above the lines and the rest below. At full
  * width (from 900px) the side block parks beside the lines, sticky at the top of the panel's body.
  */

@@ -2,7 +2,7 @@ import { expect, test } from "vitest"
 
 import { motionMs, panelLeave } from "#lib/ui/panel-motion"
 
-/** The detail panel leaves the way it came (DD-244): the column slides and fades, the sheet drops. */
+/** The detail panel leaves the way it came (DD-245): the column slides and fades, the sheet drops. */
 test("the column slides back toward the edge and fades, as it came in", () => {
 	const leave = panelLeave({ desktop: true, reduce: false, ms: 240 })
 	expect(leave.duration).toBe(240)

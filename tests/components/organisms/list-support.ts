@@ -13,7 +13,7 @@ import { listPanelAddress, newListAddress } from "#lib/ui/list-address"
 import { LISTS_ADDRESS } from "#lib/ui/tx-query"
 
 /**
- * Shared by the list forms' tests (the builder, the reply, DD-245): a seeded repository, the form
+ * Shared by the list forms' tests (the builder, the reply, DD-246): a seeded repository, the form
  * mounted with a fixed clock, and helpers that read what it draws.
  */
 

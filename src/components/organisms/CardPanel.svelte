@@ -357,6 +357,10 @@
 		const current = card
 		if (!current || writing) return
 		overRoom = 0
+		if (action === "edit") {
+			panel.openForm({ name: "edit" })
+			return
+		}
 		writing = true
 		const done = () => {
 			writing = false
@@ -382,12 +386,18 @@
 		void lang
 		if (!card) return []
 		return [
-			{ action: "archive", label: card.archived ? t("form.unarchive") : t("form.archive") },
+			{ action: "edit", label: t("card.edit"), icon: "edit" },
+			{
+				action: "archive",
+				label: card.archived ? t("form.unarchive") : t("form.archive"),
+				icon: card.archived ? "unarchive" : "archive",
+			},
 			...(deletable
 				? [
 						{
 							action: "delete",
 							label: t("form.delete"),
+							icon: "trash" as const,
 							variant: "danger" as const,
 							ask: t("form.deleteAsk", { name: card.name }),
 						},
@@ -558,17 +568,6 @@
 
 {#snippet actions()}
 	{#if card}
-		<button
-			type="button"
-			data-variant="quiet"
-			data-action="edit"
-			aria-label={tr("card.edit")}
-			onclick={() => {
-				overRoom = 0
-				panel.openForm({ name: "edit" })
-			}}>
-			{tr("common.edit")}
-		</button>
 		<MoreMenu items={menuItems} busy={writing} onselect={onMenu} />
 	{/if}
 {/snippet}

@@ -109,7 +109,7 @@ Every purchase list, in sections (DD-188).
 | `f.from`     | `YYYY-MM-DD`                                    | none     | Range start, on the list's date; an invalid date is dropped.                                                                                       |
 | `f.to`       | `YYYY-MM-DD`                                    | none     | Range end, on the list's date; an invalid date is dropped.                                                                                         |
 | `by`         | `status`, `month`, `none`                       | `status` | Sections: drafts, waiting and saved by date; each month, newest first; or every list in one.                                                       |
-| `list`       | list id, or `new`                               | none     | Opens the list's panel; `new` opens a new list's builder there (DD-245). An empty id or a list not stored opens nothing, and the key is taken out. |
+| `list`       | list id, or `new`                               | none     | Opens the list's panel; `new` opens a new list's builder there (DD-246). An empty id or a list not stored opens nothing, and the key is taken out. |
 | `cards`      | card id (repeated)                              | none     | With `list=new`: the cards on the new list, in order, each once; cards that cannot take purchases are dropped.                                     |
 | `card`       | card id                                         | none     | Opens the card's panel (a list's line), as on `/cards`; wins over `list`.                                                                          |
 
@@ -117,7 +117,7 @@ Search, filter and grouping changes rewrite the address (`replaceState`), keepin
 A row opens its list's panel the way a tile does on `/cards` (push from nothing, rewrite when one
 is open). A line in the list panel opens its card's panel a step deeper (pushes `?card=<id>` in
 place of `list`, so Back returns to the list). Writing, editing and answering a list happen in its
-panel (DD-245): the panel's _Edit_ (a draft) opens the builder and _Record reply_ (a waiting list)
+panel (DD-246): the panel's _Edit_ (a draft) opens the builder and _Record reply_ (a waiting list)
 the reply, each a form over the list's summary that pushes an entry with the address unchanged, so
 Back and ‹ return to the summary; _Confirm_ and the ⋯ menu's _Merge_ write in place; the ⋯ menu's
 _Duplicate_ (a new draft) and _Move back to draft_ open that draft straight on its edit form; its

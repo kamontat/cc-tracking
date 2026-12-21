@@ -44,7 +44,7 @@
 	 * the full-width toggle spreads it across the screen. It leaves as it came: the column slides
 	 * and fades, the sheet drops and its backdrop fades (`#lib/ui/panel-motion`; `|global`, since
 	 * the page takes the whole panel away). Nothing is remembered: closing the panel
-	 * forgets both (DD-244).
+	 * forgets both (DD-245).
 	 */
 	interface Props {
 		/** The record's name, or the form's; it names the panel. */

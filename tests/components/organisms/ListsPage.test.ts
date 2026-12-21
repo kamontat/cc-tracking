@@ -119,7 +119,7 @@ test("lists every list in sections, with a search, Filter, the group chip and + 
 	expect($(".tx-owed, [data-testid='summary']")).toBeNull()
 })
 
-test("+ Add list opens a new list's builder in the panel, pushing ?list=new; Back closes it (DD-245)", async () => {
+test("+ Add list opens a new list's builder in the panel, pushing ?list=new; Back closes it (DD-246)", async () => {
 	const { history } = await open("?q=card&cards=7")
 	$('.tx-ctl [data-action="add-list"]')?.click()
 	await settle()

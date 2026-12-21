@@ -258,7 +258,7 @@
 		rotate: 0.5turn;
 	}
 
-	/* A narrow row (a list squeezed beside an open side panel, DD-244): the amount goes under the
+	/* A narrow row (a list squeezed beside an open side panel, DD-245): the amount goes under the
 	   title, so neither is squeezed; the lead and the chevron stand beside both lines. */
 	@container action-row (max-width: 18rem) {
 		.a-row .a-hit,

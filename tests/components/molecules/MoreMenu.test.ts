@@ -25,10 +25,11 @@ const show = (items?: MoreItem[], initial: { busy?: boolean } = {}) => {
 	const picked: string[] = []
 	const run: string[] = []
 	const ITEMS: MoreItem[] = items ?? [
-		{ action: "archive", label: "Archive card", onselect: () => run.push("archive") },
+		{ action: "archive", label: "Archive card", icon: "archive", onselect: () => run.push("archive") },
 		{
 			action: "delete",
 			label: "Delete card",
+			icon: "trash",
 			variant: "danger",
 			ask: "Delete KBank?",
 			onselect: () => run.push("delete"),
@@ -230,4 +231,43 @@ test("its look is its own scoped style, through tokens only", async () => {
 	expect(style).toMatch(/\.more-menu\s*\{/)
 	expect(style).not.toMatch(/#[0-9a-f]{3,8}\b/i)
 	expect(style).not.toMatch(/\d(px|rem)\b/)
+})
+
+test("each item shows its icon before its label", () => {
+	const { toggle } = show()
+	click(toggle)
+	const first = button("archive")
+	expect(first?.firstElementChild?.matches("svg.icon")).toBe(true)
+	expect(first?.querySelector("svg path")).not.toBeNull()
+	expect(button("delete")?.firstElementChild?.matches("svg.icon")).toBe(true)
+})
+
+test("risky items sit after a rule, below the rest, whatever order they come in", () => {
+	const { toggle } = show([
+		{ action: "delete", label: "Delete card", icon: "trash", variant: "danger" },
+		{ action: "archive", label: "Archive card", icon: "archive" },
+	])
+	click(toggle)
+	const order = [...(list()?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("data-action"))
+	expect(order).toEqual(["archive", "delete"])
+	const rule = list()?.querySelector("hr")
+	expect(rule).not.toBeNull()
+	expect(rule?.previousElementSibling).toBe(button("archive"))
+	expect(rule?.nextElementSibling).toBe(button("delete"))
+	expect(document.activeElement).toBe(button("archive"))
+})
+
+test("no rule when nothing is risky", () => {
+	const { toggle } = show([{ action: "archive", label: "Archive card", icon: "archive" }])
+	click(toggle)
+	expect(list()?.querySelector("hr")).toBeNull()
+})
+
+test("the question carries a warning icon, with Keep before Delete", () => {
+	const { toggle } = show()
+	click(toggle)
+	click(button("delete"))
+	expect(list()?.querySelector(".ask-head svg.icon")).not.toBeNull()
+	const answers = [...(list()?.querySelectorAll(".answers button") ?? [])].map((b) => b.getAttribute("data-action"))
+	expect(answers).toEqual(["keep", "confirm"])
 })

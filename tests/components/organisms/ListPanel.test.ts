@@ -146,7 +146,7 @@ test("nothing opens without a list in the address, nor over another kind", async
 	expect($(".detail-panel")).toBeNull()
 })
 
-test("a list's panel opens wide, as a list holds more than a record (DD-244)", async () => {
+test("a list's panel opens wide, as a list holds more than a record (DD-245)", async () => {
 	await show(await stocked(), "/transactions/lists?list=d1")
 	expect(document.documentElement.style.getPropertyValue("--cc-detail-panel")).toBe("var(--cc-detail-panel-lg)")
 })
@@ -592,7 +592,7 @@ test("reads in Thai", async () => {
 	expect(text($(".list-total"))).toContain("รวม")
 })
 
-// Writing, editing and answering a list happen in its panel (DD-245).
+// Writing, editing and answering a list happen in its panel (DD-246).
 describe("the list's forms, in its panel", () => {
 	const typeAmount = async (cardId: string, amount: string) => {
 		$(`.lines > .line[data-card="${cardId}"]`)?.click()

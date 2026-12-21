@@ -23,7 +23,7 @@ import {
 } from "./list-support"
 
 /**
- * The spender's reply to a waiting list, a form in the list's panel (RD-26, DD-245). The tests
+ * The spender's reply to a waiting list, a form in the list's panel (RD-26, DD-246). The tests
  * answer the real form.
  */
 afterEach(cleanup)

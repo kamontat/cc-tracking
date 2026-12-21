@@ -30,7 +30,7 @@ import {
 /**
  * Writing a purchase list: the list, with each card's amounts in its add-a-card sheet, then mark
  * it sent (sharing it from the form, no review step) or keep it as a draft. The builder is a form
- * in the list's panel (RD-26, DD-245), for a new list (`?list=new&cards=…`) or a draft's _Edit
+ * in the list's panel (RD-26, DD-246), for a new list (`?list=new&cards=…`) or a draft's _Edit
  * list_. The tests type into the real form.
  */
 afterEach(cleanup)

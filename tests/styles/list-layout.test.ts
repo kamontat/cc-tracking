@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 /**
- * The purchase list forms' layout in the list's panel (RD-26, DD-245): the builder's and the
+ * The purchase list forms' layout in the list's panel (RD-26, DD-246): the builder's and the
  * reply's steps, their side block and their bars.
  */
 /** The body of the first rule in `css` whose selector is exactly `selector`. */

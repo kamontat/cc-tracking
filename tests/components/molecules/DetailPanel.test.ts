@@ -252,7 +252,7 @@ test("a disabled button in the panel is dimmed, as in a sheet", async () => {
 	expect(style).toMatch(/:global\(button:disabled\)\s*\{[^}]*opacity:\s*0\.55/)
 })
 
-// From 900px the column can be made wider or narrower, or take the screen's whole width (DD-244).
+// From 900px the column can be made wider or narrower, or take the screen's whole width (DD-245).
 const panelWidth = () => document.documentElement.style.getPropertyValue("--cc-detail-panel")
 
 test("the column opens at its kind's width: a record's by default, or the size asked for", () => {

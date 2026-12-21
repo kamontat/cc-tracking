@@ -3,7 +3,7 @@ import type { TransitionConfig } from "svelte/transition"
 import { cubicIn } from "svelte/easing"
 
 /**
- * How the detail panel leaves (DD-244), mirroring how it comes in (`DetailPanel`'s keyframes):
+ * How the detail panel leaves (DD-245), mirroring how it comes in (`DetailPanel`'s keyframes):
  * from 900px the column slides back toward the screen's edge as it fades; on a phone the sheet
  * drops back down. Reduced motion, or no motion token (a test page without `tokens.css`), leaves
  * at once.
