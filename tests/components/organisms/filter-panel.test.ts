@@ -18,8 +18,8 @@ import { DEFAULT_TRENDS_VIEW } from "#lib/domain/trends"
 import { setLocale } from "#lib/i18n/index"
 
 /**
- * Every filter sheet is a side sheet (`data-placement="side"`: docked to the edge from 900px, a
- * bottom sheet on a phone) and still opens on the tab of the control that opened it (DD-194).
+ * Every filter sheet is the detail panel (`DetailPanel`: a column beside the list from 900px, a
+ * sheet over it on a phone), and still opens on the tab of the control that opened it (DD-194).
  */
 let mounted: ReturnType<typeof mount> | undefined
 
@@ -80,22 +80,35 @@ const open = (component: Case["component"], props: Record<string, unknown>) => {
 	document.body.innerHTML = ""
 	mounted = mount(component, { target: document.body, props: { ...common, ...props } })
 	flushSync()
-	const dialog = document.querySelector("dialog")
-	if (!dialog) throw new Error("no dialog")
-	return dialog
+	const aside = document.querySelector<HTMLElement>("aside.detail-panel")
+	if (!aside) throw new Error("no detail panel")
+	return aside
 }
 
 const shown = () =>
 	[...document.querySelectorAll<HTMLElement>("[role=tabpanel]")].filter((p) => !p.hidden).map((p) => p.dataset["tab"])
 
 describe.each(cases)("$name", ({ component, props, tabs }) => {
-	test("opens as a modal side sheet, headed and labelled by its heading", () => {
-		const dialog = open(component, props)
-		expect(dialog.open).toBe(true)
-		expect(dialog.getAttribute("data-placement")).toBe("side")
-		const heading = dialog.querySelector("h2")
+	test("opens as the detail panel, headed and labelled by its heading, its footer in the body", () => {
+		const aside = open(component, props)
+		expect(document.querySelector("dialog")).toBeNull()
+		const heading = aside.querySelector(".detail-panel__head h2")
 		expect(heading?.textContent?.trim()).toBeTruthy()
-		expect(dialog.getAttribute("aria-labelledby")).toBe(heading?.id ?? null)
+		expect(aside.getAttribute("aria-labelledby")).toBe(heading?.id ?? null)
+		expect(aside.querySelector(".detail-panel__head [data-action=close-panel]")).not.toBeNull()
+		expect(aside.querySelector(".detail-panel__body .filter-footer [data-action=apply]")).not.toBeNull()
+	})
+
+	test("× and Escape ask the page to close it", () => {
+		let closed = 0
+		const onclose = () => {
+			closed += 1
+		}
+		const aside = open(component, { ...props, onclose })
+		aside.querySelector<HTMLButtonElement>("[data-action=close-panel]")?.click()
+		expect(closed).toBe(1)
+		document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+		expect(closed).toBe(2)
 	})
 
 	test.each(tabs)("opens on the %s tab when asked", (tab) => {

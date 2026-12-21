@@ -94,8 +94,8 @@ const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g
 
 test("sits in a sheet with the apply button counting results", () => {
 	const { root, click } = show()
-	expect(root.querySelector("dialog")?.hasAttribute("open")).toBe(true)
-	expect(text(root.querySelector("dialog h2"))).toBe("Filter and sort")
+	expect(root.querySelector("aside.detail-panel")).not.toBeNull()
+	expect(text(root.querySelector(".detail-panel h2"))).toBe("Filter and sort")
 	expect(text(root.querySelector("[data-action=apply]"))).toBe("Show 5 results")
 	click("[data-type=purchase]")
 	expect(text(root.querySelector("[data-action=apply]"))).toBe("Show 6 results")
@@ -183,7 +183,7 @@ test("Clear all resets the draft but keeps the sheet open", () => {
 		dir: "asc",
 	})
 	click("[data-action=clear]")
-	expect(root.querySelector("dialog")?.hasAttribute("open")).toBe(true)
+	expect(root.querySelector("aside.detail-panel")).not.toBeNull()
 	expect(root.querySelector("[data-type=payment]")?.getAttribute("aria-pressed")).toBe("false")
 	expect(root.querySelector("[data-range=month]")?.getAttribute("aria-pressed")).toBe("false")
 	expect(root.querySelector("[data-sort=date]")?.getAttribute("aria-pressed")).toBe("true")
@@ -192,7 +192,7 @@ test("Clear all resets the draft but keeps the sheet open", () => {
 
 test("Close calls onclose and applies nothing", async () => {
 	const { click, closed, applied } = show()
-	click("[data-action=close]")
+	click("[data-action=close-panel]")
 	await settle()
 	expect(closed()).toBe(1)
 	expect(applied).toEqual([])
@@ -217,27 +217,20 @@ test("card choices are in the line form; it sorts by date or amount, either way"
 	expect([...root.querySelectorAll("[data-dir]")].map(text)).toEqual(["↓ Newest", "↑ Oldest"])
 })
 
-test("apply waits for the sheet to slide away before it is handed back", async () => {
-	const { root, click, applied } = show()
-	let finish!: () => void
-	const finished = new Promise<void>((resolve) => {
-		finish = resolve
-	})
-	const dialog = root.querySelector("dialog") as HTMLDialogElement
-	dialog.getAnimations = () => (dialog.hasAttribute("data-closing") ? [{ finished } as unknown as Animation] : [])
+test("apply hands the draft back; the panel has no exit of its own to wait for", async () => {
+	const { click, applied } = show()
+	click("[data-type=payment]")
 	click("[data-action=apply]")
-	expect(dialog.hasAttribute("data-closing")).toBe(true)
-	expect(applied).toHaveLength(0)
-	finish()
-	await new Promise((resolve) => setTimeout(resolve, 0))
+	await settle()
 	expect(applied).toHaveLength(1)
+	expect(applied[0]?.filter.types).toEqual(["payment"])
 })
 
 test("the copy follows a switch of language", () => {
 	const { root } = show()
 	setLocale("th")
 	flushSync()
-	expect(text(root.querySelector("dialog h2"))).not.toBe("Filter and sort")
+	expect(text(root.querySelector(".detail-panel h2"))).not.toBe("Filter and sort")
 })
 
 test("many cards fold under a find box, and a card unpicked past the fold stays", () => {

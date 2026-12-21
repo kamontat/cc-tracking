@@ -39,6 +39,7 @@
 	import { owedGlance, rangeWords } from "#lib/ui/owed-words"
 	import { createPageState } from "#lib/ui/page-state"
 	import { LATE_DAY, RecordPanel } from "#lib/ui/record-panel.svelte"
+	import { SidePanels } from "#lib/ui/side-panels.svelte"
 	import { openRepository } from "#lib/ui/startup"
 
 	/**
@@ -88,7 +89,8 @@
 	let repo: Repository | null = null
 	let data = $state.raw<MoneyData | null>(null)
 	let state = $state.raw(untrack(() => readOwedPlan(address.search(), [])))
-	let filterOpen = $state(false)
+	// One side panel at a time: the record's or the filter's (DD-194).
+	const side = untrack(() => new SidePanels(panel))
 	let startupFailure = $state<(() => string) | null>(null)
 	let painted = $state(0)
 
@@ -219,7 +221,7 @@
 	})
 </script>
 
-<div class="panel-layout" data-panel={panel.open ? "" : undefined}>
+<div class="panel-layout" data-panel={side.open ? "" : undefined}>
 	<div class="owed-main">
 		<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 		{#if data}
@@ -231,7 +233,7 @@
 					placeholder={tr("cards.searchPlaceholder")}
 					onsearch={(q: string) => change({ q })}
 					onopen={() => {
-						filterOpen = true
+						side.openFilter()
 					}}
 					count={chips.length}
 					{chips} />
@@ -265,18 +267,18 @@
 					<OwedDays {sections} by={view.layout} today={now} current={openDay} onopen={openPanel} />
 				{/if}
 			{/if}
-			{#if filterOpen}
+			{#if side.filter}
 				<OwedFilter
 					{view}
 					locations={data.locations}
 					owners={data.owners}
 					count={(draft: OwedPlanView) => planFor(draft).days.length}
 					onapply={(next: OwedPlanView) => {
-						filterOpen = false
+						side.closeFilter()
 						write({ view: next })
 					}}
 					onclose={() => {
-						filterOpen = false
+						side.closeFilter()
 					}} />
 			{/if}
 		{/if}

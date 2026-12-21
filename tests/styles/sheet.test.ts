@@ -2,10 +2,10 @@ import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 /**
- * The sheet's look: a bottom sheet on a phone, and from 900px (the app's one breakpoint) a
- * centred dialog -- or, for a filter sheet (`data-placement="side"`), a panel docked to the
- * screen's inline end, its full height, sliding in from that side. UI-01: every value comes
- * from tokens.css.
+ * The sheet's look (the payment, add-a-card and list sheets): a bottom sheet on a phone, and from
+ * 900px (the app's one breakpoint) a centred dialog. The filter sheets are the detail panel now
+ * (tests/styles/filter-panel.test.ts), so the sheet has no side placement of its own.
+ * UI-01: every value comes from tokens.css.
  */
 const SOURCE = "src/components/molecules/Sheet.svelte"
 
@@ -54,10 +54,8 @@ const outsideMedia = (sheet: string): string => {
 }
 
 const WIDE = /\(min-width:\s*900px\)/
-/** The side sheet's own rule: the dialog itself, not its backdrop, body or open state. */
-const SIDE = /^\s*dialog\[data-placement=["']?side["']?\]\s*$/
 /** Any rule naming a side sheet at all. */
-const ANY_SIDE = /data-placement=["']?side/
+const ANY_SIDE = /data-placement/
 
 test("the breakpoint is the app's own: 900px, as tokens.css and app.css use", async () => {
 	const tokens = await readFile("src/styles/tokens.css", "utf8")
@@ -65,10 +63,8 @@ test("the breakpoint is the app's own: 900px, as tokens.css and app.css use", as
 	expect(mediaBlocks(await css(), WIDE).length).toBeGreaterThan(0)
 })
 
-test("on a phone every sheet, the filter sheet too, is a bottom sheet rising from the bottom edge", async () => {
+test("on a phone every sheet is a bottom sheet rising from the bottom edge", async () => {
 	const phone = outsideMedia(await css())
-	// No phone-width rule moves a side sheet off the bottom edge.
-	expect(rules(phone, ANY_SIDE)).toBe("")
 	const base = rules(phone, /^\s*dialog\s*$/)
 	expect(base).toMatch(/margin:\s*auto 0 0/)
 	expect(base).toMatch(/inline-size:\s*100%/)
@@ -76,34 +72,8 @@ test("on a phone every sheet, the filter sheet too, is a bottom sheet rising fro
 	expect(rules(phone, /^\s*dialog\[open\]\s*$/)).toMatch(/sheet-rise/)
 })
 
-test("from 900px a side sheet docks to the inline end, the screen's full height", async () => {
-	const wide = mediaBlocks(await css(), WIDE).join("\n")
-	const side = rules(wide, SIDE)
-	expect(side, "a dialog[data-placement=side] rule in the 900px block").not.toBe("")
-	// Pushed to the inline end: margin-inline-start: auto, or a margin shorthand whose inline start is auto.
-	expect(side).toMatch(/margin-inline-start:\s*auto|margin:\s*0\s+0\s+0\s+auto|margin-inline:\s*auto\s+0/)
-	// The screen's full height, not the centred dialog's.
-	expect(side).toMatch(/(?:block-size|max-block-size|height|max-height):\s*100dvh/)
-	// Its width is a token, never a literal.
-	expect(side).toMatch(/inline-size:[^;]*var\(--cc-[\w-]+\)/)
-})
-
-test("from 900px a side sheet slides in from the inline end and back out", async () => {
-	const sheet = await css()
-	const wide = mediaBlocks(sheet, WIDE).join("\n")
-	const opening = rules(wide, /dialog\[data-placement=["']?side["']?\]\[open\](?![^,{]*data-closing)/)
-	const name = opening.match(/animation(?:-name)?:\s*([\w-]+)/)?.[1]
-	expect(name, "the open side sheet's animation").toBeTruthy()
-	expect(sheet).toMatch(new RegExp(`@keyframes ${name}\\s*\\{[^}]*translateX\\(100%\\)`))
-	const closing = rules(wide, /dialog\[data-placement=["']?side["']?\]\[open\]:global\(\[data-closing\]\)/)
-	const out = closing.match(/animation(?:-name)?:\s*([\w-]+)/)?.[1]
-	expect(out, "the closing side sheet's animation").toBeTruthy()
-	expect(sheet).toMatch(new RegExp(`@keyframes ${out}\\s*\\{[^}]*translateX\\(100%\\)`))
-})
-
-test("a side sheet's motion stands down under reduced motion", async () => {
+test("the sheet's motion stands down under reduced motion", async () => {
 	const reduced = mediaBlocks(await css(), /prefers-reduced-motion/).join("\n")
-	// The reduced-motion rule names the open dialog generally (or the side one), and stops it.
 	expect(reduced).toMatch(/dialog\[open\][^{]*\{[^}]*animation:\s*none/)
 })
 
@@ -112,7 +82,7 @@ test("the grab handle is a phone thing: hidden from 900px", async () => {
 	expect(rules(wide, /\.grab/)).toMatch(/display:\s*none/)
 })
 
-test("the centred dialog from 900px is still the default for every sheet not side-docked", async () => {
+test("from 900px a sheet is a centred dialog", async () => {
 	const wide = mediaBlocks(await css(), WIDE).join("\n")
 	expect(rules(wide, /^\s*dialog\s*$/)).toMatch(/margin:\s*auto/)
 })
@@ -131,10 +101,10 @@ test("the sheet's styles take every value from tokens.css: no literal colour or 
 	expect(sheet).not.toMatch(/\b\d+ms\b|\bcubic-bezier\(/)
 })
 
-test("a side sheet's width token is defined once, in tokens.css, in rem", async () => {
-	const wide = mediaBlocks(await css(), WIDE).join("\n")
-	const token = rules(wide, SIDE).match(/inline-size:[^;]*var\((--cc-[\w-]+)\)/)?.[1]
-	expect(token).toBeTruthy()
+test("the sheet has no side placement: the filter panel is the detail panel, not a second look", async () => {
+	const source = await readFile(SOURCE, "utf8")
+	expect(source).not.toMatch(ANY_SIDE)
+	expect(source).not.toMatch(/translateX\(100%\)/)
 	const tokens = await readFile("src/styles/tokens.css", "utf8")
-	expect(tokens).toMatch(new RegExp(`${token}:\\s*[^;]*\\d(?:\\.\\d+)?rem`))
+	expect(tokens).not.toMatch(/--cc-sheet-side\b/)
 })

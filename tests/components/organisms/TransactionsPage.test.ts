@@ -199,20 +199,20 @@ test("removing a chip drops that filter", async () => {
 test("the filter sheet applies a filter and a sort", async () => {
 	const { written } = await open()
 	await press($('[data-action="filter"]'))
-	await press($('dialog [data-type="payment"]'))
-	await press($('dialog [data-action="apply"]'))
+	await press($('.detail-panel [data-type="payment"]'))
+	await press($('.detail-panel [data-action="apply"]'))
 	await exit()
 	expect(written.at(-1)).toBe("?f.types=payment")
-	expect($("dialog")).toBeNull()
+	expect($(".filter-footer")).toBeNull()
 	expect(ledgerRows()).toHaveLength(1)
 })
 
 test("the sheet sorts by amount, smallest first, kept in the address", async () => {
 	const { written } = await open()
 	await press($('[data-action="sort"]'))
-	await press($('dialog [data-sort="amount"]'))
-	await press($('dialog [data-dir="asc"]'))
-	await press($('dialog [data-action="apply"]'))
+	await press($('.detail-panel [data-sort="amount"]'))
+	await press($('.detail-panel [data-dir="asc"]'))
+	await press($('.detail-panel [data-action="apply"]'))
 	await exit()
 	expect(written.at(-1)).toBe("?sort=amount&dir=asc")
 	expect($('[data-action="sort"]')?.textContent).toContain("Sort: Smallest first")
@@ -221,23 +221,23 @@ test("the sheet sorts by amount, smallest first, kept in the address", async () 
 test("the sort and group chips open the sheet on their own tabs", async () => {
 	await open()
 	await press($('[data-action="sort"]'))
-	expect($<HTMLElement>('dialog [role=tabpanel][data-tab="sort"]')?.hidden).toBe(false)
-	await press($('dialog [data-action="close"]'))
+	expect($<HTMLElement>('.detail-panel [role=tabpanel][data-tab="sort"]')?.hidden).toBe(false)
+	await press($('.detail-panel [data-action="close-panel"]'))
 	await exit()
 	await press($('[data-action="group"]'))
-	expect($<HTMLElement>('dialog [role=tabpanel][data-tab="group"]')?.hidden).toBe(false)
-	await press($('dialog [data-action="close"]'))
+	expect($<HTMLElement>('.detail-panel [role=tabpanel][data-tab="group"]')?.hidden).toBe(false)
+	await press($('.detail-panel [data-action="close-panel"]'))
 	await exit()
 	await press($('[data-action="filter"]'))
-	expect($<HTMLElement>('dialog [role=tabpanel][data-tab="filter"]')?.hidden).toBe(false)
+	expect($<HTMLElement>('.detail-panel [role=tabpanel][data-tab="filter"]')?.hidden).toBe(false)
 })
 
 test("the ledger groups by card from the sheet, kept in the address as by", async () => {
 	const { written } = await open()
 	expect($('[data-action="group"]')?.textContent).toContain("Group: Day")
 	await press($('[data-action="group"]'))
-	await press($('dialog [data-by="card"]'))
-	await press($('dialog [data-action="apply"]'))
+	await press($('.detail-panel [data-by="card"]'))
+	await press($('.detail-panel [data-action="apply"]'))
 	await exit()
 	expect(written.at(-1)).toBe("?by=card")
 	expect($(".ledger section.day")).toBeNull()
@@ -265,6 +265,54 @@ test("a purchase's Open card opens the card's panel over the ledger, and Back cl
 	await settle()
 	expect(history.now()).toBe("/transactions?f.types=purchase")
 	expect($(".detail-panel")).toBeNull()
+})
+
+// One side panel at a time (DD-194, `SidePanels`): the filter panel and a card's panel share the column.
+const panels = () => $$("aside.detail-panel")
+const filterPanel = () => $(".filter-footer")?.closest("aside.detail-panel") ?? null
+
+const withCard7 = async (r: Repository) => {
+	await r.saveCard(card("7"))
+	await r.savePurchase({ id: "p7", cardId: "7", date: "2026-10-31", amount: 70_00, note: "seven" })
+}
+
+test("the filter button closes an open card's panel, then shows the filter panel alone", async () => {
+	const { history } = await open("?f.types=purchase", withCard7)
+	await press($('[data-row="buy:7:p7"] .a-hit'))
+	await press($(`${shown} [data-action="open-card"]`))
+	expect(history.now()).toBe("/transactions?f.types=purchase&card=7")
+	await press($('[data-action="filter"]'))
+	await new Promise((resolve) => setTimeout(resolve, 450))
+	await settle()
+	expect(history.now()).toBe("/transactions?f.types=purchase")
+	expect(panels()).toHaveLength(1)
+	expect(filterPanel()).not.toBeNull()
+	expect($(".panel-layout")?.hasAttribute("data-panel")).toBe(true)
+})
+
+test("a card opened while the filter panel shows takes its place; closing the card leaves both closed", async () => {
+	const { history } = await open("?f.types=purchase", withCard7)
+	await press($('[data-action="sort"]'))
+	expect(filterPanel()).not.toBeNull()
+	await press($('[data-row="buy:7:p7"] .a-hit'))
+	await press($(`${shown} [data-action="open-card"]`))
+	expect(history.now()).toBe("/transactions?f.types=purchase&card=7")
+	expect(panels()).toHaveLength(1)
+	expect(filterPanel()).toBeNull()
+	await press($('.detail-panel [data-action="close-panel"]'))
+	expect(panels()).toHaveLength(0)
+	expect($(".panel-layout")?.hasAttribute("data-panel")).toBe(false)
+})
+
+test("closing the filter panel leaves the column free and the address alone", async () => {
+	const { history } = await open()
+	const before = history.calls.length
+	await press($('[data-action="filter"]'))
+	expect($(".panel-layout")?.hasAttribute("data-panel")).toBe(true)
+	await press($('.detail-panel [data-action="close-panel"]'))
+	expect(panels()).toHaveLength(0)
+	expect($(".panel-layout")?.hasAttribute("data-panel")).toBe(false)
+	expect(history.calls).toHaveLength(before)
 })
 
 test("a pasted ?card= opens the panel at once, and a filter change keeps it", async () => {
@@ -392,7 +440,7 @@ test("the Filter button counts the filters in use and the sort chip opens the sh
 	expect($('[data-action="filter"] .tx-count')).toBeNull()
 	expect($('[data-action="sort"]')?.textContent).toContain("Sort: Newest first")
 	await press($('[data-action="sort"]'))
-	expect($("dialog")).not.toBeNull()
+	expect($(".filter-footer")).not.toBeNull()
 })
 
 test("the summary names the month and signs its figures", async () => {
@@ -460,8 +508,8 @@ test("a search, filter or sort change starts the ledger at 50 again; the address
 	await press(more())
 	expect(ledgerRows()).toHaveLength(100)
 	await press($(".tx-fbtn"))
-	await press($('dialog [data-sort="amount"]'))
-	await press($('dialog [data-action="apply"]'))
+	await press($('.detail-panel [data-sort="amount"]'))
+	await press($('.detail-panel [data-action="apply"]'))
 	await exit()
 	expect(ledgerRows()).toHaveLength(50)
 	expect(written.every((w) => !w.includes("50"))).toBe(true)

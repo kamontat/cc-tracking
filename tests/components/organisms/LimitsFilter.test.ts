@@ -56,7 +56,7 @@ const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g
 
 test("is Filter limits, with the account holders and a Sort tab, but no Group tab", () => {
 	const { root } = show()
-	expect(text(root.querySelector("dialog h2"))).toBe("Filter limits")
+	expect(text(root.querySelector(".detail-panel h2"))).toBe("Filter limits")
 	expect([...root.querySelectorAll("[data-owner]")].map((b) => text(b))).toEqual(["KC", "NT", "RI"])
 	expect([...root.querySelectorAll("[data-sort]")].map((b) => b.getAttribute("data-sort"))).toEqual([
 		"name",
