@@ -203,6 +203,7 @@
 - ใบใหม่คือ `/transactions/lists?list=new&cards=…` (`new` เป็นรหัสใบรายการที่สงวนไว้) การแก้ไขและการตอบเป็นฟอร์มในแผง (`openForm({ name: "edit" | "reply" })`) ไม่อยู่ในที่อยู่ หน้าใบรายการสองหน้า `ListNewPage` และ `ListEditPage` ถูกเอาออก `ListEntryPage` เปลี่ยนเป็น `ListBuilder` และ `ListReplyPage` เปลี่ยนเป็น `ListReplyForm` (DD-246, ENDPOINTS.md)
 - `RecordPanel` เพิ่ม `layer()` (แผ่นในฟอร์มเพิ่มรายการประวัติของตัวเอง) `toggle(ref)` `toggleBlank(kind)` `setKey` และ `values` ส่วน `SidePanels` เพิ่ม `toggleFilter(same)`
 - ภาพรวม (`@container glance` 36rem) แถวค้นหา (`@container tx-controls` 20rem) และ `ActionRow` (`@container action-row` 18rem) ปรับตามความกว้างของตัวเอง `PageTabs` ขึ้นบรรทัดใหม่ เส้นคั่นวาดที่ต้นแถวแท็บ (DD-197)
+- ทุกแผงมาจากคอมโพเนนต์ชุดเดียว (DD-247): atom กรอบ `SideBarPanel` (คอลัมน์ติดขอบ) `PopupPanel` (กล่องกลางจอ) และ `SheetPanel` (แผ่นบนโทรศัพท์) กับ molecule สองตัวที่เลือกกรอบตามความกว้าง 900px ทันที: `SidePanel` (เดิม `DetailPanel`) สำหรับระเบียนหรือตัวกรองข้างรายการ และ `ModalPanel` (เดิม `Sheet`) สำหรับคำถามหรือตัวเลือกแบบ modal การข้าม 900px ขณะแผงเปิดอยู่จะสร้างเนื้อหาใหม่ หน้าตาเหมือนเดิม
 
 ## 2026-12-20: อัปเกรด dependency และเครื่องมือ
 
