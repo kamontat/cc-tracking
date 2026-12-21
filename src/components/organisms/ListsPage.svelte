@@ -26,6 +26,7 @@
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
+	import { SidePanels } from "#lib/ui/side-panels.svelte"
 	import { openRepository } from "#lib/ui/startup"
 	import { LISTS_ADDRESS, type ListsView, readListsView, writeListsView } from "#lib/ui/tx-query"
 
@@ -70,7 +71,8 @@
 	let repo: Repository | null = null
 	let data = $state.raw<MoneyData | null>(null)
 	let view = $state.raw<ListsView>(untrack(() => readListsView(address.search())))
-	let sheetOpen = $state(false)
+	// One side panel at a time: the record's or the filter's (DD-194).
+	const side = untrack(() => new SidePanels(panel))
 	let sheetTab = $state<SheetTab>("filter")
 	/** Why the store would not open, re-read in the reader's language. */
 	let startupFailure = $state<(() => string) | null>(null)
@@ -169,7 +171,7 @@
 	})
 </script>
 
-<div class="panel-layout" data-panel={panel.open ? "" : undefined}>
+<div class="panel-layout" data-panel={side.open ? "" : undefined}>
 	<div class="tx-main">
 		<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 		{#if data}
@@ -179,7 +181,7 @@
 				onsearch={(q: string) => setFilter({ q })}
 				onopen={(tab: SheetTab) => {
 					sheetTab = tab
-					sheetOpen = true
+					side.openFilter()
 				}}
 				count={chips.length}
 				group={groupLabel}
@@ -200,7 +202,7 @@
 				today={now}
 				current={panel.record?.kind === "list" ? panel.record.id : null}
 				onopenlist={(list) => panel.show({ kind: "list", id: list.id })} />
-			{#if sheetOpen}
+			{#if side.filter}
 				{@const money = data}
 				<ListsFilter
 					tab={sheetTab}
@@ -211,11 +213,11 @@
 					count={(filter: Filter) => filterLists(money.lists, filter, money.cards, now).length}
 					by={view.by}
 					onapply={(filter: Filter, by: ListsGroup) => {
-						sheetOpen = false
+						side.closeFilter()
 						change({ filter, by })
 					}}
 					onclose={() => {
-						sheetOpen = false
+						side.closeFilter()
 					}} />
 			{/if}
 		{/if}

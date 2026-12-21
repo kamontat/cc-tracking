@@ -24,6 +24,7 @@
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
+	import { SidePanels } from "#lib/ui/side-panels.svelte"
 	import { openRepository } from "#lib/ui/startup"
 	import { trendsGlance, trendsRangeWords } from "#lib/ui/trends-words"
 	import { readTrendsView, TRENDS_ADDRESS, writeTrendsView } from "#lib/ui/tx-query"
@@ -74,7 +75,8 @@
 	let repo: Repository | null = null
 	let data = $state.raw<MoneyData | null>(null)
 	let view = $state.raw<TrendsView>(untrack(() => readTrendsView(address.search(), [])))
-	let filterOpen = $state(false)
+	// One side panel at a time: the record's or the filter's (DD-194).
+	const side = untrack(() => new SidePanels(panel))
 	let startupFailure = $state<(() => string) | null>(null)
 	let painted = $state(0)
 
@@ -188,7 +190,7 @@
 	})
 </script>
 
-<div class="panel-layout" data-panel={panel.open ? "" : undefined}>
+<div class="panel-layout" data-panel={side.open ? "" : undefined}>
 	<div class="trends-main">
 		<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 		{#if data}
@@ -200,7 +202,7 @@
 					placeholder={tr("cards.searchPlaceholder")}
 					onsearch={(q: string) => change({ q })}
 					onopen={() => {
-						filterOpen = true
+						side.openFilter()
 					}}
 					count={chips.length}
 					{chips} />
@@ -217,18 +219,18 @@
 				</div>
 				<p class="hint">{tr("trends.hint")}</p>
 			{/if}
-			{#if filterOpen}
+			{#if side.filter}
 				<TrendsFilter
 					{view}
 					locations={data.locations}
 					owners={data.owners}
 					count={(draft: TrendsView) => monthsFor(draft).length}
 					onapply={(next: TrendsView) => {
-						filterOpen = false
+						side.closeFilter()
 						change(next)
 					}}
 					onclose={() => {
-						filterOpen = false
+						side.closeFilter()
 					}} />
 			{/if}
 		{/if}

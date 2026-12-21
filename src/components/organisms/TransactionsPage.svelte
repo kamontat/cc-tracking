@@ -40,6 +40,7 @@
 	import { createPageState } from "#lib/ui/page-state"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
 	import { confirmWaitingList, deletePlannedPayment, markPlanPaid } from "#lib/ui/row-actions"
+	import { SidePanels } from "#lib/ui/side-panels.svelte"
 	import { sortOrderLabel } from "#lib/ui/sort-label"
 	import { openRepository } from "#lib/ui/startup"
 	import { LEDGER_ADDRESS, LEDGER_PAGE, type LedgerView, readLedgerView, writeLedgerView } from "#lib/ui/tx-query"
@@ -86,7 +87,8 @@
 	let data = $state.raw<MoneyData | null>(null)
 	let view = $state.raw<LedgerView>(untrack(() => readLedgerView(address.search())))
 	// The filter sheet takes a fresh copy of the view, so its draft starts there.
-	let sheetOpen = $state(false)
+	// One side panel at a time: the record's or the filter's (DD-194).
+	const side = untrack(() => new SidePanels(panel))
 	/** The tab the filter sheet opens on: the control that opened it. */
 	let sheetTab = $state<SheetTab>("filter")
 	// How many ledger rows show; any search, filter or sort change starts again at one page.
@@ -282,7 +284,7 @@
 	})
 </script>
 
-<div class="panel-layout" data-panel={panel.open ? "" : undefined}>
+<div class="panel-layout" data-panel={side.open ? "" : undefined}>
 	<div class="tx-main">
 		<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 		{#if data}
@@ -292,7 +294,7 @@
 				onsearch={(q: string) => setFilter({ q })}
 				onopen={(tab: SheetTab) => {
 					sheetTab = tab
-					sheetOpen = true
+					side.openFilter()
 				}}
 				count={chips.length}
 				sort={sortLabel}
@@ -319,7 +321,7 @@
 				onconfirmlist={confirmList}
 				ondeletepayment={remove}
 				onopencard={(id: string) => panel.show({ kind: "card", id })} />
-			{#if sheetOpen}
+			{#if side.filter}
 				{@const money = data}
 				<TxFilter
 					tab={sheetTab}
@@ -330,11 +332,11 @@
 					count={(filter: Filter) => filterEntries(all, filter, now).length}
 					by={view.by}
 					onapply={({ filter, sort, dir, by }: { filter: Filter; sort: TxSort; dir: SortDir; by: TxGroup }) => {
-						sheetOpen = false
+						side.closeFilter()
 						change({ filter, sort, dir, by })
 					}}
 					onclose={() => {
-						sheetOpen = false
+						side.closeFilter()
 					}} />
 			{/if}
 		{/if}

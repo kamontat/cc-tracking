@@ -1240,6 +1240,8 @@ a:any-link:hover {
 .filter-footer {
 	display: flex;
 	flex-direction: row;
+	/* In the filter panel the body fills its height, so the footer sits at its foot. */
+	margin-block-start: auto;
 	gap: var(--cc-space-2);
 }
 
@@ -1779,8 +1781,10 @@ a:any-link:hover {
 	font-weight: 700;
 }
 
-/* A form in the detail panel (RD-24): its save stays in view at the panel's foot. The body is
-   the scroller, and a sticky bottom counts from inside its padding, so it sinks through that. */
+/* A form in the detail panel (RD-24), and the filter panel's *Clear all* and *Show N* (DD-194):
+   its save stays in view at the panel's foot. The body is the scroller, and a sticky bottom
+   counts from inside its padding, so it sinks through that. */
+.detail-panel__body .filter-footer,
 .detail-panel__body .card-form .actions,
 .detail-panel__body .purchase-form .actions,
 .detail-panel__body .group-form .actions,
@@ -1792,6 +1796,7 @@ a:any-link:hover {
 }
 
 @media (min-width: 900px) {
+	.detail-panel__body .filter-footer,
 	.detail-panel__body .card-form .actions,
 	.detail-panel__body .purchase-form .actions,
 	.detail-panel__body .group-form .actions,
