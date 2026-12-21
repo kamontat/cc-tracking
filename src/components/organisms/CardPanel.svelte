@@ -382,12 +382,17 @@
 		void lang
 		if (!card) return []
 		return [
-			{ action: "archive", label: card.archived ? t("form.unarchive") : t("form.archive") },
+			{
+				action: "archive",
+				label: card.archived ? t("form.unarchive") : t("form.archive"),
+				icon: card.archived ? "unarchive" : "archive",
+			},
 			...(deletable
 				? [
 						{
 							action: "delete",
 							label: t("form.delete"),
+							icon: "trash" as const,
 							variant: "danger" as const,
 							ask: t("form.deleteAsk", { name: card.name }),
 						},
