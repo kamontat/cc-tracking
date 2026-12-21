@@ -273,7 +273,6 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   _Owed_ and _Trends_ pages: one side panel at a time, and `.panel-layout[data-panel]` set while
   the filter is open, so the page narrows beside it. PRD DD-107 and DD-194 updated.
 
-
 ## 2026-12-20: Dependencies and tools upgraded
 
 ### Technical
