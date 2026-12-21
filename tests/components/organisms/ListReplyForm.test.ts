@@ -2,7 +2,7 @@ import type { ListLine, PurchaseList } from "#lib/domain/types"
 
 import { afterEach, expect, test } from "vitest"
 
-import ListReplyPage from "#components/organisms/ListReplyPage.svelte"
+import ListReplyForm from "#components/organisms/ListReplyForm.svelte"
 import { formatAmountInput } from "#lib/domain/money"
 import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 import {
@@ -23,7 +23,7 @@ import {
 } from "./list-support"
 
 /**
- * The spender's reply to a waiting list, at `/transactions/lists/edit?list=` (RD-26). The tests
+ * The spender's reply to a waiting list, a form in the list's panel (RD-26, DD-246). The tests
  * answer the real form.
  */
 afterEach(cleanup)
@@ -53,7 +53,7 @@ const setup = (
 		props?: Record<string, unknown>
 	} = {},
 ) =>
-	setupPage(ListReplyPage, {
+	setupPage(ListReplyForm, {
 		...(options.repo ? { repo: options.repo } : {}),
 		...(options.props ? { props: options.props } : {}),
 		search: options.search ?? "?list=w1",
@@ -101,10 +101,10 @@ test("a sent list opens the reply", async () => {
 	])
 	expect(root.querySelector('.line[data-card="C"] .card-label__fit')?.textContent).toBe("C) C card")
 	expect(root.querySelector('.line[data-card="C"] .card-label__holder')?.textContent).toBe("KC")
-	const h1 = root.querySelector("h1")
-	expect(titleOf(h1)).toBe("Spender's reply")
-	expect(h1?.querySelector("small")?.textContent).toBe("List for Fri, 30 Oct")
-	expect(root.querySelector('[data-action="back"]')?.getAttribute("href")).toBe("/transactions/lists")
+	expect(titleOf(root.querySelector(".detail-panel__title h2"))).toBe("Spender's reply")
+	expect(root.querySelector(".detail-panel__detail")?.textContent).toBe("List for Fri, 30 Oct")
+	// A wide form in the list's panel.
+	expect(document.documentElement.style.getPropertyValue("--cc-detail-panel")).toBe("var(--cc-detail-panel-lg)")
 })
 
 test("saving the reply stores purchases, the draft and the saved list, then shows it", async () => {
@@ -194,7 +194,7 @@ test("a saved list or a draft leads to where it is now", async () => {
 
 	const notSent = await setup({ search: "?list=d1", before: (repo) => repo.savePurchaseList(draft("d1", ["A"])) })
 	expect(notSent.root.textContent).toContain("This list is a draft.")
-	expect(elsewhereLink(notSent.root)).toBe("/transactions/lists/edit?list=d1")
+	expect(elsewhereLink(notSent.root)).toBe("/transactions/lists?list=d1")
 })
 
 /** A repository whose savePurchaseList rejects once, after `failNext` is set. */
@@ -300,9 +300,9 @@ test("a retry with changed answers leaves no stale purchase", async () => {
 	expect((await allPurchases(repo)).map((p) => [p.id, p.cardId])).toEqual([["w1-0", "C"]])
 })
 
-/** Opens the sub-header's ⋯ menu. */
+/** Opens the head's ⋯ menu. */
 const openMenu = (root: ParentNode) => {
-	const more = root.querySelector<HTMLElement>(".sub-header .more")
+	const more = root.querySelector<HTMLElement>(".detail-panel__head .more")
 	if (!more) throw new Error("no ⋯")
 	more.click()
 	return settle()
@@ -319,7 +319,7 @@ test("the sub-header's ⋯ holds Duplicate, Move back to draft and Cancel list; 
 	const { root } = await setup()
 	expect(root.querySelector(".list-layout__side [data-action='cancel-list']")).toBeNull()
 	await openMenu(root)
-	const items = [...root.querySelectorAll(".sub-header .more-menu button")]
+	const items = [...root.querySelectorAll(".detail-panel__head .more-menu button")]
 	expect(items.map((b) => b.getAttribute("data-action"))).toEqual(["duplicate", "to-draft", "cancel-list"])
 	expect(items.map((b) => b.textContent?.trim())).toEqual(["Duplicate", "Move back to draft", "Cancel list"])
 	expect(items[2]?.getAttribute("data-variant")).toBe("danger")
@@ -333,14 +333,14 @@ test("with other waiting lists on its day, the ⋯ offers Merge, which merges th
 		},
 	})
 	await openMenu(root)
-	const items = [...root.querySelectorAll(".sub-header .more-menu button")]
+	const items = [...root.querySelectorAll(".detail-panel__head .more-menu button")]
 	expect(items.map((b) => b.getAttribute("data-action"))).toEqual(["duplicate", "merge", "to-draft", "cancel-list"])
 	expect(items[1]?.textContent?.trim()).toBe("Merge with 1 other list")
 	await click(root, "merge")
 	const lists = await stored(repo)
 	expect(lists.map((l) => l.id)).toEqual(["w1"])
 	expect(lists[0]?.lines.map((l) => l.cardId)).toContain("B")
-	expect(visited).toEqual(["/transactions/lists/edit?list=w1"])
+	expect(visited).toEqual(["/transactions/lists?list=w1 (edit)"])
 })
 
 test("cancel list asks once more, then removes the waiting list, buys nothing and leaves for the Lists tab", async () => {
@@ -378,7 +378,7 @@ test("move back to draft makes the list a draft and reopens this address, now th
 	const [list] = await stored(repo)
 	expect(list?.status).toBe("draft")
 	expect(list?.sentAt).toBeUndefined()
-	expect(visited).toEqual(["/transactions/lists/edit?list=w1"])
+	expect(visited).toEqual(["/transactions/lists?list=w1 (edit)"])
 })
 
 test("duplicate writes a draft copy dated today and leaves for its edit page", async () => {
@@ -389,7 +389,7 @@ test("duplicate writes a draft copy dated today and leaves for its edit page", a
 	expect(copy?.date).toBe("2026-10-31")
 	expect(copy?.lines).toEqual(w1.lines)
 	expect((await stored(repo)).find((l) => l.id === "w1")?.status).toBe("sent")
-	expect(visited).toEqual(["/transactions/lists/edit?list=copy1"])
+	expect(visited).toEqual(["/transactions/lists?list=copy1 (edit)"])
 })
 
 test("an old `id` is not read", async () => {
@@ -403,7 +403,7 @@ test("a card's sheet is in history: Back closes it, and Done steps back over it"
 	expect(popOptions).toEqual([{ ownPage: true }])
 	await openCard("A")
 	expect(pushOptions).toEqual([{ ownPage: true }])
-	expect(entries).toEqual(["?list=w1", "/transactions/lists/edit?list=w1"])
+	expect(entries).toEqual(["?list=w1", "/?list=w1"])
 	// The card before or after changes nothing in history.
 	await click(root, "next-card")
 	expect(entries).toHaveLength(2)

@@ -156,7 +156,7 @@ test("the body is the card's: hero, actions and statements", async () => {
 	expect(body?.querySelector(".card-hero")).not.toBeNull()
 	expect(text(body?.querySelector(".card-comment"))).toBe("Pays fuel")
 	expect(body?.querySelector('a[data-action="use-on-list"]')?.getAttribute("href")).toBe(
-		"/transactions/lists/new?cards=12.3",
+		"/transactions/lists?list=new&cards=12.3",
 	)
 	expect(body?.querySelector('button[data-action="add-purchase"]')).toBeNull()
 	expect(body?.querySelector('button[data-action="pay"]')).not.toBeNull()

@@ -1,6 +1,7 @@
 import type { Component } from "svelte"
 import type { Card, PurchaseList } from "#lib/domain/types"
 import type { AddressBar } from "#lib/ui/address-bar"
+import type { ListLeave } from "#lib/ui/list-address"
 
 import { flushSync, mount, unmount } from "svelte"
 
@@ -8,10 +9,12 @@ import { defaultLocations } from "#lib/domain/locations"
 import { DEFAULT_SETTINGS } from "#lib/domain/settings"
 import { setLocale } from "#lib/i18n/index"
 import { InMemoryRepository, type Repository } from "#lib/storage/repository"
+import { listPanelAddress, newListAddress } from "#lib/ui/list-address"
+import { LISTS_ADDRESS } from "#lib/ui/tx-query"
 
 /**
- * Shared by the list pages' island tests:
- * a seeded repository, the page mounted with a fixed clock, and helpers that read what it draws.
+ * Shared by the list forms' tests (the builder, the reply, DD-246): a seeded repository, the form
+ * mounted with a fixed clock, and helpers that read what it draws.
  */
 
 let mounted: ReturnType<typeof mount> | undefined
@@ -63,13 +66,22 @@ export type PageSetup = {
 	search: string
 	before?: (repo: Repository) => Promise<void>
 	repo?: Repository
-	/** Props beyond `open`, `clock`, `search` and `navigate`. */
+	/** Props beyond `open`, `clock`, the address and the callbacks. */
 	props?: Record<string, unknown>
 }
 
 /**
- * Seeds a repository (or the one given), runs `before`, then mounts `page` with a fixed clock,
- * the given query and a navigate that records where it went.
+ * Where a form went after a write, as a readable address: a list's panel, the same with its edit
+ * form open, or the Lists tab once the panel closed.
+ */
+export const leftFor = (to: ListLeave): string =>
+	to.to === "lists" ? LISTS_ADDRESS : to.to === "edit" ? `${listPanelAddress(to.id)} (edit)` : listPanelAddress(to.id)
+
+/**
+ * Seeds a repository (or the one given), runs `before`, then mounts `page` with a fixed clock and
+ * the given query read as the panel would: `list` is the list a form works on, `cards` a new list's
+ * cards. Where it went after a write is recorded (`leftFor`); a new list's cards are written into
+ * the address as the panel does (`newListAddress`).
  */
 export const setupPage = async (page: Component<never>, { search, before, repo: given, props = {} }: PageSetup) => {
 	cleanup()
@@ -78,14 +90,18 @@ export const setupPage = async (page: Component<never>, { search, before, repo: 
 	await before?.(repo)
 	const visited: string[] = []
 	const { bar, replaced, now, entries, popOptions, pushOptions } = fakeBar(search)
+	const query = new URLSearchParams(search)
 	mounted = mount(page, {
 		target: document.body,
 		props: {
 			open: async () => ({ ok: true, repo }),
 			clock: CLOCK,
 			address: bar,
-			navigate: (url: string) => {
-				visited.push(url)
+			listId: query.get("list") ?? "",
+			cards: query.getAll("cards"),
+			oncards: (ids: string[]) => bar.replace(newListAddress(ids)),
+			onleave: (to: ListLeave) => {
+				visited.push(leftFor(to))
 			},
 			...props,
 		} as never,

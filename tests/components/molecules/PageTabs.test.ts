@@ -50,13 +50,23 @@ describe("PageTabs", () => {
 		expect(nav?.classList.contains("page-tabs__nav")).toBe(true)
 	})
 
-	test("puts the title, a divider and the tabs in one bar, in that order", async () => {
+	test("puts the title and the tabs in one bar, in that order; the divider is drawn by the tabs", async () => {
 		const bar = (await render("/cards")).querySelector(".page-tabs")
-		expect([...(bar?.children ?? [])].map((child) => child.tagName)).toEqual(["H1", "SPAN", "NAV"])
-		const divider = bar?.children[1]
-		expect(divider?.classList.contains("page-tabs__divider")).toBe(true)
-		expect(divider?.getAttribute("aria-hidden")).toBe("true")
-		expect(divider?.textContent).toBe("")
+		expect([...(bar?.children ?? [])].map((child) => child.tagName)).toEqual(["H1", "NAV"])
+	})
+
+	// When the title and the tabs don't fit on one line (a narrow list beside an open side panel, a
+	// long Thai title), the tabs drop under the title instead of scrolling out of sight (DD-197).
+	test("wraps the tabs under the title when they don't fit, the divider going with them", async () => {
+		const css = (await readFile("src/components/molecules/PageTabs.astro", "utf8")).split("<style>")[1] ?? ""
+		const rule = (selector: string) => css.match(new RegExp(`\\n\\t${selector} \\{([^}]*)\\}`))?.[1] ?? ""
+		expect(rule("\\.page-tabs")).toMatch(/flex-wrap: wrap/)
+		// The divider sits just before the tabs; on a line of their own it falls left of the bar and is clipped.
+		expect(rule("\\.page-tabs")).toMatch(/overflow-x: clip/)
+		expect(rule("nav")).toMatch(/margin-inline-start: calc\(-1 \* var\(--cc-space-3\)\)/)
+		expect(rule("nav")).toMatch(/padding-inline-start: var\(--cc-space-3\)/)
+		expect(rule("nav")).toMatch(/background:\s*linear-gradient\(var\(--cc-border\), var\(--cc-border\)\) no-repeat/)
+		expect(css).not.toContain("page-tabs__divider")
 	})
 
 	test("draws one rule under the whole bar, and only the tabs scroll sideways", async () => {

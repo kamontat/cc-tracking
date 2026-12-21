@@ -789,6 +789,7 @@ a:any-link:hover {
 
 /* The search box (with its icon) and the Filter button share one row; the chips go under. */
 .tx-controls {
+	container: tx-controls / inline-size;
 	display: flex;
 	flex-direction: column;
 	gap: var(--cc-space-2);
@@ -801,6 +802,27 @@ a:any-link:hover {
 	grid-auto-columns: auto;
 	grid-auto-flow: column;
 	gap: var(--cc-space-2);
+}
+
+/* A narrow row (a list squeezed beside an open side panel, DD-245): the search keeps its own
+   line and the buttons share the next, so the search is never squeezed to a few letters. */
+@container tx-controls (max-width: 20rem) {
+	.tx-ctl {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.tx-ctl > .tx-search {
+		flex: 1 0 100%;
+	}
+
+	/* On their own line they no longer stretch to the search's height, so they take a button's. */
+	.page .tx-ctl > :not(.tx-search) {
+		flex: 1 1 0;
+		justify-content: center;
+		padding-block: var(--cc-space-3);
+	}
 }
 
 .page .tx-search {
@@ -840,23 +862,6 @@ a:any-link:hover {
 	font-weight: 650;
 	white-space: nowrap;
 	border-color: transparent;
-}
-
-/* A tab's add button that leads to a page (_+ Add list_): a link drawn as the quiet button. */
-.page a.tx-fbtn {
-	justify-content: center;
-	font-size: var(--cc-text-sm);
-	line-height: 1.2;
-	color: var(--cc-text);
-	text-decoration: none;
-	background: var(--cc-surface-sunken);
-	border: var(--cc-border-width) solid var(--cc-border);
-	border-radius: var(--cc-radius-sm);
-}
-
-.page a.tx-fbtn:hover {
-	text-decoration: none;
-	background: var(--cc-border);
 }
 
 .tx-fbtn .icon {
@@ -1312,23 +1317,23 @@ a:any-link:hover {
 	opacity: 0.55;
 }
 
-/* On a phone a list page's bar puts the summary on a line of its own, then the total at the start
-   and the button at the end, so a long warning never pushes the button onto a line alone. */
-@media (max-width: 899px) {
-	.list-layout .action-bar {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		padding-block: var(--cc-space-3);
-	}
-
-	.list-layout .action-bar .summary {
-		grid-column: 1 / -1;
-	}
+/* A list form's bar (in the list's panel, DD-246) puts the summary on a line of its own, then the
+   total at the start and the button at the end, so a long warning never pushes the button onto a
+   line alone. It sticks to the foot of the panel's body as it scrolls. */
+.list-layout .action-bar {
+	bottom: calc(var(--cc-space-3) + env(safe-area-inset-bottom, 0px));
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	padding-block: var(--cc-space-3);
 }
 
-/* From 900px, in a list page's side panel, the bar is a plain column, its button filling it. */
+.list-layout .action-bar .summary {
+	grid-column: 1 / -1;
+}
+
+/* At full width, in the form's side column, the bar is a plain column, its button filling it. */
 @media (min-width: 900px) {
-	.list-layout__side .action-bar {
+	.detail-panel[data-expanded] .list-layout__side .action-bar {
 		position: static;
 		flex-direction: column;
 		align-items: stretch;
@@ -1339,15 +1344,15 @@ a:any-link:hover {
 		box-shadow: none;
 	}
 
-	.page .list-layout__side .action-bar button {
+	.page .detail-panel[data-expanded] .list-layout__side .action-bar button {
 		align-self: stretch;
 		justify-content: center;
 		text-align: center;
 	}
 }
 
-/* The builder's bar holds only its two saves (the total is the receipt's): on a phone one row,
-   Mark as sent taking the width Save as draft leaves; from 900px Mark as sent over Save as draft. */
+/* The builder's bar holds only its two saves (the total is the receipt's): one row, Mark as sent
+   taking the width Save as draft leaves; at full width Mark as sent over Save as draft. */
 .list-layout .action-bar[data-bar="saves"] {
 	display: flex;
 	flex-wrap: nowrap;
@@ -1361,7 +1366,7 @@ a:any-link:hover {
 }
 
 @media (min-width: 900px) {
-	.list-layout__side .action-bar[data-bar="saves"] {
+	.detail-panel[data-expanded] .list-layout__side .action-bar[data-bar="saves"] {
 		flex-direction: column-reverse;
 		align-items: stretch;
 		padding: 0;
@@ -1537,9 +1542,10 @@ a:any-link:hover {
 }
 
 /*
- * The purchase list's pages (the builder, `ListAmounts`, and the reply, `ListReply`). On a phone the side panel's pieces flow into the one column
- * (`display: contents`), a `data-place="start"` piece above the lines and the rest below. From
- * 900px the panel parks beside the lines, sticky under the sub-header.
+ * The purchase list's forms in its panel (the builder, `ListAmounts`, and the reply, `ListReply`,
+ * DD-246). In the panel's column the side block's pieces flow into the one column
+ * (`display: contents`), a `data-place="start"` piece above the lines and the rest below. At full
+ * width (from 900px) the side block parks beside the lines, sticky at the top of the panel's body.
  */
 .list-layout {
 	gap: var(--cc-space-5);
@@ -1559,15 +1565,15 @@ a:any-link:hover {
 }
 
 @media (min-width: 900px) {
-	.list-layout {
+	.detail-panel[data-expanded] .list-layout {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) var(--cc-side-panel);
 		align-items: start;
 	}
 
-	.list-layout__side {
+	.detail-panel[data-expanded] .list-layout__side {
 		position: sticky;
-		top: calc(var(--cc-header-height) + var(--cc-sub-header-height) + var(--cc-space-4));
+		top: 0;
 		display: flex;
 		flex-direction: column;
 		gap: var(--cc-space-3);
@@ -1578,19 +1584,14 @@ a:any-link:hover {
 		box-shadow: var(--cc-shadow-sm);
 	}
 
-	.list-layout [data-place="start"] {
+	.detail-panel[data-expanded] .list-layout [data-place="start"] {
 		order: 0;
 	}
 
-	/* In the panel the actions fill its width, one under the other. */
-	.list-layout__side > button,
-	.list-layout__side .list-share button {
+	/* In the side block the actions fill its width, one under the other. */
+	.detail-panel[data-expanded] .list-layout__side > button {
 		align-self: stretch;
 		justify-content: center;
-	}
-
-	.list-layout__side .list-share {
-		flex-direction: column;
 	}
 }
 
@@ -1658,8 +1659,17 @@ a:any-link:hover {
 }
 
 @media (min-width: 900px) {
+	/* The panel is docked to the screen's end edge (DetailPanel), so the page ends where it starts.
+	   Its start stays under the header's while there is room, and gives way as the panel grows,
+	   down to the list's least (--cc-detail-list-min). */
 	.page:has(.panel-layout[data-panel]) {
-		padding-inline-end: calc(var(--cc-space-4) + var(--cc-detail-panel) + var(--cc-space-5));
+		--cc-detail-room: min(var(--cc-detail-panel), var(--cc-detail-panel-max));
+		--cc-detail-gutter: max(
+			0px,
+			min((100% - var(--cc-page-width)) / 2, 100% - var(--cc-detail-room) - var(--cc-detail-list-min))
+		);
+		width: auto;
+		margin-inline: var(--cc-detail-gutter) var(--cc-detail-room);
 	}
 }
 

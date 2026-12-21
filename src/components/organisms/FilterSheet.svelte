@@ -102,7 +102,7 @@
 	)
 </script>
 
-<DetailPanel title={heading} {onclose}>
+<DetailPanel title={heading} {onclose} size="sm">
 	{#if tabs.length > 1}
 		<div class="filter-tabs" role="tablist" aria-label={heading} bind:this={list}>
 			{#each tabs as name (name)}

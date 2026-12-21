@@ -442,9 +442,7 @@ test("Save as draft with no card says so by the bar", async () => {
 	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
 	await click(root.querySelector('[data-action="save-draft"]'))
 	expect(drafts).toEqual([])
-	expect(flat(root.querySelector('.list-layout__side [data-problem="error"]'))).toBe(
-		"No cards on this list yet. Pick one to see its last 12 statements and enter the amount.",
-	)
+	expect(flat(root.querySelector('.list-layout__side [data-problem="error"]'))).toBe("No cards on this list yet.")
 	expect((root.querySelector('[data-action="save-draft"]') as HTMLButtonElement).disabled).toBe(true)
 })
 

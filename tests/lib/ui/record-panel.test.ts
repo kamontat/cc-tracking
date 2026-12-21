@@ -96,6 +96,39 @@ describe("RecordPanel", () => {
 		expect(setup("/cards?card=K1").panel.view).toBeNull()
 	})
 
+	test("toggle: the open record's own row again closes it; another row shows that one", () => {
+		const { history, panel } = setup("/cards?q=a")
+		panel.toggle(card("5"))
+		expect(panel.view).toEqual({ kind: "card", id: "5", form: null })
+		panel.toggle(card("7"))
+		expect(panel.view).toEqual({ kind: "card", id: "7", form: null })
+		panel.toggle(card("7"))
+		expect(panel.view).toBeNull()
+		expect(history.now()).toBe("/cards?q=a")
+	})
+
+	test("toggle on a record with a form open closes it, asking first once a field changed", () => {
+		const { panel, asked } = setup("/cards", false)
+		panel.show(card("5"))
+		panel.openForm({ name: "edit" })
+		panel.touch()
+		panel.toggle(card("5"))
+		expect(asked()).toBe(1)
+		expect(panel.view?.form).toEqual({ name: "edit" })
+	})
+
+	test("toggleBlank: Add again closes the blank form it opened, else opens one", () => {
+		const { history, panel } = setup("/cards")
+		panel.toggleBlank("card")
+		expect(panel.view).toEqual({ kind: "card", id: null, form: { name: "new" } })
+		panel.toggleBlank("card")
+		expect(panel.view).toBeNull()
+		expect(history.now()).toBe("/cards")
+		panel.show(card("5"))
+		panel.toggleBlank("card")
+		expect(panel.view).toEqual({ kind: "card", id: null, form: { name: "new" } })
+	})
+
 	test("opening from nothing pushes, so Back closes it", () => {
 		const { history, panel } = setup("/cards?q=a")
 		panel.show(card("5"))
@@ -104,6 +137,43 @@ describe("RecordPanel", () => {
 		history.userBack()
 		expect(panel.view).toBeNull()
 		expect(history.now()).toBe("/cards?q=a")
+	})
+
+	test("a sheet over a form takes its own entry: Back lands on the form as it was, still changed", () => {
+		const { history, panel, asked } = setup()
+		panel.show(card("5"))
+		panel.openForm({ name: "edit" })
+		panel.touch()
+		const form = panel.view
+		panel.layer()
+		expect(history.calls).toEqual(["push /cards?card=5", "push /cards?card=5", "push /cards?card=5"])
+		expect(panel.view).toBe(form)
+		history.userBack()
+		expect(panel.view).toBe(form)
+		expect(panel.dirty).toBe(true)
+		// ‹ still steps back over the form's own entry to the record.
+		panel.back()
+		expect(panel.view).toEqual({ kind: "card", id: "5", form: null })
+		expect(asked()).toBe(0)
+	})
+
+	test("closing over a sheet's entry steps back over every entry the panel pushed", () => {
+		const { history, panel } = setup("/cards?q=a")
+		panel.show(card("5"))
+		panel.layer()
+		panel.close()
+		expect(panel.view).toBeNull()
+		expect(history.now()).toBe("/cards?q=a")
+	})
+
+	test("a page key is rewritten in place, the open record kept", () => {
+		const { history, panel } = setup("/cards?q=a")
+		panel.show(card("5"))
+		panel.setKey("cards", ["A", "B"])
+		expect(history.now()).toBe("/cards?q=a&card=5&cards=A&cards=B")
+		panel.setKey("cards", [])
+		expect(history.now()).toBe("/cards?q=a&card=5")
+		expect(panel.view?.id).toBe("5")
 	})
 
 	test("swapping to another record rewrites the entry, so Back does not walk through each", () => {

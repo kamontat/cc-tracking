@@ -58,16 +58,15 @@ const rule = (css: string, selector: string): Map<string, string> => {
 const wide = (css: string) => media(css, "min-width: 900px").join("\n")
 const narrow = (css: string) => media(css, "max-width: 899px").join("\n")
 
-test("the column's place is tokens: under the header, above the page's foot, at the page's end edge", () => {
-	expect(tokens).toMatch(/--cc-page-foot:\s*calc\(/)
-	expect(tokens).toMatch(/--cc-detail-column-top:\s*calc\(var\(--cc-header-height\) \+ var\(--cc-space-5\)\);/)
-	// The page is centred up to --cc-page-width with --cc-space-4 of padding; a fixed box's 100% is the
-	// screen's width without its scrollbar, so the column lines up with the page's content edge.
-	expect(tokens).toMatch(
-		/--cc-detail-column-end:\s*calc\(\(100% - min\(100%, var\(--cc-page-width\)\)\) \/ 2 \+ var\(--cc-space-4\)\);/,
-	)
-	// No fixed height: the column is not sized by a guess at what sits above it.
-	expect(tokens).not.toMatch(/--cc-detail-column-height:/)
+test("the column's sizes are tokens: one width per kind of panel, and the room the list always keeps", () => {
+	expect(tokens).toMatch(/--cc-detail-panel-sm:\s*22rem;/)
+	expect(tokens).toMatch(/--cc-detail-panel-md:\s*28rem;/)
+	expect(tokens).toMatch(/--cc-detail-panel-lg:\s*40rem;/)
+	expect(tokens).toMatch(/--cc-detail-panel:\s*var\(--cc-detail-panel-md\);/)
+	expect(tokens).toMatch(/--cc-detail-list-min:\s*20rem;/)
+	expect(tokens).toMatch(/--cc-detail-panel-max:\s*calc\(100vw - var\(--cc-detail-list-min\)\);/)
+	// The column is docked to the screen's edge now, not parked inside the page's content.
+	expect(tokens).not.toMatch(/--cc-detail-column-(top|end):/)
 })
 
 test("from 900px the page's foot is the token the column clears", () => {
@@ -83,21 +82,40 @@ test("the panel itself never scrolls: its body does, and holds the scroll in", (
 	expect(body.get("overscroll-behavior")).toBe("contain")
 })
 
-test("from 900px the panel is fixed to the screen: under the header, above the page's foot, whatever sits above the list", () => {
+test("from 900px the panel is docked to the screen's end edge, from under the header to the bottom", () => {
 	const column = rule(wide(panel), ".detail-panel")
 	expect(column.get("position")).toBe("fixed")
-	expect(column.get("top")).toBe("var(--cc-detail-column-top)")
-	expect(column.get("bottom")).toBe("var(--cc-page-foot)")
+	expect(column.get("top")).toBe("var(--cc-header-height)")
+	expect(column.get("bottom")).toBe("0")
 	expect(column.get("inset-inline-start")).toBe("auto")
-	expect(column.get("inset-inline-end")).toBe("var(--cc-detail-column-end)")
-	expect(column.get("inline-size")).toBe("var(--cc-detail-panel)")
+	expect(column.get("inset-inline-end")).toBe("0")
+	expect(column.get("inline-size")).toBe("min(var(--cc-detail-panel), var(--cc-detail-panel-max))")
 	expect(column.get("block-size")).toBe("auto")
+	expect(column.get("border-radius")).toBe("0")
+	expect(column.get("border-inline-start")).toBe("var(--cc-border-width) solid var(--cc-border)")
 	expect(column.has("max-block-size")).toBe(false)
+	// Full width: the screen's width (a fixed box's 100% leaves out the scrollbar), grown to and
+	// shrunk back from with the panel's own motion, never while a drag sets the width.
+	expect(rule(wide(panel), ".detail-panel[data-expanded]").get("inline-size")).toBe("100%")
+	expect(column.get("transition")).toBe("inline-size var(--cc-panel-motion) var(--cc-sheet-ease)")
+	// The head keeps its padding at full width, so its buttons stay at the screen's edge; only the
+	// body's content keeps to the page's width.
+	expect(wide(panel)).not.toMatch(/\.detail-panel\[data-expanded\] \.detail-panel__bar/)
+	expect(rule(wide(panel), ".detail-panel[data-expanded] .detail-panel__body").get("padding-inline")).toBe(
+		"max(var(--cc-space-5), (100% - var(--cc-page-width)) / 2)",
+	)
+	expect(rule(wide(panel), ".detail-panel[data-dragging]").get("transition")).toBe("none")
+	expect(panel).toMatch(/prefers-reduced-motion: reduce\)\s*\{[^@]*\.detail-panel\s*\{[^}]*transition:\s*none/)
 })
 
-test("from 900px the page makes room on its end side for the open panel, tabs and list alike", () => {
+test("from 900px the page ends where the open panel starts, and keeps the header's start while it can", () => {
 	const room = rule(wide(app), ".page:has(.panel-layout[data-panel])")
-	expect(room.get("padding-inline-end")).toBe("calc(var(--cc-space-4) + var(--cc-detail-panel) + var(--cc-space-5))")
+	expect(room.get("--cc-detail-room")).toBe("min(var(--cc-detail-panel), var(--cc-detail-panel-max))")
+	expect(room.get("--cc-detail-gutter")?.replace(/\(\s+/g, "(").replace(/\s+\)/g, ")")).toBe(
+		"max(0px, min((100% - var(--cc-page-width)) / 2, 100% - var(--cc-detail-room) - var(--cc-detail-list-min)))",
+	)
+	expect(room.get("width")).toBe("auto")
+	expect(room.get("margin-inline")).toBe("var(--cc-detail-gutter) var(--cc-detail-room)")
 	// The panel is out of the flow, so the list keeps one column.
 	expect(app).not.toMatch(
 		/\.panel-layout\[data-panel\]\s*\{\s*grid-template-columns: minmax\(0, 1fr\) var\(--cc-detail-panel\)/,
@@ -140,4 +158,9 @@ test("the head's buttons are one set: as tall as an icon control, square when an
 	expect(trigger.get("inline-size")).toBe("var(--cc-control-size)")
 	expect(trigger.get("block-size")).toBe("var(--cc-control-size)")
 	expect(trigger.get("padding")).toBe("0")
+})
+
+test("the panel moves quicker than a sheet: its own motion token, in and out and full width", () => {
+	expect(tokens).toMatch(/--cc-panel-motion:\s*160ms;/)
+	expect(panel).not.toContain("--cc-sheet-motion")
 })

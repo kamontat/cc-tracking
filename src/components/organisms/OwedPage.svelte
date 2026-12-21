@@ -152,7 +152,7 @@
 	}
 
 	/** Opens a day (or the late money) in the panel. */
-	const openPanel = (id: string) => panel.show({ kind: "day", id })
+	const openPanel = (id: string) => panel.toggle({ kind: "day", id })
 	const change = (patch: Partial<OwedPlanView>) => write({ view: { ...view, ...patch } })
 
 	/** The active filters as removable chips; each clears only itself. */
@@ -233,7 +233,7 @@
 					placeholder={tr("cards.searchPlaceholder")}
 					onsearch={(q: string) => change({ q })}
 					onopen={() => {
-						side.openFilter()
+						side.toggleFilter(true)
 					}}
 					count={chips.length}
 					{chips} />

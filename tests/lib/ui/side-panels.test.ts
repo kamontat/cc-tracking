@@ -196,3 +196,13 @@ test("the browser's Forward back onto a record's entry drops the filter in its f
 	expect(side.filter).toBe(false)
 	expect(side.open).toBe(false)
 })
+
+test("toggleFilter: the same control again closes the filter; another tab's keeps it open", () => {
+	const { side } = setup()
+	side.toggleFilter(true)
+	expect(side.filter).toBe(true)
+	side.toggleFilter(false)
+	expect(side.filter).toBe(true)
+	side.toggleFilter(true)
+	expect(side.filter).toBe(false)
+})

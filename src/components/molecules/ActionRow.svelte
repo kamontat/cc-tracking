@@ -159,6 +159,7 @@
 	/* --a-lead-inline is how far the text sits from the row's start: the kind icon and its gap. A
 	   host whose lead is another width (the ledger's card chip) sets it to match. */
 	.a-wrap {
+		container: action-row / inline-size;
 		--a-lead-inline: calc(var(--cc-space-5) + var(--cc-space-3) + var(--cc-space-3));
 		display: flex;
 		flex-direction: column;
@@ -255,6 +256,36 @@
 
 	[aria-expanded="true"] .a-chev {
 		rotate: 0.5turn;
+	}
+
+	/* A narrow row (a list squeezed beside an open side panel, DD-245): the amount goes under the
+	   title, so neither is squeezed; the lead and the chevron stand beside both lines. */
+	@container action-row (max-width: 18rem) {
+		.a-row .a-hit,
+		.a-row .a-hit:not(:has(.amount)) {
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			row-gap: var(--cc-space-1);
+		}
+
+		.a-hit > :global(:first-child) {
+			grid-row: 1 / span 2;
+		}
+
+		.a-hit .a-text {
+			grid-column: 2;
+			grid-row: 1;
+		}
+
+		.a-hit .amount {
+			grid-column: 2;
+			grid-row: 2;
+			text-align: start;
+		}
+
+		.a-hit .a-chev {
+			grid-column: 3;
+			grid-row: 1 / span 2;
+		}
 	}
 
 	/* A row that opens a panel points on, and its open record keeps the hover's ground. */

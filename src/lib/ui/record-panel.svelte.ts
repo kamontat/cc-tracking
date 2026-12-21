@@ -23,6 +23,8 @@ import { t } from "#lib/i18n/index"
  *   new record's address over its entry.
  * - `close` (×, Escape, the backdrop, a swipe) steps back over every entry the panel pushed, or
  *   rewrites a pasted address without the record.
+ * - A sheet over a form (a list's add-a-card sheet) takes an entry of its own (`layer`), the
+ *   address and the view unchanged, so Back closes the sheet and leaves the form as it was.
  * - Once a field in a form changed (`touch`), showing another record, a blank form and `close`
  *   ask first (_Discard your changes?_); Back leaves without asking.
  *
@@ -136,6 +138,16 @@ export class RecordPanel {
 		return this.view !== null
 	}
 
+	/** The page's address bar, which a form over the panel shares (a sheet's entry, its pops). */
+	get address(): AddressBar {
+		return this.#address
+	}
+
+	/** Every value of one of the page's keys in the address now (a new list's `cards`). */
+	values(key: string): string[] {
+		return new URLSearchParams(this.#address.search()).getAll(key)
+	}
+
 	/** The open record, when it has an id (a blank form has none). */
 	get record(): RecordRef | null {
 		return refOf(this.view)
@@ -166,6 +178,22 @@ export class RecordPanel {
 		if (!this.#mayLeave()) return
 		if (this.open) this.#replace(view)
 		else this.#push(view)
+	}
+
+	/**
+	 * A row or tile's click: shows `ref`, or closes the panel when `ref` is the one already open
+	 * (with or without a form over it; `close` asks first about a changed form).
+	 */
+	toggle(ref: RecordRef): void {
+		if (this.open && sameRef(this.record, ref)) this.close()
+		else this.show(ref)
+	}
+
+	/** An _+ Add_ button's click: opens a blank form of `kind`, or closes the one it opened. */
+	toggleBlank(kind: RecordKind, form: PanelForm = { name: "new" }): void {
+		const view = this.view
+		if (view && view.kind === kind && view.id === null) this.close()
+		else this.blank(kind, form)
 	}
 
 	/** Goes deeper to another record from inside the panel (a group's card): pushes, so Back returns. */
@@ -227,6 +255,31 @@ export class RecordPanel {
 		const rewrite = () => this.#replace(null)
 		if (this.#at === 0) rewrite()
 		else this.#go(-this.#at, rewrite)
+	}
+
+	/**
+	 * A sheet opens over the panel (a list's add-a-card sheet): an entry of its own with the address
+	 * and the view unchanged, and a changed form kept. Back over it lands on the panel as it was; the
+	 * sheet closes itself on that pop.
+	 */
+	layer(): void {
+		const view = this.view
+		if (!view) return
+		this.#address.push(this.#url(view), { ownPage: true })
+		this.#entries.splice(this.#at + 1, this.#entries.length, view)
+		this.#at++
+	}
+
+	/**
+	 * Rewrites one of the page's keys in place (a new list's `cards`), keeping the open record's:
+	 * every `key` goes, then each of `values` is added in order.
+	 */
+	setKey(key: string, values: readonly string[]): void {
+		const params = new URLSearchParams(this.#address.search())
+		params.delete(key)
+		for (const value of values) params.append(key, value)
+		const query = params.toString()
+		this.#address.replace(query ? `${this.#path}?${query}` : this.#path)
 	}
 
 	/** A new record is stored: its address is written over the blank form's entry. */
@@ -302,7 +355,9 @@ export class RecordPanel {
 			this.#reset()
 			return
 		}
-		this.#set(this.#entries[this.#at] ?? null)
+		// Back over a sheet's entry (`layer`) lands on the same view: a changed form stays changed.
+		const next = this.#entries[this.#at] ?? null
+		if (next !== this.view) this.#set(next)
 		landing?.then?.()
 	}
 }

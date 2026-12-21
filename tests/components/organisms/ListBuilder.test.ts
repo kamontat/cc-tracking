@@ -1,9 +1,9 @@
 import type { PurchaseList } from "#lib/domain/types"
 import type { ShareApi, ShareTable } from "#lib/ui/list-share"
 
-import { afterEach, describe, expect, test, vi } from "vitest"
+import { afterEach, describe, expect, test } from "vitest"
 
-import ListEntryPage from "#components/organisms/ListEntryPage.svelte"
+import ListBuilder from "#components/organisms/ListBuilder.svelte"
 import { MessageError } from "#lib/i18n/error"
 import { setLocale } from "#lib/i18n/index"
 import { InMemoryRepository, type Repository } from "#lib/storage/repository"
@@ -28,9 +28,10 @@ import {
 } from "./list-support"
 
 /**
- * Writing a purchase list: the list, with each card's amounts in its add-a-card sheet, then
- * mark it sent (sharing it from the side panel, no review step) or keep it as a draft, at `/transactions/lists/new?cards=…` and
- * `/transactions/lists/edit?list=` (RD-26). The tests type into the real form.
+ * Writing a purchase list: the list, with each card's amounts in its add-a-card sheet, then mark
+ * it sent (sharing it from the form, no review step) or keep it as a draft. The builder is a form
+ * in the list's panel (RD-26, DD-246), for a new list (`?list=new&cards=…`) or a draft's _Edit
+ * list_. The tests type into the real form.
  */
 afterEach(cleanup)
 
@@ -56,7 +57,7 @@ const setup = async (
 	} = {},
 ) => {
 	const calls: Calls = { copy: [], saveImage: [] }
-	const page = await setupPage(ListEntryPage, {
+	const page = await setupPage(ListBuilder, {
 		...(options.repo ? { repo: options.repo } : {}),
 		search: options.search ?? "?cards=A",
 		...(options.before ? { before: options.before } : {}),
@@ -132,11 +133,11 @@ const typeAmounts = async (amounts: Record<string, string>) => {
 }
 
 const statusText = () => $('p.status[role="status"]')?.textContent?.trim() ?? ""
-const subtitleOf = () => flatText($(".sub-header h1 .sub-header__detail"))
+const subtitleOf = () => flatText($(".detail-panel__detail"))
 
 /** Picks `action` in the sub-header's ⋯ menu, answering its question when it asks one. */
 const fromMenu = async (action: string) => {
-	const more = $(".sub-header .more")
+	const more = $(".detail-panel__head .more")
 	if (!more) throw new Error("no ⋯")
 	more.click()
 	await settle()
@@ -148,20 +149,28 @@ test("a new list opens with the picked cards and today", async () => {
 	await setup({ search: "?cards=B&cards=A&cards=Z&cards=nope" })
 	expect(onList()).toEqual(["B", "A"])
 	expect($<HTMLInputElement>('[data-field="date"]')?.value).toBe("2026-10-31")
-	expect($("h1")?.textContent).toContain("New purchase list")
-	// No picker comes before the list (DD-195): Back goes to the Lists tab.
-	expect($('[data-action="back"]')?.getAttribute("href")).toBe("/transactions/lists")
+	expect($(".detail-panel__title h2")?.textContent).toContain("New purchase list")
+	// No picker comes before the list (DD-195), and nothing under it to go back to: no ‹.
+	expect($('[data-action="panel-back"]')).toBeNull()
 })
 
-test("a draft's back goes to the Lists tab too", async () => {
-	await setupDraft(draftWith(["A"]))
-	expect($('[data-action="back"]')?.getAttribute("href")).toBe("/transactions/lists")
+test("it is a wide form in the list's panel: a draft's ‹ goes back to the list, × asks to close", async () => {
+	const calls: string[] = []
+	await setupPage(ListBuilder, {
+		search: "?list=d1",
+		before: draftWith(["A"]),
+		props: { mode: "draft", share: {}, onback: () => calls.push("back"), onclose: () => calls.push("close") },
+	})
+	expect(document.documentElement.style.getPropertyValue("--cc-detail-panel")).toBe("var(--cc-detail-panel-lg)")
+	$('[data-action="panel-back"]')?.click()
+	$('[data-action="close-panel"]')?.click()
+	expect(calls).toEqual(["back", "close"])
 })
 
 test("a new list ignores a list in its address", async () => {
 	await setup({ search: "?list=d1", before: draftWith(["A"]) })
 	expect(onList()).toEqual([])
-	expect($("h1")?.textContent).toContain("New purchase list")
+	expect($(".detail-panel__title h2")?.textContent).toContain("New purchase list")
 })
 
 test("there is no review step: sharing, then Save as draft and Mark as sent, sit beside the rows", async () => {
@@ -252,7 +261,7 @@ test("a draft opens into enter amounts and keeps its id", async () => {
 	expect(onList()).toEqual(["A"])
 	expect(await amountOf("A")).toBe("12345")
 	expect($<HTMLInputElement>('[data-field="date"]')?.value).toBe("2026-11-02")
-	expect($("h1")?.textContent).toContain("Draft list")
+	expect($(".detail-panel__title h2")?.textContent).toContain("Draft list")
 	await click(document, "mark-sent")
 	const lists = await stored(repo)
 	expect(lists).toHaveLength(1)
@@ -308,7 +317,7 @@ test("a list that is not a draft leads to where it is worked on now", async () =
 	await setupDraft((r) => r.savePurchaseList(sent("d1", ["A"])))
 	expect($(".line[data-card]")).toBeNull()
 	expect(document.body.textContent).toContain("This list is waiting for the spender's reply.")
-	expect(elsewhereLink(document)).toBe("/transactions/lists/edit?list=d1")
+	expect(elsewhereLink(document)).toBe("/transactions/lists?list=d1")
 	await setupDraft((r) => r.savePurchaseList(saved("d1", ["A"])))
 	expect(document.body.textContent).toContain("This list is already saved.")
 	expect(elsewhereLink(document)).toBe("/transactions/lists?list=d1")
@@ -321,24 +330,6 @@ test("a sent list holds room on a new list", async () => {
 	await typeAmount("A", "1")
 	// G1's ฿100,000.00, less the waiting ฿10,000.00, less this ฿1.00.
 	expect(flatText($('.line[data-card="A"]'))).toContain("฿89,999.00")
-})
-
-test("a saved list replaces the page in history", async () => {
-	const replace = vi.spyOn(location, "replace").mockImplementation(() => {})
-	const assign = vi.spyOn(location, "assign").mockImplementation(() => {})
-	try {
-		await setupPage(ListEntryPage, {
-			search: "?cards=A",
-			props: { mode: "new", share: {}, newId: () => "l-new", navigate: undefined },
-		})
-		await typeAmount("A", "125")
-		await click(document, "save-draft")
-		expect(replace.mock.calls.map(([url]) => String(url))).toEqual(["/transactions/lists?list=l-new"])
-		expect(assign).not.toHaveBeenCalled()
-	} finally {
-		replace.mockRestore()
-		assign.mockRestore()
-	}
 })
 
 test("copy text copies the table", async () => {
@@ -413,19 +404,19 @@ test("re-renders in Thai", async () => {
 	await setup()
 	setLocale("th")
 	await settle()
-	expect($("h1")?.textContent).toContain("รายการรูดบัตรใหม่")
-	expect($('[data-action="back"]')?.getAttribute("aria-label")).toBe("กลับ")
+	expect($(".detail-panel__title h2")?.textContent).toContain("รายการรูดบัตรใหม่")
+	expect($('[data-action="close-panel"]')?.getAttribute("aria-label")).toBe("ปิด")
 })
 
 test("only a draft has the sub-header's ⋯, with Duplicate and Delete draft", async () => {
 	await setup()
-	expect($(".sub-header .more")).toBeNull()
+	expect($(".detail-panel__head .more")).toBeNull()
 	expect($('[data-action="delete-draft"]')).toBeNull()
 
 	await setupDraft(draftWith(["A"]))
-	$(".sub-header .more")?.click()
+	$(".detail-panel__head .more")?.click()
 	await settle()
-	const items = [...document.querySelectorAll(".sub-header .more-menu button")]
+	const items = [...document.querySelectorAll(".detail-panel__head .more-menu button")]
 	expect(items.map((b) => b.getAttribute("data-action"))).toEqual(["duplicate", "delete-draft"])
 	expect(items[1]?.getAttribute("data-variant")).toBe("danger")
 	expect(items[1]?.textContent?.trim()).toBe("Delete draft")
@@ -437,7 +428,7 @@ test("delete draft asks once more, then removes the draft and leaves for the Lis
 		await draftWith(["A"])(r)
 		await r.savePurchaseList(sent("s1", ["B"]))
 	})
-	$(".sub-header .more")?.click()
+	$(".detail-panel__head .more")?.click()
 	await settle()
 	await click(document, "delete-draft")
 	expect(flatText($(".more-menu .ask"))).toBe("Delete this draft? Nothing on it was bought.")
@@ -454,7 +445,7 @@ test("duplicate copies the stored draft into a new one dated today and leaves fo
 	await fromMenu("duplicate")
 	const copy = (await stored(repo)).find((l) => l.id === "l-new")
 	expect(copy).toEqual({ id: "l-new", date: "2026-10-31", status: "draft", lines: [{ cardId: "A", amount: 9_00 }] })
-	expect(visited).toEqual(["/transactions/lists/edit?list=l-new"])
+	expect(visited).toEqual(["/transactions/lists?list=l-new (edit)"])
 })
 
 test("with other drafts on its day, the ⋯ offers Merge, which merges the stored drafts and reopens this one", async () => {
@@ -463,16 +454,16 @@ test("with other drafts on its day, the ⋯ offers Merge, which merges the store
 		await r.savePurchaseList(draft("d2", ["B"]))
 		await r.savePurchaseList(draft("d3", ["C"], { date: "2026-11-03" }))
 	})
-	$(".sub-header .more")?.click()
+	$(".detail-panel__head .more")?.click()
 	await settle()
-	const items = [...document.querySelectorAll(".sub-header .more-menu button")]
+	const items = [...document.querySelectorAll(".detail-panel__head .more-menu button")]
 	expect(items.map((b) => b.getAttribute("data-action"))).toEqual(["duplicate", "merge", "delete-draft"])
 	expect(flatText(items[1])).toBe("Merge with 1 other list")
 	await click(document, "merge")
 	const lists = await stored(repo)
 	expect(lists.map((l) => l.id).sort()).toEqual(["d1", "d3"])
 	expect(lists.find((l) => l.id === "d1")?.lines.map((l) => l.cardId)).toEqual(["A", "B"])
-	expect(visited).toEqual(["/transactions/lists/edit?list=d1"])
+	expect(visited).toEqual(["/transactions/lists?list=d1 (edit)"])
 })
 
 test("a draft sent or saved elsewhere is not deleted", async () => {
@@ -508,7 +499,7 @@ test("ids with & or , survive in the address", async () => {
 		},
 	})
 	await add("a&b,c")
-	expect(now()).toBe("/transactions/lists/new?cards=A&cards=a%26b%2Cc")
+	expect(now()).toBe("/transactions/lists?list=new&cards=A&cards=a%26b%2Cc")
 	expect(new URLSearchParams(now().split("?")[1]).getAll("cards")).toEqual(["A", "a&b,c"])
 })
 
@@ -530,7 +521,7 @@ test("Back between the page's own entries stays the page's, so the router keeps 
 test("a row's sheet is in history too, on a draft as on a new list", async () => {
 	const { now, back, entries } = await setupDraft(draftWith(["A"]))
 	await openCard("A")
-	expect(entries).toEqual(["?list=d1", "/transactions/lists/edit?list=d1"])
+	expect(entries).toEqual(["?list=d1", "/?list=d1"])
 	back()
 	await settle()
 	expect($("dialog")).toBeNull()
@@ -549,7 +540,7 @@ test("a new list with no card opens empty, ready to add the first", async () => 
 
 test("the sub-header's muted line names the list's date and how many cards it has", async () => {
 	await setup({ search: "?cards=B&cards=A" })
-	expect(flatText($(".sub-header .sub-header__title"))).toBe("New purchase list")
+	expect(flatText($(".detail-panel__title h2"))).toBe("New purchase list")
 	expect(subtitleOf()).toBe("Sat, 31 Oct 2026 · 2 cards")
 	// A new date shows at once.
 	await typeAmount("B", "1")
@@ -743,30 +734,28 @@ describe("the builder on its own addresses (RD-26)", () => {
 	test("a new list holds the cards in `cards`, each once, dropping cards that cannot take purchases", async () => {
 		await fresh("?cards=B&cards=A&cards=B&cards=Z&card=A")
 		expect(onList()).toEqual(["B", "A"])
-		// ‹ goes back to the Lists tab, under which the builder lives.
-		expect($('[data-action="back"]')?.getAttribute("href")).toBe("/transactions/lists")
 	})
 
 	test("adding or removing a card rewrites `cards` in place", async () => {
 		const { now, entries } = await fresh("?cards=A")
 		await add("B")
-		expect(now()).toBe("/transactions/lists/new?cards=A&cards=B")
+		expect(now()).toBe("/transactions/lists?list=new&cards=A&cards=B")
 		await remove("A")
-		expect(now()).toBe("/transactions/lists/new?cards=B")
+		expect(now()).toBe("/transactions/lists?list=new&cards=B")
 		// The page's own entry holds the cards; the sheet's entries were stepped back over.
-		expect(entries[0]).toBe("/transactions/lists/new?cards=B")
+		expect(entries[0]).toBe("/transactions/lists?list=new&cards=B")
 	})
 
 	test("the add-a-card sheet is not in the address: opening pushes the same address, Back closes it", async () => {
 		const { now, entries, back, pushOptions } = await fresh("?cards=A")
 		await click(document, "add-card")
 		expect($("dialog .tile")).not.toBeNull()
-		expect(entries).toEqual(["?cards=A", "/transactions/lists/new?cards=A"])
+		expect(entries).toEqual(["?cards=A", "/?cards=A"])
 		expect(pushOptions).toEqual([{ ownPage: true }])
 		$('dialog .tile[data-card="B"]')?.click()
 		await settle()
 		expect(entries).toHaveLength(2)
-		expect(now()).toBe("/transactions/lists/new?cards=A")
+		expect(now()).toBe("/?cards=A")
 		back()
 		await settle()
 		expect($("dialog")).toBeNull()
@@ -778,8 +767,8 @@ describe("the builder on its own addresses (RD-26)", () => {
 		await add("B")
 		expect($("dialog")).toBeNull()
 		expect(onList()).toEqual(["A", "B"])
-		expect(now()).toBe("/transactions/lists/new?cards=A&cards=B")
-		expect(entries[0]).toBe("/transactions/lists/new?cards=A&cards=B")
+		expect(now()).toBe("/transactions/lists?list=new&cards=A&cards=B")
+		expect(entries[0]).toBe("/transactions/lists?list=new&cards=A&cards=B")
 	})
 
 	test("an old address's sheet keys open nothing", async () => {
@@ -814,7 +803,7 @@ describe("the builder on its own addresses (RD-26)", () => {
 	test("a draft opens from `list`, keeps its address, and Delete leaves for the Lists tab", async () => {
 		const { now, repo, visited } = await freshDraft(draftWith(["A"]))
 		expect(onList()).toEqual(["A"])
-		expect($("h1")?.textContent).toContain("Draft list")
+		expect($(".detail-panel__title h2")?.textContent).toContain("Draft list")
 		await add("B")
 		expect(now()).toBe("?list=d1")
 		await fromMenu("delete-draft")

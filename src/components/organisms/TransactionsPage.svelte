@@ -293,8 +293,10 @@
 				placeholder={tr("tx.search.placeholder")}
 				onsearch={(q: string) => setFilter({ q })}
 				onopen={(tab: SheetTab) => {
+					// The control for the tab on show closes the filter again.
+					const same = sheetTab === tab
 					sheetTab = tab
-					side.openFilter()
+					side.toggleFilter(same)
 				}}
 				count={chips.length}
 				sort={sortLabel}
@@ -320,7 +322,7 @@
 				onmarkpaid={mark}
 				onconfirmlist={confirmList}
 				ondeletepayment={remove}
-				onopencard={(id: string) => panel.show({ kind: "card", id })} />
+				onopencard={(id: string) => panel.toggle({ kind: "card", id })} />
 			{#if side.filter}
 				{@const money = data}
 				<TxFilter

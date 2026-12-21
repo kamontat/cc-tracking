@@ -4,6 +4,7 @@
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
 	import type { AddressBar } from "#lib/ui/address-bar"
+	import type { ListLeave, ListSheet } from "#lib/ui/list-address"
 	import type { ShareApi } from "#lib/ui/list-share"
 	import type { MoneyData } from "#lib/ui/money-data"
 	import type { MoreItem } from "#lib/ui/more-menu"
@@ -12,10 +13,10 @@
 	import { onMount, tick, untrack } from "svelte"
 
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
+	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
 	import Sheet from "#components/molecules/Sheet.svelte"
-	import SubHeaderBar from "#components/molecules/SubHeaderBar.svelte"
 	import ListAmounts from "#components/organisms/ListAmounts.svelte"
 	import ListElsewhere from "#components/organisms/ListElsewhere.svelte"
 	import { displayDate, headerDate, isValidDate, today } from "#lib/domain/date"
@@ -28,67 +29,83 @@
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { browserBar } from "#lib/ui/address-bar"
 	import { cardLines } from "#lib/ui/card-label"
-	import {
-		EDIT_LIST_ADDRESS,
-		type ListSheet,
-		listEditAddress,
-		listKey,
-		listPanelAddress,
-		NEW_LIST_ADDRESS,
-		newListAddress,
-	} from "#lib/ui/list-address"
 	import { browserShare, countWords, imageName, shareTable, shareText } from "#lib/ui/list-share"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
 	import { deleteDraftList, duplicateStoredList, mergeSameDayLists, storedDraft } from "#lib/ui/row-actions"
 	import { openRepository } from "#lib/ui/startup"
-	import { LISTS_ADDRESS } from "#lib/ui/tx-query"
 
 	/**
-	 * Writing a purchase list on one page (DD-221): the cards and their amounts, and beside them
-	 * the date, the share block (Copy text, Save image: the list's table, built from what is typed
-	 * now), the total with _Mark as sent_, and _Save as draft_
-	 * (amounts optional, DD-187). Saving on a day that already has a list of the same kind asks
-	 * first whether to merge into it. `new` starts from the address's `cards`
-	 * (`/transactions/lists/new?cards=…`, RD-26), or none, and keeps them there as cards are added
-	 * and removed; `draft` reopens the stored draft named by `list`
-	 * (`/transactions/lists/edit?list=`), whose own lines hold no room, with the sub-header's ⋯
-	 * (DD-220): _Duplicate_ (the stored draft, copied to a new one dated today, opened on its edit
-	 * page) and _Delete draft_, which asks once more. A failed save keeps everything typed on
-	 * screen under the banner. A save leaves for the Lists tab with the list open in its panel
-	 * (`/transactions/lists?list=<id>`); deleting the draft, for the Lists tab.
+	 * Writing a purchase list in its panel (DD-221, DD-246): the builder is a form in the list's
+	 * `DetailPanel` (`lg`), its head the list's title over its date and count, with a draft's ⋯. The
+	 * body is the cards and their amounts, the share block (Copy text, Save image: the list's
+	 * table, built from what is typed now) and the bar with _Save as draft_ (amounts optional,
+	 * DD-187) and _Mark as sent_. Saving on a day that already has a list of the same kind asks first
+	 * whether to merge into it. `new` starts from `cards` (the address's, `?list=new&cards=…`) and
+	 * tells `oncards` as cards are added and removed; `draft` reopens the stored draft `listId`, whose
+	 * own lines hold no room, with the head's ⋯ (DD-220): _Duplicate_ (the stored draft, copied to a
+	 * new one dated today, opened on its edit form) and _Delete draft_, which asks once more. A
+	 * failed save keeps everything typed on screen under the banner. After a write it tells
+	 * `onleave` where to go (`ListLeave`): the list saved (or merged into), a copy's edit form, or
+	 * away once the draft is deleted.
 	 *
-	 * The add-a-card sheet is not in the address: opening it pushes an entry with the address
-	 * unchanged, so Back closes it; moving within it changes nothing in history; closing it steps
-	 * back over its entry.
+	 * The add-a-card sheet is not in the address: opening it takes a history entry of its own
+	 * (`layer`, the panel's), so Back closes it; moving within it changes nothing in history;
+	 * closing it steps back over its entry.
 	 */
 	interface Props {
 		mode: "new" | "draft"
+		/** The stored draft a `draft` builder reopens. */
+		listId?: string | undefined
+		/** The cards a `new` builder starts with, in order; those that cannot take purchases drop. */
+		cards?: readonly string[] | undefined
 		/** Opens the store; tests pass one over an in-memory repository. */
 		open?: () => Promise<Opened>
 		/** The page's only clock reading: today's date, and when a list is marked sent. */
 		clock?: () => Date
-		/** The address bar: read once, and a new list's cards rewritten into it. */
+		/** The address bar, for the add-a-card sheet's entry in history. */
 		address?: AddressBar
-		/** Leaves after a write; `location.replace`, so Back does not reopen the list just written. */
-		navigate?: (url: string) => void
+		/** A `new` list's cards changed (the panel writes them into the address). */
+		oncards?: (cardIds: string[]) => void
+		/** Gives the add-a-card sheet an entry in history (the panel's `layer`). */
+		layer?: () => void
+		/** Where to go after a write. */
+		onleave?: (to: ListLeave) => void
+		/** ‹ before the title: back to the list's summary. None for a new list. */
+		onback?: (() => void) | undefined
+		/** ×, Escape, the backdrop or a swipe down asked to close the panel. */
+		onclose?: () => void
+		/** A field changed, so closing asks first. */
+		ontouch?: () => void
+		/** The panel's width and full width, kept across its forms. */
+		width?: number | null
+		expanded?: boolean
 		/** What this browser can do with the list's table (Copy text, Save image). */
 		share?: ShareApi
 		/** The id a new list is stored under. */
 		newId?: () => string
 	}
 
-	const {
+	let {
 		mode,
+		listId,
+		cards: startCards = [],
 		open = () => openRepository(),
 		clock = () => new Date(),
 		address = browserBar(),
-		navigate = (url: string) => location.replace(url),
+		oncards = () => {},
+		layer,
+		onleave = () => {},
+		onback,
+		onclose = () => {},
+		ontouch,
+		width = $bindable(null),
+		expanded = $bindable(false),
 		share = browserShare(),
 		newId = () => crypto.randomUUID(),
 	}: Props = $props()
 
-	/** `elsewhere` is a draft page opened on an id that is not stored, or not a draft. */
+	/** `elsewhere` is a draft builder opened on an id that is not stored, or not a draft. */
 	type View = "loading" | "amounts" | "elsewhere"
 
 	/** How the last Copy text or Save image went, kept raw so it re-translates on a switch. */
@@ -107,19 +124,18 @@
 		return t(key, params)
 	}
 
-	const search = untrack(() => address.search())
 	const now = untrack(() => today(clock()))
 	let repo: Repository | null = null
 	let data = $state.raw<MoneyData | null>(null)
 	let view = $state<View>("loading")
 	// The stored draft being edited, if any; its id is kept and its own lines hold no room.
 	let editingId = $state<string | undefined>(undefined)
-	// What a draft page found instead of a draft: nothing, or a list in another state.
+	// What a draft builder found instead of a draft: nothing, or a list in another state.
 	let elsewhere = $state.raw<PurchaseList | undefined>(undefined)
-	// The id this page saves under, fixed on the first save so a retry overwrites, not doubles.
+	// The id this builder saves under, fixed on the first save so a retry overwrites, not doubles.
 	let saveId: string | undefined
 	let cardIds = $state.raw<string[]>([])
-	// Cards a reopened draft (or this page) had that can no longer take purchases, left out.
+	// Cards a reopened draft (or this builder) had that can no longer take purchases, left out.
 	let dropped = $state.raw<string[]>([])
 	let date = $state<PlainDate>(now)
 	// What was typed, by card, one text per order.
@@ -140,13 +156,9 @@
 	let painted = $state(0)
 	/** The open add-a-card sheet, in memory only. */
 	let sheet = $state<ListSheet>(null)
-	// Whether this page pushed the entry now showing: closing the sheet then steps back, so the
+	// Whether this builder pushed the entry now showing: closing the sheet then steps back, so the
 	// list is not in history twice.
 	let pushed = false
-	const path = untrack(() => (mode === "new" ? NEW_LIST_ADDRESS : EDIT_LIST_ADDRESS))
-	/** Where a write leaves for: the list's panel on the Lists tab, or with no list the tab itself. */
-	const after = (id?: string) => (id ? listPanelAddress(id) : LISTS_ADDRESS)
-	const back = LISTS_ADDRESS
 
 	const readyCards = (from: MoneyData): Card[] =>
 		from.cards.filter((card) => isReady(card, from.groups, from.locations))
@@ -155,11 +167,11 @@
 	const start = (from: MoneyData) => {
 		const ready = new Set(readyCards(from).map((card) => card.id))
 		if (mode === "new") {
-			cardIds = unique(new URLSearchParams(search).getAll("cards")).filter((c) => ready.has(c))
+			cardIds = unique(untrack(() => [...startCards])).filter((c) => ready.has(c))
 			view = "amounts"
 			return
 		}
-		const id = listKey(search)
+		const id = untrack(() => listId)
 		const list = from.lists.find((l) => l.id === id)
 		if (list?.status !== "draft") {
 			elsewhere = list
@@ -234,15 +246,16 @@
 	// draft's cards come from the stored draft, so its address stays as it is.
 	const syncAddress = () => {
 		if (mode !== "new") return
-		address.replace(newListAddress(cardIds))
+		oncards([...cardIds])
 	}
 
 	/** Opens, moves or closes the add-a-card sheet, keeping history in step. */
 	const onSheet = (next: ListSheet) => {
 		if (next !== null && sheet === null) {
 			pushed = true
-			// The page's own entry: Back to the list must not have the router swap in a fresh page.
-			address.push(`${path}${address.search()}`, { ownPage: true })
+			// The panel's own entry: Back to the list must not have the router swap in a fresh page.
+			if (layer) layer()
+			else address.push(`${location.pathname}${address.search()}`, { ownPage: true })
 		} else if (next === null && sheet !== null && pushed) {
 			pushed = false
 			// The pop that follows closes the sheet.
@@ -415,7 +428,7 @@
 			},
 			merge ? "purchaseList.error.merge" : "purchaseList.error.save",
 		)
-		if (saved) navigate(after(landed))
+		if (saved && landed) onleave({ to: "list", id: landed })
 	}
 
 	/** The merge sheet's heading: the day that already has lists of this kind. */
@@ -452,7 +465,7 @@
 			await deleteDraftList(store, id)
 			deleted = true
 		}, "purchaseList.error.delete")
-		if (deleted) navigate(after())
+		if (deleted) onleave({ to: "lists" })
 	}
 
 	/** _Duplicate_: the stored draft (not what is typed since), copied to a new draft dated today. */
@@ -464,12 +477,12 @@
 		await page.guard(async () => {
 			copy = await duplicateStoredList(store, id, { newId, today: now })
 		}, "purchaseList.error.duplicate")
-		if (copy) navigate(listEditAddress(copy))
+		if (copy) onleave({ to: "edit", id: copy })
 	}
 
 	/**
 	 * _Merge_ (DD-220): the stored draft takes in the other drafts of its day, as the list panel's
-	 * does, then this page opens again on it. What was typed since it was stored is not part of it.
+	 * does, then this builder opens again on it. What was typed since it was stored is not part of it.
 	 */
 	const mergeStored = async () => {
 		const id = editingId
@@ -480,7 +493,7 @@
 			await mergeSameDayLists(store, id)
 			merged = true
 		}, "purchaseList.error.merge")
-		if (merged) navigate(listEditAddress(id))
+		if (merged) onleave({ to: "edit", id })
 	}
 
 	/** How many other drafts share the stored draft's day. */
@@ -489,7 +502,7 @@
 		return stored && data ? mergeCandidates(stored, data.lists).length : 0
 	})
 
-	/** A draft's ⋯ menu in the sub-header. */
+	/** A draft's ⋯ menu in the head. */
 	const menuItems = $derived.by((): MoreItem[] => {
 		void lang
 		const merge: MoreItem[] =
@@ -623,44 +636,53 @@
 	<MoreMenu items={menuItems} />
 {/snippet}
 
-{#if view === "elsewhere"}
-	<ListElsewhere list={elsewhere} {error} onretry={onRetry} />
-{:else if data && amounts && view === "amounts"}
-	<SubHeaderBar
-		title={tr(editingId ? "purchaseList.draft" : "purchaseList.new")}
-		detail={subtitle(entryCount(amounts.cards.map((card) => card.id)), date)}
-		{back}
-		actions={editingId ? menu : undefined} />
-	<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
-	{#if droppedNote}
-		<p class="note" data-dropped>{droppedNote}</p>
+<DetailPanel
+	title={tr(editingId || mode === "draft" ? "purchaseList.draft" : "purchaseList.new")}
+	detail={data && amounts && view === "amounts"
+		? subtitle(entryCount(amounts.cards.map((card) => card.id)), date)
+		: undefined}
+	actions={editingId ? menu : undefined}
+	{onback}
+	{onclose}
+	{ontouch}
+	form={mode === "draft"}
+	size="lg"
+	bind:width
+	bind:expanded>
+	{#if view === "elsewhere"}
+		<ListElsewhere list={elsewhere} {error} onretry={onRetry} />
+	{:else if data && amounts && view === "amounts"}
+		<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
+		{#if droppedNote}
+			<p class="note" data-dropped>{droppedNote}</p>
+		{/if}
+		<ListAmounts
+			cards={amounts.cards}
+			allCards={data.cards}
+			groups={data.groups}
+			owners={data.owners}
+			planned={plannedOf(data.payments)}
+			ready={amounts.rows}
+			rooms={amounts.rooms}
+			{sheet}
+			onsheet={onSheet}
+			ledgers={data.ledgers}
+			today={now}
+			{date}
+			{entries}
+			{notes}
+			{shopIds}
+			onentrychange={onEntryChange}
+			onsend={onSend}
+			ondraft={onDraft}
+			onremove={onRemove}
+			onadd={onAdd}
+			share={sendBlock}
+			side={mergeAsk} />
+	{:else}
+		<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 	{/if}
-	<ListAmounts
-		cards={amounts.cards}
-		allCards={data.cards}
-		groups={data.groups}
-		owners={data.owners}
-		planned={plannedOf(data.payments)}
-		ready={amounts.rows}
-		rooms={amounts.rooms}
-		{sheet}
-		onsheet={onSheet}
-		ledgers={data.ledgers}
-		today={now}
-		{date}
-		{entries}
-		{notes}
-		{shopIds}
-		onentrychange={onEntryChange}
-		onsend={onSend}
-		ondraft={onDraft}
-		onremove={onRemove}
-		onadd={onAdd}
-		share={sendBlock}
-		side={mergeAsk} />
-{:else}
-	<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
-{/if}
+</DetailPanel>
 
 <style>
 	/* Copy text and Save image, what they did, and the hint, above the total and Mark as sent. */
@@ -668,20 +690,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--cc-space-3);
-	}
-
-	/* On a phone Copy text and Save image share one row, each half its width. */
-	@media (max-width: 899px) {
-		.list-send .list-share {
-			display: grid;
-			grid-auto-columns: minmax(0, 1fr);
-			grid-auto-flow: column;
-			gap: var(--cc-space-2);
-		}
-
-		.list-send .list-share button {
-			justify-content: center;
-		}
 	}
 
 	/* The share block's name: the step it is, small, as a section's label. */
@@ -726,5 +734,17 @@
 	.merge-ask button {
 		justify-content: center;
 		padding-block: var(--cc-space-3);
+	}
+
+	/* Copy text and Save image share one row, each half its width. */
+	.list-send .list-share {
+		display: grid;
+		grid-auto-columns: minmax(0, 1fr);
+		grid-auto-flow: column;
+		gap: var(--cc-space-2);
+	}
+
+	.list-send .list-share button {
+		justify-content: center;
 	}
 </style>

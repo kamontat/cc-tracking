@@ -22,7 +22,7 @@
 	import { browserBar } from "#lib/ui/address-bar"
 	import { cardLine } from "#lib/ui/card-label"
 	import { groupingLabel } from "#lib/ui/group-label"
-	import { NEW_LIST_ADDRESS } from "#lib/ui/list-address"
+	import { NEW_LIST } from "#lib/ui/list-address"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
@@ -32,7 +32,7 @@
 
 	/**
 	 * The Lists tab's island (`/transactions/lists`, PRD RD-22): the search row (search, _Filter_,
-	 * the group chip and _+ Add list_ at its end, which leads to the builder), the filter chips, and
+	 * the group chip and _+ Add list_ at its end, which opens a new list's builder in the panel, `?list=new`), the filter chips, and
 	 * every purchase list in sections (DD-188). Its settings live in the address
 	 * (`?q=&f.statuses=&f.cards=&f.range=&f.from=&f.to=&by=`, RD-29), rewritten in place as they
 	 * change. A list opens in its list panel (`?list=<id>`, `ListPanel`), beside the list from 900px
@@ -71,6 +71,17 @@
 	let repo: Repository | null = null
 	let data = $state.raw<MoneyData | null>(null)
 	let view = $state.raw<ListsView>(untrack(() => readListsView(address.search())))
+	/** _+ Add list_: a new list's builder in the panel (`?list=new`, DD-246), with no cards yet. */
+	const addList = () => {
+		// The builder already open: the button closes it again (asking first about a changed list).
+		if (panel.view?.id === NEW_LIST) {
+			panel.close()
+			return
+		}
+		panel.setKey("cards", [])
+		panel.show({ kind: "list", id: NEW_LIST })
+	}
+
 	// One side panel at a time: the record's or the filter's (DD-194).
 	const side = untrack(() => new SidePanels(panel))
 	let sheetTab = $state<SheetTab>("filter")
@@ -180,16 +191,18 @@
 				placeholder={tr("tx.lists.search.placeholder")}
 				onsearch={(q: string) => setFilter({ q })}
 				onopen={(tab: SheetTab) => {
+					// The control for the tab on show closes the filter again.
+					const same = sheetTab === tab
 					sheetTab = tab
-					side.openFilter()
+					side.toggleFilter(same)
 				}}
 				count={chips.length}
 				group={groupLabel}
 				{chips}>
 				{#snippet end()}
-					<a class="btn tx-fbtn" data-variant="quiet" data-action="add-list" href={NEW_LIST_ADDRESS}>
+					<button type="button" class="tx-fbtn" data-variant="quiet" data-action="add-list" onclick={addList}>
 						<SvgIcon name="plus" />{tr("tx.lists.add")}
-					</a>
+					</button>
 				{/snippet}
 			</FilterControls>
 			<ListIndex
@@ -201,7 +214,7 @@
 				by={view.by}
 				today={now}
 				current={panel.record?.kind === "list" ? panel.record.id : null}
-				onopenlist={(list) => panel.show({ kind: "list", id: list.id })} />
+				onopenlist={(list) => panel.toggle({ kind: "list", id: list.id })} />
 			{#if side.filter}
 				{@const money = data}
 				<ListsFilter

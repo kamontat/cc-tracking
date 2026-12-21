@@ -46,6 +46,15 @@ export class SidePanels {
 		this.#asked = true
 	}
 
+	/**
+	 * The Filter button or a sort or group chip: opens the filter, or, when it shows and `same`
+	 * (the control for the tab on show), closes it as Close would.
+	 */
+	toggleFilter(same: boolean): void {
+		if (this.filter && same) this.closeFilter()
+		else this.openFilter()
+	}
+
 	/** The filter panel's Close, Escape, backdrop or apply. */
 	closeFilter(): void {
 		this.#asked = false

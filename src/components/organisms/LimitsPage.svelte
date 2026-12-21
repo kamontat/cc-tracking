@@ -179,8 +179,10 @@
 				placeholder={tr("limits.page.search")}
 				onsearch={(q: string) => change({ q })}
 				onopen={(tab: SheetTab) => {
+					// The control for the tab on show closes the filter again.
+					const same = sheetTab === tab
 					sheetTab = tab
-					side.openFilter()
+					side.toggleFilter(same)
 				}}
 				count={chips.length}
 				sort={sortLabel}
@@ -191,7 +193,7 @@
 						class="tx-fbtn"
 						data-variant="quiet"
 						data-action="add-limit"
-						onclick={() => panel.blank("limit")}>
+						onclick={() => panel.toggleBlank("limit")}>
 						<SvgIcon name="plus" />{tr("limits.page.add")}
 					</button>
 				{/snippet}
@@ -201,7 +203,7 @@
 				owners={data.money.owners}
 				empty={emptyText}
 				current={panel.record?.kind === "limit" ? panel.record.id : null}
-				onopengroup={(id: string) => panel.show({ kind: "limit", id })} />
+				onopengroup={(id: string) => panel.toggle({ kind: "limit", id })} />
 			{#if side.filter}
 				<LimitsFilter
 					tab={sheetTab}

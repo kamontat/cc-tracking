@@ -80,7 +80,7 @@ export async function mergeSameDayLists(repo: Repository, id: string, developerM
  * The list panel's _Mark as sent_ on a draft (DD-228): the stored draft goes to the spender as
  * it is, its orders with no amount dropped, sent `now`. Refused when nothing on it has an amount.
  * With `merge`, its orders join the first list already waiting on its day (the rest of that day's
- * waiting lists folded in too, as the edit page does, DD-187), written before the draft goes.
+ * waiting lists folded in too, as the builder does, DD-187), written before the draft goes.
  * Returns the id of the list that now holds the orders.
  */
 export async function sendDraftList(

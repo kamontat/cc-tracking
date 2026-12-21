@@ -202,7 +202,7 @@
 					placeholder={tr("cards.searchPlaceholder")}
 					onsearch={(q: string) => change({ q })}
 					onopen={() => {
-						side.openFilter()
+						side.toggleFilter(true)
 					}}
 					count={chips.length}
 					{chips} />

@@ -3,9 +3,9 @@ import type { Repository } from "#lib/storage/repository"
 import { mount, unmount } from "svelte"
 import { afterEach, expect, test } from "vitest"
 
-import ListEntryPage from "#components/organisms/ListEntryPage.svelte"
+import ListBuilder from "#components/organisms/ListBuilder.svelte"
 import ListPanel from "#components/organisms/ListPanel.svelte"
-import ListReplyPage from "#components/organisms/ListReplyPage.svelte"
+import ListReplyForm from "#components/organisms/ListReplyForm.svelte"
 import { InMemoryRepository } from "#lib/storage/repository"
 import { RecordPanel } from "#lib/ui/record-panel.svelte"
 import { fakeHistory } from "../../lib/ui/fake-history"
@@ -61,7 +61,7 @@ const shopsOf = async (cardId: string) =>
 	[...(await openCard(cardId)).querySelectorAll<HTMLSelectElement>('[data-field="merchant"]')].map((s) => s.value)
 
 const entryPage = (repo: Repository, mode: "new" | "draft", search: string) =>
-	setupPage(ListEntryPage, { repo, search, before: withShops, props: { mode, newId: () => "l1", share: {} } })
+	setupPage(ListBuilder, { repo, search, before: withShops, props: { mode, newId: () => "l1", share: {} } })
 
 const showPanel = async (repo: Repository, id: string) => {
 	const panel = new RecordPanel({
@@ -126,7 +126,7 @@ test("a sent line's shop shows on the panel and to the spender, and goes onto it
 	close()
 
 	// The spender sees where to buy, on the row and in the card's sheet, and the reply keeps it.
-	await setupPage(ListReplyPage, { repo, search: "?list=l1", before: withShops })
+	await setupPage(ListReplyForm, { repo, search: "?list=l1", before: withShops })
 	expect(flatText(document.querySelector('.lines > .line[data-card="A"] .what small'))).toContain("at Central · gift")
 	const sheet = await openCard("A")
 	expect(flatText(sheet.querySelector('[data-order="0"] [data-field="merchant"]'))).toBe("at Central")

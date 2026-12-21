@@ -1,9 +1,9 @@
 import { mount, unmount } from "svelte"
 import { afterEach, expect, test } from "vitest"
 
-import ListEntryPage from "#components/organisms/ListEntryPage.svelte"
+import ListBuilder from "#components/organisms/ListBuilder.svelte"
 import ListPanel from "#components/organisms/ListPanel.svelte"
-import ListReplyPage from "#components/organisms/ListReplyPage.svelte"
+import ListReplyForm from "#components/organisms/ListReplyForm.svelte"
 import { setLocale } from "#lib/i18n/index"
 import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 import { type Backup, exportBackup, importBackup, parseAnyBackup } from "#lib/storage/transfer-backup"
@@ -51,7 +51,7 @@ const restorable = (backup: Backup): string => {
 }
 
 const entryPage = (repo: Repository, mode: "new" | "draft", search: string) =>
-	setupPage(ListEntryPage, { repo, search, props: { mode, newId: () => "l1", share: {} } })
+	setupPage(ListBuilder, { repo, search, props: { mode, newId: () => "l1", share: {} } })
 
 test("a line's note goes from Enter amounts through the send and the reply into its purchase", async () => {
 	const repo = new InMemoryRepository()
@@ -75,7 +75,7 @@ test("a line's note goes from Enter amounts through the send and the reply into 
 	])
 
 	// The reply shows each note and lets it change; B is not made and moves to a draft.
-	const replyPage = await setupPage(ListReplyPage, { repo, search: "?list=l1" })
+	const replyPage = await setupPage(ListReplyForm, { repo, search: "?list=l1" })
 	;(await openCard("A")).querySelector<HTMLElement>('[data-answer="made"]')?.click()
 	await typeInto("A", "note", "diesel for the van")
 	await closeCard()
@@ -107,7 +107,7 @@ test("a line's note goes from Enter amounts through the send and the reply into 
 	stop()
 
 	// The moved draft reopens with its note, and saving it again keeps it.
-	await setupPage(ListEntryPage, {
+	await setupPage(ListBuilder, {
 		repo,
 		search: `?list=${moved?.id}`,
 		props: { mode: "draft", share: {} },

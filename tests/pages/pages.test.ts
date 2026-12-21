@@ -39,8 +39,6 @@ test("src/pages has every page", () => {
 		"settings.astro",
 		"transactions.astro",
 		"transactions/lists.astro",
-		"transactions/lists/edit.astro",
-		"transactions/lists/new.astro",
 		"transactions/trends.astro",
 	])
 })
@@ -135,8 +133,6 @@ test("each page keeps the width it asks for", async () => {
 		"settings.astro": "page",
 		"transactions.astro": "page",
 		"transactions/lists.astro": "page",
-		"transactions/lists/edit.astro": "page page--narrow",
-		"transactions/lists/new.astro": "page page--narrow",
 		"transactions/trends.astro": "page",
 	})
 })
@@ -160,8 +156,6 @@ test("each page marks its place in both navs, and none has a floating + New (it 
 		"settings.astro": "settings",
 		"transactions.astro": "transactions",
 		"transactions/lists.astro": "transactions",
-		"transactions/lists/edit.astro": "transactions",
-		"transactions/lists/new.astro": "transactions",
 		"transactions/trends.astro": "transactions",
 	})
 })
@@ -177,11 +171,11 @@ test("Cards and Limits head the page with the title and the Cards · Limits tabs
 		const links = [...(main?.querySelectorAll(".page-tabs nav a") ?? [])]
 		expect(links.map((a) => a.getAttribute("href"))).toEqual(["/cards", "/cards/limits"])
 		expect(main?.querySelector('.page-tabs nav a[aria-current="page"]')?.getAttribute("href"), page).toBe(current)
-		// The title, a divider and the tabs share one bar.
+		// The title and the tabs (which draw the divider before them) share one bar.
 		const bar = main?.querySelector(".page-tabs")
 		expect(main?.querySelector(".page-tabs h1")?.parentElement, page).toBe(bar)
 		expect(main?.querySelector(".page-tabs nav")?.parentElement, page).toBe(bar)
-		expect(bar?.querySelector(':scope > h1 + .page-tabs__divider[aria-hidden="true"] + nav'), page).not.toBeNull()
+		expect(bar?.querySelector(":scope > h1 + nav"), page).not.toBeNull()
 		// The tabs come before the island.
 		expect(main?.firstElementChild?.classList.contains("page-tabs")).toBe(true)
 	}
@@ -209,12 +203,9 @@ test("Ledger, Lists and Trends head the page with the title and the Transactions
 	}
 })
 
-test("the builder and the edit page are full pages under the Lists tab's path, with no tabs", async () => {
-	expect(await source("transactions/lists/new.astro")).toContain("<ListNewPage client:load />")
-	expect(await source("transactions/lists/edit.astro")).toContain("<ListEditPage client:load />")
-	for (const page of ["transactions/lists/new.astro", "transactions/lists/edit.astro"]) {
-		expect(parseHtml(await render(page)).querySelector(".page-tabs"), page).toBeNull()
-	}
+test("a list is written, edited and answered in its panel, so the Lists tab has no pages under it", async () => {
+	const { globSync } = await import("node:fs")
+	expect(globSync("src/pages/transactions/lists/**/*.astro")).toEqual([])
 })
 
 test("Needs you and Owed head the page with the title and Home's tabs, the one on show marked", async () => {
