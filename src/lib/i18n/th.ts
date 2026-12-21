@@ -178,6 +178,8 @@ export const th: Catalog = {
 
 	"panel.discardAsk": "ทิ้งสิ่งที่แก้ไขไว้ไหม",
 	"panel.backToRecord": "กลับไปที่ {name}",
+	"panel.resize": "ปรับความกว้างแผง",
+	"panel.fullWidth": "เต็มความกว้าง",
 	"common.reload": "โหลดใหม่",
 	"common.cancel": "ยกเลิก",
 	"common.edit": "แก้ไข",

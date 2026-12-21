@@ -250,3 +250,67 @@ test("a disabled button in the panel is dimmed, as in a sheet", async () => {
 	const style = (await readFile("src/components/molecules/DetailPanel.svelte", "utf8")).split("<style>")[1] ?? ""
 	expect(style).toMatch(/:global\(button:disabled\)\s*\{[^}]*opacity:\s*0\.55/)
 })
+
+// From 900px the column can be made wider or narrower, or take the page's whole width.
+test("a resize handle on the column's edge: arrows widen and narrow it, Home and End go to the ends", () => {
+	show()
+	const handle = $("hr.detail-panel__resize")
+	expect(handle?.getAttribute("aria-orientation")).toBe("vertical")
+	expect(handle?.getAttribute("aria-label")).toBe("Resize panel")
+	expect(handle?.tabIndex).toBe(0)
+	const before = Number(handle?.getAttribute("aria-valuenow"))
+	handle?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }))
+	flushSync()
+	expect(Number(handle?.getAttribute("aria-valuenow"))).toBeGreaterThan(before)
+	expect(document.documentElement.style.getPropertyValue("--cc-detail-panel")).toMatch(/px$/)
+	handle?.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }))
+	flushSync()
+	expect(handle?.getAttribute("aria-valuenow")).toBe(handle?.getAttribute("aria-valuemin"))
+	handle?.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }))
+	flushSync()
+	expect(handle?.getAttribute("aria-valuenow")).toBe(handle?.getAttribute("aria-valuemax"))
+})
+
+test("dragging the handle to the left widens the column; a double click puts it back", () => {
+	show()
+	const handle = $(".detail-panel__resize") as HTMLElement
+	const before = Number(handle.getAttribute("aria-valuenow"))
+	handle.dispatchEvent(new PointerEvent("pointerdown", { clientX: 900, pointerId: 1, bubbles: true }))
+	handle.dispatchEvent(new PointerEvent("pointermove", { clientX: 800, pointerId: 1, bubbles: true }))
+	handle.dispatchEvent(new PointerEvent("pointerup", { clientX: 800, pointerId: 1, bubbles: true }))
+	flushSync()
+	expect(Number(handle.getAttribute("aria-valuenow"))).toBe(before + 100)
+	handle.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
+	flushSync()
+	expect(Number(handle.getAttribute("aria-valuenow"))).toBe(before)
+	expect(document.documentElement.style.getPropertyValue("--cc-detail-panel")).toBe("")
+})
+
+test("a full-width toggle in the head before ×, remembered for the next panel", () => {
+	show()
+	const toggle = $('[data-action="expand-panel"]') as HTMLButtonElement
+	expect(toggle.getAttribute("aria-label")).toBe("Full width")
+	expect(toggle.getAttribute("aria-pressed")).toBe("false")
+	expect(toggle.nextElementSibling?.getAttribute("data-action")).toBe("close-panel")
+	toggle.click()
+	flushSync()
+	expect(toggle.getAttribute("aria-pressed")).toBe("true")
+	expect($("aside.detail-panel")?.hasAttribute("data-expanded")).toBe(true)
+	if (mounted) unmount(mounted)
+	mounted = undefined
+	show()
+	expect($("aside.detail-panel")?.hasAttribute("data-expanded")).toBe(true)
+	expect($('[data-action="expand-panel"]')?.getAttribute("aria-pressed")).toBe("true")
+})
+
+test("the column's resize and full width are desktop only; full width spans the page's content", async () => {
+	const style = (await readFile("src/components/molecules/DetailPanel.svelte", "utf8")).split("<style>")[1] ?? ""
+	const [, desktop] = style.split("@media (min-width: 900px)")
+	const phone = style.split("@media (max-width: 899px)")[1] ?? ""
+	expect(phone).toMatch(
+		/\.detail-panel__resize,\s*\.detail-panel__bar button\.detail-panel__expand\[data-variant\]\s*\{[^}]*display:\s*none/,
+	)
+	expect(desktop).toMatch(
+		/\.detail-panel\[data-expanded\]\s*\{[^}]*inset-inline-start:\s*var\(--cc-detail-column-end\)/,
+	)
+})

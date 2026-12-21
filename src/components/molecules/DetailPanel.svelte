@@ -5,6 +5,16 @@
 
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
+	import {
+		applyDetailWidth,
+		DETAIL_WIDTH,
+		detailExpanded,
+		detailWidth,
+		maxDetailWidth,
+		resetDetailWidth,
+		saveDetailExpanded,
+		saveDetailWidth,
+	} from "#lib/ui/detail-width"
 
 	/**
 	 * The detail panel (PRD RD-23, DD-196) around whatever record or form is passed in: from 900px a
@@ -21,6 +31,11 @@
 	 * opens, and again when its head changes and takes the focused button with it. Every head button
 	 * is one size. With `form` (a form is open) the sheet keeps its height and the body slides in from
 	 * the side; ‹ back slides the record in again.
+	 *
+	 * From 900px the column's start edge is a handle (a focusable separator) that drags it wider
+	 * or narrower (arrows step it, Home and End go to the ends, a double click puts it back), and
+	 * a toggle before × lets it take the page's whole width. Both are remembered in this browser
+	 * (`#lib/ui/detail-width`), so the next panel opens the same.
 	 */
 	interface Props {
 		/** The record's name, or the form's; it names the panel. */
@@ -53,13 +68,69 @@
 	const titleId = `${uid}-title`
 
 	let lang = $state(getLocale())
-	const tr = (key: "common.close" | "common.back") => {
+	const tr = (key: "common.close" | "common.back" | "panel.resize" | "panel.fullWidth") => {
 		void lang
 		return t(key)
 	}
 
 	let aside: HTMLElement | undefined = $state()
 	let swipeFrom: number | null = null
+
+	/** The screen's width, which bounds how wide the column may go. */
+	let viewport = $state(globalThis.innerWidth || 1280)
+	/** The column's width as the reader set it, or the token's until they do. */
+	let width = $state(detailWidth() ?? DETAIL_WIDTH.fallback)
+	let expanded = $state(detailExpanded())
+	const widest = $derived(maxDetailWidth(viewport))
+	const shown = $derived(Math.min(Math.max(width, DETAIL_WIDTH.min), widest))
+
+	const resize = (to: number) => {
+		width = saveDetailWidth(to, viewport)
+	}
+
+	const onResizeKey = (event: KeyboardEvent) => {
+		const to =
+			event.key === "ArrowLeft"
+				? shown + DETAIL_WIDTH.step
+				: event.key === "ArrowRight"
+					? shown - DETAIL_WIDTH.step
+					: event.key === "Home"
+						? DETAIL_WIDTH.min
+						: event.key === "End"
+							? widest
+							: undefined
+		if (to === undefined) return
+		event.preventDefault()
+		resize(to)
+	}
+
+	/** Where a drag started: the pointer's x and the column's width then. */
+	let dragFrom: { x: number; width: number } | null = null
+
+	const onResizeDown = (event: PointerEvent) => {
+		event.preventDefault()
+		dragFrom = { x: event.clientX, width: shown }
+		;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
+	}
+
+	// The column sits at the screen's right, so a drag to the left widens it.
+	const onResizeMove = (event: PointerEvent) => {
+		if (dragFrom) resize(dragFrom.width + dragFrom.x - event.clientX)
+	}
+
+	const onResizeUp = () => {
+		dragFrom = null
+	}
+
+	const onResizeReset = () => {
+		resetDetailWidth()
+		width = DETAIL_WIDTH.fallback
+	}
+
+	const toggleExpanded = () => {
+		expanded = !expanded
+		saveDetailExpanded(expanded)
+	}
 
 	/** Which way the body last slid: in as a form opens, out as it goes. None while it opens. */
 	let slide = $state<"in" | "out" | undefined>()
@@ -126,10 +197,16 @@
 		// Whatever had focus as the panel opened (the tile tapped), to hand it back as it closes.
 		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
 		aside?.focus({ preventScroll: true })
+		applyDetailWidth()
+		const onViewport = () => {
+			viewport = globalThis.innerWidth
+		}
 		document.addEventListener("keydown", onKey)
+		globalThis.addEventListener("resize", onViewport)
 		return () => {
 			unsubscribe()
 			document.removeEventListener("keydown", onKey)
+			globalThis.removeEventListener("resize", onViewport)
 			if (opener?.isConnected) opener.focus({ preventScroll: true })
 		}
 	})
@@ -142,7 +219,27 @@
 	class="detail-panel"
 	aria-labelledby={titleId}
 	tabindex="-1"
+	data-expanded={expanded || undefined}
 	{@attach listen({ input: onTouch, change: onTouch, click: onTouch })}>
+	<!-- The window-splitter pattern: a focusable separator (an `<hr>`) whose arrows are its keyboard
+	     twin. ARIA counts a separator with a value as a control, which Svelte's check does not know. -->
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+	<hr
+		class="detail-panel__resize"
+		aria-orientation="vertical"
+		aria-label={tr("panel.resize")}
+		aria-valuemin={DETAIL_WIDTH.min}
+		aria-valuemax={widest}
+		aria-valuenow={shown}
+		tabindex="0"
+		{@attach listen({
+			keydown: onResizeKey,
+			pointerdown: onResizeDown,
+			pointermove: onResizeMove,
+			pointerup: onResizeUp,
+			pointercancel: onResizeUp,
+			dblclick: onResizeReset,
+		})}>
 	<div class="detail-panel__head" {@attach listen({ pointerdown: onPointerDown, pointerup: onPointerUp })}>
 		<span class="detail-panel__grab" aria-hidden="true"></span>
 		<div class="detail-panel__bar">
@@ -167,6 +264,16 @@
 			{#if actions}
 				<div class="detail-panel__actions">{@render actions()}</div>
 			{/if}
+			<button
+				type="button"
+				class="detail-panel__icon detail-panel__expand"
+				data-variant="quiet"
+				data-action="expand-panel"
+				aria-label={tr("panel.fullWidth")}
+				aria-pressed={expanded}
+				onclick={toggleExpanded}>
+				<SvgIcon name={expanded ? "collapse" : "expand"} />
+			</button>
 			<button
 				type="button"
 				class="detail-panel__icon"
@@ -352,6 +459,47 @@
 		}
 
 		.detail-panel__grab {
+			display: none;
+		}
+
+		/* Full width: the column spans the page's content, edge to edge, over the list. */
+		.detail-panel[data-expanded] {
+			inset-inline-start: var(--cc-detail-column-end);
+			inline-size: auto;
+		}
+
+		/* A strip along the column's start edge; it shows the accent while held or focused. */
+		.detail-panel__resize {
+			position: absolute;
+			inset-block: 0;
+			inset-inline-start: 0;
+			z-index: 1;
+			display: block;
+			inline-size: var(--cc-space-2);
+			block-size: auto;
+			margin: 0;
+			border: 0;
+			cursor: col-resize;
+			touch-action: none;
+			outline: none;
+		}
+
+		.detail-panel__resize:hover,
+		.detail-panel__resize:focus-visible,
+		.detail-panel__resize:active {
+			background: var(--cc-accent);
+		}
+
+		.detail-panel[data-expanded] .detail-panel__resize {
+			display: none;
+		}
+	}
+
+	/* The column's resize and full width are a desktop's; a phone's sheet takes the width already.
+	   The toggle's selector outranks the head's `button[data-variant]` rule above. */
+	@media (max-width: 899px) {
+		.detail-panel__resize,
+		.detail-panel__bar button.detail-panel__expand[data-variant] {
 			display: none;
 		}
 	}

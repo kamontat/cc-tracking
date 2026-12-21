@@ -169,6 +169,8 @@ export const en = {
 
 	"panel.discardAsk": "Discard your changes?",
 	"panel.backToRecord": "Back to {name}",
+	"panel.resize": "Resize panel",
+	"panel.fullWidth": "Full width",
 	"common.reload": "Reload",
 	"common.cancel": "Cancel",
 	"common.edit": "Edit",

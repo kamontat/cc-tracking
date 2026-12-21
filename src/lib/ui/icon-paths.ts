@@ -14,6 +14,9 @@ export const ICON_PATHS = {
 	clock: `<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>`,
 	alert: `<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>`,
 	back: `<path d="m15 18-6-6 6-6"/>`,
+	// Lucide's `maximize-2` and `minimize-2`: the detail panel's full-width toggle, off and on.
+	expand: `<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>`,
+	collapse: `<path d="m14 10 7-7"/><path d="M20 10h-6V4"/><path d="m3 21 7-7"/><path d="M4 14h6v6"/>`,
 	// Lucide's `chevron-down`: a row that opens in place (turned up once open).
 	chevron: `<path d="m6 9 6 6 6-6"/>`,
 	check: `<path d="M20 6 9 17l-5-5"/>`,
