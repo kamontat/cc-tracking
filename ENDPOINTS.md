@@ -100,62 +100,43 @@ its _Open list_ links to `/transactions/lists?list=<id>`. Example:
 
 Every purchase list, in sections (DD-188).
 
-| Key          | Values                                          | Default  | Notes                                                                                             |
-| ------------ | ----------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------- |
-| `q`          | any text                                        | empty    | Search: a line's card id, name, last 4 or note.                                                   |
-| `f.statuses` | `draft`, `sent`, `saved` (repeated)             | any      | Status.                                                                                           |
-| `f.cards`    | card id (repeated)                              | any      | A list with any of them on a line.                                                                |
-| `f.range`    | `today`, `week`, `month`, `lastMonth`, `custom` | none     | Date preset, on the list's date.                                                                  |
-| `f.from`     | `YYYY-MM-DD`                                    | none     | Range start, on the list's date; an invalid date is dropped.                                      |
-| `f.to`       | `YYYY-MM-DD`                                    | none     | Range end, on the list's date; an invalid date is dropped.                                        |
-| `by`         | `status`, `month`, `none`                       | `status` | Sections: drafts, waiting and saved by date; each month, newest first; or every list in one.      |
-| `list`       | list id                                         | none     | Opens the list's panel. An empty id or a list not stored opens nothing, and the key is taken out. |
-| `card`       | card id                                         | none     | Opens the card's panel (a list's line), as on `/cards`; wins over `list`.                         |
+| Key          | Values                                          | Default  | Notes                                                                                                                                              |
+| ------------ | ----------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `q`          | any text                                        | empty    | Search: a line's card id, name, last 4 or note.                                                                                                    |
+| `f.statuses` | `draft`, `sent`, `saved` (repeated)             | any      | Status.                                                                                                                                            |
+| `f.cards`    | card id (repeated)                              | any      | A list with any of them on a line.                                                                                                                 |
+| `f.range`    | `today`, `week`, `month`, `lastMonth`, `custom` | none     | Date preset, on the list's date.                                                                                                                   |
+| `f.from`     | `YYYY-MM-DD`                                    | none     | Range start, on the list's date; an invalid date is dropped.                                                                                       |
+| `f.to`       | `YYYY-MM-DD`                                    | none     | Range end, on the list's date; an invalid date is dropped.                                                                                         |
+| `by`         | `status`, `month`, `none`                       | `status` | Sections: drafts, waiting and saved by date; each month, newest first; or every list in one.                                                       |
+| `list`       | list id, or `new`                               | none     | Opens the list's panel; `new` opens a new list's builder there (DD-245). An empty id or a list not stored opens nothing, and the key is taken out. |
+| `cards`      | card id (repeated)                              | none     | With `list=new`: the cards on the new list, in order, each once; cards that cannot take purchases are dropped.                                     |
+| `card`       | card id                                         | none     | Opens the card's panel (a list's line), as on `/cards`; wins over `list`.                                                                          |
 
 Search, filter and grouping changes rewrite the address (`replaceState`), keeping the open record.
 A row opens its list's panel the way a tile does on `/cards` (push from nothing, rewrite when one
 is open). A line in the list panel opens its card's panel a step deeper (pushes `?card=<id>` in
-place of `list`, so Back returns to the list). The panel's _Edit_ (a draft) and _Record reply_
-(a waiting list) go to `/transactions/lists/edit?list=<id>`; _Confirm_ and the ⋯ menu's _Merge_
-write in place; the ⋯ menu's _Duplicate_ (a new draft) and _Move back to draft_ go (`location.assign`,
-so Back returns to the panel) to `/transactions/lists/edit?list=<id>` of the draft they leave; its
-_Delete draft_ and _Cancel list_ close the panel (DD-220). _+ Add list_ (at the end of the search row) goes to
-`/transactions/lists/new`. Example: `/transactions/lists?f.statuses=draft&by=month&list=<id>`.
+place of `list`, so Back returns to the list). Writing, editing and answering a list happen in its
+panel (DD-245): the panel's _Edit_ (a draft) opens the builder and _Record reply_ (a waiting list)
+the reply, each a form over the list's summary that pushes an entry with the address unchanged, so
+Back and ‹ return to the summary; _Confirm_ and the ⋯ menu's _Merge_ write in place; the ⋯ menu's
+_Duplicate_ (a new draft) and _Move back to draft_ open that draft straight on its edit form; its
+_Delete draft_ and _Cancel list_ close the panel (DD-220). A save shows the list saved (or the one it
+merged into) in the panel, the form's entry stepped back over.
 
-### `/transactions/lists/new`
+_+ Add list_ (at the end of the search row) opens a new list's builder in place: `list=new`, pushed
+from nothing or rewritten over an open panel, with any old `cards` taken out. A card's _Use on a
+list_ leads to `/transactions/lists?list=new&cards=<id>`. Adding or removing a card rewrites `cards`
+in place, never pushing, so a reload keeps them (nothing is stored until _Save as draft_). Saving
+writes the new list's `?list=<id>` over the builder's entry, `cards` gone, so Back does not reopen
+the builder. The add-a-card sheet (and the reply's card sheet) is not in the address: opening it
+pushes an entry with the address unchanged, so Back closes it and the form stays as typed; picking
+a card, _All cards_ and the card before or after change nothing in history; _Add to list_,
+_Remove from list_, _Done_ and Close step back over its entry.
 
-The builder, a full page (DD-195): a new list, empty or holding the cards named. Reached from
-_+ Add list_ on the Lists tab and a card's _Use on a list_ (`/transactions/lists/new?cards=<id>`).
-
-| Key     | Values             | Notes                                                                                         |
-| ------- | ------------------ | --------------------------------------------------------------------------------------------- |
-| `cards` | card id (repeated) | The cards on the new list, in order, each once; cards that cannot take purchases are dropped. |
-
-Adding or removing a card rewrites `cards` in place, never pushing, so a reload keeps them (nothing
-is stored until _Save as draft_). The add-a-card sheet is not in the address: opening it pushes an
-entry with the address unchanged, so Back closes it; picking a card, _All cards_ and the card before
-or after change nothing in history; _Add to list_, _Remove from list_, _Done_ and Close step back over
-its entry. A save leaves with `location.replace` for `/transactions/lists?list=<id>`, the list just
-written (or the one it merged into) open in its panel, so Back does not reopen the builder.
-
-- `/transactions/lists/new` -- an empty new list.
-- `/transactions/lists/new?cards=12.3&cards=7` -- a new list holding those cards.
-
-### `/transactions/lists/edit`
-
-| Key    | Values            | Notes                                                                                                                                         |
-| ------ | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list` | list id, required | The builder on a draft, the spender's reply on a waiting list; a saved list or an unknown id says so and links to its panel or the Lists tab. |
-
-The add-a-card sheet works as on `/transactions/lists/new`; a draft's cards come from the stored
-draft, so the address stays as it is. There is no review step (DD-221). A save leaves for
-`/transactions/lists?list=<id>`; deleting the draft or cancelling the waiting list, for
-`/transactions/lists`; the sub-header ⋯'s _Duplicate_, for the copy's
-`/transactions/lists/edit?list=<id>`; a waiting list's _Move back to draft_, for this same address,
-now the builder (each with `location.replace`). ‹ leads to the Lists tab.
-The reply's card sheet is not in the address either: opening a card's row pushes an entry with
-the address unchanged, so Back closes it; the card before or after changes nothing in history;
-_Done_ and Close step back over its entry.
+- `/transactions/lists?list=new` -- an empty new list.
+- `/transactions/lists?list=new&cards=12.3&cards=7` -- a new list holding those cards.
+- `/transactions/lists?f.statuses=draft&by=month&list=<id>` -- drafts by month, one open in its panel.
 
 ### `/transactions/trends`
 

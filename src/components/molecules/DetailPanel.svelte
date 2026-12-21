@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	/** Which open panel set `--cc-detail-panel` on `<html>` last (one at a time, RD-23). */
+	const widthOwner: { current: symbol | null } = { current: null }
+</script>
+
 <script lang="ts">
 	import type { Snippet } from "svelte"
 
@@ -59,10 +64,17 @@
 		form?: boolean | undefined
 		/** How wide the column opens from 900px: `sm` a filter, `md` a record, `lg` a list. */
 		size?: DetailSize | undefined
+		/**
+		 * The width the reader dragged the column to (null: the kind's). Bindable, so a panel that
+		 * swaps one `DetailPanel` for another (a list and its forms) keeps it.
+		 */
+		width?: number | null
+		/** Whether the column takes the screen's full width; bindable, as `width`. */
+		expanded?: boolean
 		children: Snippet
 	}
 
-	const {
+	let {
 		title,
 		detail,
 		lead,
@@ -73,6 +85,8 @@
 		ontouch,
 		form = false,
 		size = "md",
+		width = $bindable(null),
+		expanded = $bindable(false),
 		children,
 	}: Props = $props()
 
@@ -96,17 +110,15 @@
 	/** The page's root font size, which turns the kind's rem width into pixels. */
 	let rootPx = $state(16)
 	/** The width the reader dragged the column to; none until they do, so the kind's width holds. */
-	let width = $state<number | null>(null)
-	let expanded = $state(false)
 	const widest = $derived(maxDetailWidth(viewport))
 	const shown = $derived(clampDetailWidth(width ?? detailSizeWidth(size, rootPx), viewport))
-	/** What the page reads as `--cc-detail-panel`: the kind's token, or the dragged width. */
 	/** Each kind's width token, named in full so the tokens' check finds them. */
 	const SIZE_TOKENS: Record<DetailSize, string> = {
 		sm: "var(--cc-detail-panel-sm)",
 		md: "var(--cc-detail-panel-md)",
 		lg: "var(--cc-detail-panel-lg)",
 	}
+	/** What the page reads as `--cc-detail-panel`: the kind's token, or the dragged width. */
 	const cssWidth = $derived(width === null ? SIZE_TOKENS[size] : `${width}px`)
 
 	const resize = (to: number) => {
@@ -114,12 +126,16 @@
 	}
 
 	// The column's width lives on `<html>`, so the page beside it (app.css) makes the same room.
+	// The panel that set it last owns it: one swapped in before another goes keeps its own.
+	const me = Symbol("detail-panel")
 	$effect(() => {
 		const root = document.documentElement.style
-		const value = cssWidth
-		root.setProperty("--cc-detail-panel", value)
+		root.setProperty("--cc-detail-panel", cssWidth)
+		widthOwner.current = me
 		return () => {
-			if (root.getPropertyValue("--cc-detail-panel") === value) root.removeProperty("--cc-detail-panel")
+			if (widthOwner.current !== me) return
+			root.removeProperty("--cc-detail-panel")
+			widthOwner.current = null
 		}
 	})
 

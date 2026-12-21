@@ -298,7 +298,8 @@ test("a list's row opens its panel over Home, pushing ?list=; Back closes it", a
 	expect(history.now()).toBe("/?list=d1")
 	expect($(".panel-layout")?.hasAttribute("data-panel")).toBe(true)
 	expect($('[data-row="list:d1"] .a-hit')?.getAttribute("aria-current")).toBe("true")
-	expect($('.detail-panel [data-action="edit"]')?.getAttribute("href")).toBe("/transactions/lists/edit?list=d1")
+	// Its Edit opens the builder in the same panel, over Home (DD-245).
+	expect($('.detail-panel [data-action="edit"]')?.localName).toBe("button")
 	history.userBack()
 	await settle()
 	expect(history.now()).toBe("/")

@@ -109,7 +109,6 @@ const show = async (repo: InMemoryRepository, start: string, share?: ShareApi) =
 	const panel = new RecordPanel({ address: history.bar, path: "/transactions/lists", kinds: ["card", "list"] })
 	stop = panel.start()
 	let changes = 0
-	const went: string[] = []
 	mounted = mount(ListPanel, {
 		target: document.body,
 		props: {
@@ -119,15 +118,12 @@ const show = async (repo: InMemoryRepository, start: string, share?: ShareApi) =
 			onchange: () => {
 				changes++
 			},
-			navigate: (url: string) => {
-				went.push(url)
-			},
 			newId: () => "copy1",
 			share: share ?? recordingShare(calls),
 		},
 	})
 	await settle()
-	return { history, panel, changes: () => changes, went, calls }
+	return { history, panel, changes: () => changes, calls }
 }
 
 const press = async (selector: string) => {
@@ -171,10 +167,9 @@ test("a draft: its date, status and cards in the head; its lines and total; Edit
 	expect(text($(".list-total"))).toBe("Total ฿1,000.00")
 	expect(actions()).toEqual(["send-list", "edit"])
 	expect($('[data-action="send-list"]')?.hasAttribute("data-variant")).toBe(false)
-	const go = $<HTMLAnchorElement>('[data-action="edit"]')
-	expect(go?.localName).toBe("a")
+	const go = $('[data-action="edit"]')
+	expect(go?.localName).toBe("button")
 	expect(text(go)).toBe("Edit list")
-	expect(go?.getAttribute("href")).toBe("/transactions/lists/edit?list=d1")
 	expect(go?.getAttribute("data-variant")).toBe("quiet")
 	await openMenu()
 	expect(menu()).toEqual(["duplicate", "delete-draft"])
@@ -296,14 +291,14 @@ describe("Mark as sent on a draft", () => {
 	})
 })
 
-test("a waiting list offers a two-step All bought (primary) and Record reply at the edit page (quiet)", async () => {
+test("a waiting list offers a two-step All bought (primary) and Record reply (quiet)", async () => {
 	const repo = await stocked()
 	const { changes } = await show(repo, "/transactions/lists?list=w1")
 	expect(detail()).toBe("Waiting for the spender · 1 card")
 	expect(actions()).toEqual(["confirm-list", "record-reply"])
 	expect($('[data-action="confirm-list"]')?.hasAttribute("data-variant")).toBe(false)
 	const modify = $('[data-action="record-reply"]')
-	expect(modify?.getAttribute("href")).toBe("/transactions/lists/edit?list=w1")
+	expect(modify?.localName).toBe("button")
 	expect(modify?.textContent?.trim()).toBe("Record reply")
 	expect(modify?.getAttribute("data-variant")).toBe("quiet")
 	expect(text($('[data-action="confirm-list"]'))).toBe("All bought")
@@ -532,9 +527,9 @@ test("Merge joins the other same-day lists of its status, a filtered-out one inc
 	expect(menu()).toEqual(["duplicate", "to-draft", "cancel-list"])
 })
 
-test("Duplicate writes a draft copy dated today and opens it on the edit page", async () => {
+test("Duplicate writes a draft copy dated today and opens it on its edit form", async () => {
 	const repo = await stocked()
-	const { changes, went } = await show(repo, "/transactions/lists?list=s1")
+	const { changes, panel } = await show(repo, "/transactions/lists?list=s1")
 	await openMenu()
 	await press('.more-menu [data-action="duplicate"]')
 	const copy = (await repo.listPurchaseLists()).find((l) => l.id === "copy1")
@@ -548,18 +543,20 @@ test("Duplicate writes a draft copy dated today and opens it on the edit page", 
 		],
 	})
 	expect(changes()).toBe(1)
-	expect(went).toEqual(["/transactions/lists/edit?list=copy1"])
+	expect(panel.view).toEqual({ kind: "list", id: "copy1", form: { name: "edit" } })
+	await settle()
+	expect(title()).toBe("Draft list")
 })
 
-test("Move back to draft makes a waiting list a draft and opens it on the edit page", async () => {
+test("Move back to draft makes a waiting list a draft and opens it on its edit form", async () => {
 	const repo = await stocked()
-	const { went } = await show(repo, "/transactions/lists?list=w1")
+	const { panel } = await show(repo, "/transactions/lists?list=w1")
 	await openMenu()
 	await press('.more-menu [data-action="to-draft"]')
 	const stored = (await repo.listPurchaseLists()).find((l) => l.id === "w1")
 	expect(stored?.status).toBe("draft")
 	expect(stored?.sentAt).toBeUndefined()
-	expect(went).toEqual(["/transactions/lists/edit?list=w1"])
+	expect(panel.view).toEqual({ kind: "list", id: "w1", form: { name: "edit" } })
 })
 
 test("Cancel list asks once more, then deletes the waiting list and closes the panel", async () => {
@@ -593,4 +590,85 @@ test("reads in Thai", async () => {
 	expect(title()).toContain("ใบรายการวันที่")
 	expect(detail()).toContain("ฉบับร่าง")
 	expect(text($(".list-total"))).toContain("รวม")
+})
+
+// Writing, editing and answering a list happen in its panel (DD-245).
+describe("the list's forms, in its panel", () => {
+	const typeAmount = async (cardId: string, amount: string) => {
+		$(`.lines > .line[data-card="${cardId}"]`)?.click()
+		await settle()
+		const input = $<HTMLInputElement>(`dialog .card-step[data-card="${cardId}"] [data-field="amount"]`)
+		if (!input) throw new Error(`no amount for ${cardId}`)
+		input.value = amount
+		input.dispatchEvent(new Event("input", { bubbles: true }))
+		await settle()
+		await press('dialog [data-action="done"]')
+	}
+
+	test("Edit opens the builder in the same panel, at the width the reader dragged it to; ‹ returns", async () => {
+		const { panel } = await show(await stocked(), "/transactions/lists?list=d1")
+		$(".detail-panel__resize")?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }))
+		flushSync()
+		const dragged = document.documentElement.style.getPropertyValue("--cc-detail-panel")
+		expect(dragged).toMatch(/px$/)
+		await press('[data-action="edit"]')
+		expect(panel.view).toEqual({ kind: "list", id: "d1", form: { name: "edit" } })
+		expect(title()).toBe("Draft list")
+		expect($$(".lines > .line[data-card]").map((el) => el.getAttribute("data-card"))).toEqual(["7", "12.3"])
+		expect(document.documentElement.style.getPropertyValue("--cc-detail-panel")).toBe(dragged)
+		await press('[data-action="panel-back"]')
+		expect(panel.view).toEqual({ kind: "list", id: "d1", form: null })
+		expect(title()).toBe("List for Sat, 31 Oct 2026")
+	})
+
+	test("saving an edit writes the draft and steps back to its summary", async () => {
+		const repo = await stocked()
+		const { panel, changes } = await show(repo, "/transactions/lists?list=d1")
+		await press('[data-action="edit"]')
+		await typeAmount("12.3", "50")
+		expect(panel.dirty).toBe(true)
+		await press('[data-action="save-draft"]')
+		expect(panel.view).toEqual({ kind: "list", id: "d1", form: null })
+		expect(panel.dirty).toBe(false)
+		expect(changes()).toBe(1)
+		const saved = (await repo.listPurchaseLists()).find((l) => l.id === "d1")
+		expect(saved?.lines.map((line) => line.amount)).toEqual([1_000_00, 50_00])
+	})
+
+	test("Record reply opens the reply in the same panel", async () => {
+		const { panel } = await show(await stocked(), "/transactions/lists?list=w1")
+		await press('[data-action="record-reply"]')
+		expect(panel.view).toEqual({ kind: "list", id: "w1", form: { name: "reply" } })
+		expect(title()).toBe("Spender's reply")
+		expect($$(".lines .line[data-card]")).toHaveLength(1)
+	})
+
+	test("`list=new` is a new list's builder, its cards the address's; saving writes it and shows it", async () => {
+		const repo = await stocked([])
+		const { panel, history, changes } = await show(repo, "/transactions/lists?list=new&cards=7")
+		expect(panel.view).toEqual({ kind: "list", id: "new", form: null })
+		expect(title()).toBe("New purchase list")
+		expect($$(".lines > .line[data-card]").map((el) => el.getAttribute("data-card"))).toEqual(["7"])
+		await typeAmount("7", "125")
+		await press('[data-action="save-draft"]')
+		expect(await repo.listPurchaseLists()).toHaveLength(1)
+		expect(history.now()).toBe("/transactions/lists?list=copy1")
+		expect(panel.view).toEqual({ kind: "list", id: "copy1", form: null })
+		expect(changes()).toBe(1)
+		await settle()
+		expect(title()).toBe("List for Sat, 31 Oct 2026")
+	})
+
+	test("the add-a-card sheet takes the panel's own entry: Back closes it, the builder stays", async () => {
+		const { panel, history } = await show(await stocked(), "/transactions/lists?list=d1")
+		await press('[data-action="edit"]')
+		const form = panel.view
+		await press('[data-action="add-card"]')
+		expect($("dialog")).not.toBeNull()
+		history.userBack()
+		await settle()
+		expect($("dialog")).toBeNull()
+		expect(panel.view).toBe(form)
+		expect(title()).toBe("Draft list")
+	})
 })

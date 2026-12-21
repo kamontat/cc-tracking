@@ -607,7 +607,7 @@ test("Upcoming rows open in place: a waiting list with Confirm and Modify, a pla
 	])
 	expect(sentence(root)).toBe("Sent 30 Oct. Confirm saves every line as made.")
 	const reply = shown(root)?.querySelector("[data-action=record-reply]")
-	expect(reply?.getAttribute("href")).toBe("/transactions/lists/edit?list=w1")
+	expect(reply?.getAttribute("href")).toBe("/transactions/lists?list=w1")
 	expect(reply?.textContent?.trim()).toBe("Record reply")
 	expect(reply?.getAttribute("data-variant")).toBe("quiet")
 	expect(text(shown(root) as HTMLElement, "[data-action=confirm-list]")).toBe("All bought")

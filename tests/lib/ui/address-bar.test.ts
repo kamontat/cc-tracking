@@ -36,7 +36,7 @@ test("a pop listener runs on popstate until it is removed", () => {
 })
 
 test("an own-page entry hides the page's own entry from the router until Back returns to it", () => {
-	history.replaceState({ index: 3 }, "", "/transactions/lists/new?cards=A")
+	history.replaceState({ index: 3 }, "", "/transactions/lists?list=new&cards=A")
 	const bar = browserBar()
 	// The client router ignores a pop onto an entry with no state, as Astro's does.
 	const routed: unknown[] = []
@@ -54,10 +54,10 @@ test("an own-page entry hides the page's own entry from the router until Back re
 		{ ownPage: true },
 	)
 	try {
-		bar.push("/transactions/lists/new?cards=A", { ownPage: true })
+		bar.push("/transactions/lists?list=new&cards=A", { ownPage: true })
 		expect(history.state).toBeNull()
 		// Back onto the page's own entry, which the push left with no state.
-		history.replaceState(null, "", "/transactions/lists/new?cards=A")
+		history.replaceState(null, "", "/transactions/lists?list=new&cards=A")
 		dispatchEvent(new PopStateEvent("popstate", { state: null }))
 		expect(routed).toEqual([])
 		expect(pops).toBe(1)

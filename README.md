@@ -63,21 +63,21 @@ Every address and query key is listed in [`ENDPOINTS.md`](ENDPOINTS.md).
   every purchase list; a list opens in its panel (`?list=<id>`) with its lines,
   _Continue_ or _Record reply_, _Merge_, _Delete_ or _Confirm_, and _+ Add list_
   starts a new one.
-- `/transactions/lists/new?cards=<id>` (once per card) — a new purchase list:
-  each card's amounts in its add-a-card sheet, with warnings that never block
-  (over the group's room, with _Lower to_ the room left; room held by lists
-  waiting for the spender; a shared limit; an overdue bill; the close date; a date
-  that has passed). _Review_ shows the dated table with _Copy text_ and _Save
-  image_ (on a phone that can share files, the image goes to the share sheet;
-  elsewhere it downloads), then _Mark as sent_; _Save as draft_ keeps it for
-  later. A save opens the list in its panel on the _Lists_ tab.
-- `/transactions/lists/edit?list=<list id>` — a draft in the same builder (any
-  card that can no longer take purchases is named and left out, and _Delete
-  draft_ deletes it at once), or the spender's reply to a waiting list: mark each
-  line _Made_ or _Not made_, correct the real amount, optionally move the
-  not-made lines to a draft for the next day, and save. _Cancel list_ deletes the
-  waiting list at once, so it stops holding room; nothing is bought. A saved list
-  has no edit page: it says so and links to its panel.
+- `/transactions/lists?list=new&cards=<id>` (once per card) — a new purchase
+  list, written in its panel beside the Lists tab: each card's amounts in its
+  add-a-card sheet, with warnings that never block (over the group's room, with
+  _Lower to_ the room left; room held by lists waiting for the spender; a shared
+  limit; an overdue bill; the close date; a date that has passed). _Copy text_
+  and _Save image_ share the dated table (on a phone that can share files, the
+  image goes to the share sheet; elsewhere it downloads), then _Mark as sent_;
+  _Save as draft_ keeps it for later. A save shows the list in its panel.
+- A list's panel (`/transactions/lists?list=<list id>`) opens a draft's _Edit
+  list_ in the same builder (any card that can no longer take purchases is named
+  and left out, and _Delete draft_ deletes it at once), or a waiting list's
+  _Record reply_: mark each line _Made_ or _Not made_, correct the real amount,
+  optionally move the not-made lines to a draft for the next day, and save.
+  _Cancel list_ deletes the waiting list at once, so it stops holding room;
+  nothing is bought. The panel can be dragged wider or spread to the full width.
 - `/cards` and `/cards/limits` — Cards' two tabs, _Cards_ and _Limits_, one at a
   time on every screen. The cards are searchable, filterable and sortable, and a
   card opens in its panel
@@ -183,8 +183,8 @@ Everything lives in this browser's `localStorage`, under keys shaped like
 `cc:card:<id>`, `cc:purchase:<cardId>:<date>:<uuid>`, `cc:limitgroup:<id>`,
 `cc:cardpayment:<cardId>:<id>`, `cc:statementdates:<cardId>:<period>`,
 `cc:location:<id>`, `cc:owner:<id>` and `cc:list:<id>` (a purchase list, with its lines and status;
-`/transactions/lists/edit?list=<id>` works on a draft or a waiting list, and
-`/transactions/lists?list=<id>` shows any list in its panel). One-off
+`/transactions/lists?list=<id>` shows any list in its panel, where a draft is
+edited and a waiting list answered). One-off
 markers and notices from data checks at load sit under `cc:migration:*`, and which
 panels are folded under `cc:panel:*`. A purchase saved from a spender's reply takes
 the id `<list id>-<n>` instead of a uuid, and a draft moved from it `<list id>-<n>`

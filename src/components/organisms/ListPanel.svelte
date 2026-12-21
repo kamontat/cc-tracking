@@ -2,6 +2,7 @@
 	import type { Card, Purchase, PurchaseList } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
+	import type { ListLeave } from "#lib/ui/list-address"
 	import type { ShareApi } from "#lib/ui/list-share"
 	import type { MoneyData } from "#lib/ui/money-data"
 	import type { MoreItem } from "#lib/ui/more-menu"
@@ -17,6 +18,8 @@
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
 	import TwoStepButtons from "#components/molecules/TwoStepButtons.svelte"
+	import ListBuilder from "#components/organisms/ListBuilder.svelte"
+	import ListReplyForm from "#components/organisms/ListReplyForm.svelte"
 	import { shopName } from "#lib/domain/annual-fee"
 	import { displayDate, headerDate, today } from "#lib/domain/date"
 	import { formatAmount } from "#lib/domain/money"
@@ -25,7 +28,7 @@
 	import { messageOf } from "#lib/i18n/error"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { cardName, groupColor } from "#lib/ui/card-label"
-	import { listEditAddress } from "#lib/ui/list-address"
+	import { NEW_LIST } from "#lib/ui/list-address"
 	import { browserShare, imageName, shareTable, shareText } from "#lib/ui/list-share"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { OpenRows } from "#lib/ui/open-row.svelte"
@@ -50,11 +53,13 @@
 	 * saved list what was bought, or _Moved_ when its unmade lines went to the next day's draft,
 	 * else _Not made_), each opening its card's panel a step deeper (`panel.deeper`), so Back
 	 * returns here; then the total; a saved list's summary (DD-212). Under them the next step: a
-	 * draft's _Edit_ and a waiting list's _Record reply_ leave for the edit page (writing a list is
-	 * a page, DD-198); a waiting list's two-step _Confirm_ saves it as is (DD-108). The rest is
-	 * in the head's ⋯ menu (DD-220): _Duplicate_ (any list: a new draft dated today, opened on
-	 * the edit page); _Merge_ when other lists of its status share its day (DD-187); a waiting
-	 * list's _Move back to draft_ (opened on the edit page); a draft's _Delete draft_ and a waiting
+	 * draft's _Edit_ opens the builder (`ListBuilder`) and a waiting list's _Record reply_ the reply
+	 * (`ListReplyForm`), each a form in this panel (`panel.openForm`, DD-245) whose ‹ returns here;
+	 * a waiting list's two-step _Confirm_ saves it as is (DD-108). `?list=new` is a new list's
+	 * builder, its cards the address's `cards`. The rest is in the head's ⋯ menu (DD-220):
+	 * _Duplicate_ (any list: a new draft dated today, opened on its edit form); _Merge_ when other
+	 * lists of its status share its day (DD-187); a waiting list's _Move back to draft_ (opened on
+	 * its edit form); a draft's _Delete draft_ and a waiting
 	 * list's _Cancel list_, each asking once more, then closing the panel. A saved list reads
 	 * through its purchases (DD-225): a line shows its purchase's amount, note and day, or _Deleted
 	 * · was ฿X_ when the purchase is gone. It is locked (DD-224) unless Developer mode is on; then
@@ -72,8 +77,6 @@
 		clock?: () => Date
 		/** A write landed: the page behind reads its records again. */
 		onchange?: () => void
-		/** Leaves for the edit page after _Duplicate_ or _Move back to draft_. */
-		navigate?: (url: string) => void
 		/** Copy text and Save image on a draft; tests pass a recording one. */
 		share?: ShareApi
 		/** The id a duplicate is stored under. */
@@ -85,7 +88,6 @@
 		open = () => openRepository(),
 		clock = () => new Date(),
 		onchange = () => {},
-		navigate = (url: string) => location.assign(url),
 		newId = () => crypto.randomUUID(),
 		share = browserShare(),
 	}: Props = $props()
@@ -107,6 +109,13 @@
 	let startupFailure = $state<(() => string) | null>(null)
 	let painted = $state(0)
 	let root = $state<HTMLElement | undefined>()
+	/** The panel's width and full width, kept as it swaps between the list and its forms. */
+	let width = $state<number | null>(null)
+	let expanded = $state(false)
+	/** A new list's builder (`?list=new`), which names no stored list. */
+	const building = $derived(view?.id === NEW_LIST)
+	/** The form open over a stored list: its builder or its reply. */
+	const formName = $derived(view && !building ? (view.form?.name ?? null) : null)
 
 	/** The two-step _Confirm_ and a line's _Delete_ swaps, shared with the ledger's Upcoming. */
 	const steps = new TwoStep(() => root)
@@ -163,7 +172,8 @@
 
 	// A list the store does not hold opens nothing, and leaves the address.
 	$effect(() => {
-		if (view && wanted !== null && readFor === wanted && data && !list && !startupFailure) untrack(() => panel.drop())
+		if (view && !building && wanted !== null && readFor === wanted && data && !list && !startupFailure)
+			untrack(() => panel.drop())
 	})
 
 	/** Runs a write; on success the page reads again and `then` runs, else the reason shows. */
@@ -207,8 +217,36 @@
 				copy = await duplicateStoredList(store, target.id, { newId, today: now })
 			},
 			"purchaseList.error.duplicate",
-			() => navigate(listEditAddress(copy)),
+			() => leave({ to: "edit", id: copy }),
 		)
+	}
+
+	/**
+	 * Where a form (or the ⋯ menu) goes after a write: away (the panel closed), a list straight on
+	 * its edit form, or a list's summary (a new list's address written over the builder's, its
+	 * `cards` gone; a stored list's form stepped back over). The page behind reads again.
+	 */
+	function leave(to: ListLeave) {
+		panel.dirty = false
+		if (to.to === "lists") {
+			panel.close({ ask: false })
+		} else if (to.to === "edit") {
+			panel.show({ kind: "list", id: to.id }, { name: "edit" })
+		} else if (building) {
+			panel.setKey("cards", [])
+			panel.created({ kind: "list", id: to.id })
+		} else if (view?.form && to.id === wanted) {
+			panel.back()
+		} else {
+			panel.show({ kind: "list", id: to.id })
+		}
+	}
+
+	/** A form's write landed: the page behind reads again, and so does this panel. */
+	const leaveForm = (to: ListLeave) => {
+		onchange()
+		leave(to)
+		if (panel.view?.kind === "list") void page.load()
 	}
 
 	/** Paid money a delete turns to credit, one sentence per card (DD-226). */
@@ -252,7 +290,7 @@
 		write(
 			(store) => moveListToDraft(store, target.id),
 			"purchaseList.error.toDraft",
-			() => navigate(listEditAddress(target.id)),
+			() => leave({ to: "edit", id: target.id }),
 		)
 
 	/** The head's ⋯ menu: what the list's status allows besides its next step. */
@@ -556,13 +594,65 @@
 	<MoreMenu items={menuItems} {busy} />
 {/snippet}
 
-{#if view && (ready || startupFailure)}
+{#if view && building}
+	<ListBuilder
+		mode="new"
+		cards={panel.values("cards")}
+		{open}
+		{clock}
+		{share}
+		{newId}
+		address={panel.address}
+		layer={() => panel.layer()}
+		oncards={(ids) => panel.setKey("cards", ids)}
+		onleave={leaveForm}
+		onclose={() => panel.close()}
+		ontouch={() => panel.touch()}
+		bind:width
+		bind:expanded />
+{:else if view && wanted !== null && formName === "edit"}
+	{#key wanted}
+		<ListBuilder
+			mode="draft"
+			listId={wanted}
+			{open}
+			{clock}
+			{share}
+			{newId}
+			address={panel.address}
+			layer={() => panel.layer()}
+			onleave={leaveForm}
+			onback={() => panel.back()}
+			onclose={() => panel.close()}
+			ontouch={() => panel.touch()}
+			bind:width
+			bind:expanded />
+	{/key}
+{:else if view && wanted !== null && formName === "reply"}
+	{#key wanted}
+		<ListReplyForm
+			listId={wanted}
+			{open}
+			{clock}
+			{newId}
+			address={panel.address}
+			layer={() => panel.layer()}
+			onleave={leaveForm}
+			onback={() => panel.back()}
+			onclose={() => panel.close()}
+			ontouch={() => panel.touch()}
+			bind:width
+			bind:expanded />
+	{/key}
+{:else if view && (ready || startupFailure)}
 	<DetailPanel
 		title={head.title}
 		detail={head.detail}
 		onclose={() => panel.close()}
 		actions={list ? menu : undefined}
-		size="lg">
+		size="lg"
+		bind:width
+		bind:expanded>
 		<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 		{#if list}
 			{@const current = list}
@@ -758,17 +848,25 @@
 										onclick={() => startSend(current)}>
 										{tr("purchaseList.markSent")}
 									</button>
-									<a class="btn" data-variant="quiet" data-action="edit" href={listEditAddress(current.id)}
-										>{tr("purchaseList.editList")}</a
-									>
+									<button
+										type="button"
+										data-variant="quiet"
+										data-action="edit"
+										onclick={() => panel.openForm({ name: "edit" })}>
+										{tr("purchaseList.editList")}
+									</button>
 								{/if}
 							{:else}
 								<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
 								<!-- While All bought asks, only its Save and Cancel show. -->
 								{#if steps.list !== current.id}
-									<a class="btn" data-variant="quiet" data-action="record-reply" href={listEditAddress(current.id)}
-										>{tr("row.recordReply")}</a
-									>
+									<button
+										type="button"
+										data-variant="quiet"
+										data-action="record-reply"
+										onclick={() => panel.openForm({ name: "reply" })}>
+										{tr("row.recordReply")}
+									</button>
 								{/if}
 							{/if}
 						</div>
@@ -833,44 +931,12 @@
 		justify-content: space-between;
 	}
 
-	/* The actions, in a row that wraps; a page is a link drawn as the primary button. */
+	/* The actions, in a row that wraps. */
 	.list-actions {
 		display: flex;
 		flex-direction: row;
 		flex-wrap: wrap;
 		gap: var(--cc-space-2);
-	}
-
-	.list-actions a.btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		padding: var(--cc-space-2) var(--cc-space-3);
-		font-size: var(--cc-text-sm);
-		font-weight: 550;
-		line-height: 1.2;
-		white-space: nowrap;
-		color: var(--cc-accent-text);
-		text-decoration: none;
-		background: var(--cc-accent);
-		border: var(--cc-border-width) solid transparent;
-		border-radius: var(--cc-radius-sm);
-	}
-
-	.list-actions a.btn:hover {
-		text-decoration: none;
-		background: var(--cc-accent-hover);
-	}
-
-	/* _Edit_ beside a draft's _Mark as sent_: a link drawn as the quiet button. */
-	.list-actions a.btn[data-variant="quiet"] {
-		color: var(--cc-text);
-		background: var(--cc-surface-sunken);
-		border-color: var(--cc-border);
-	}
-
-	.list-actions a.btn[data-variant="quiet"]:hover {
-		background: var(--cc-border);
 	}
 
 	/* _Mark as sent_'s second step: its question over its buttons, in place of the actions. */

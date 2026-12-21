@@ -111,13 +111,25 @@ test("lists every list in sections, with a search, Filter, the group chip and + 
 	expect($('[data-action="filter"]')).not.toBeNull()
 	expect($('[data-action="sort"]')).toBeNull()
 	expect($('[data-action="group"]')?.textContent).toContain("Group: Status")
-	const add = $<HTMLAnchorElement>('.tx-ctl [data-action="add-list"]')
-	expect(add?.localName).toBe("a")
-	expect(add?.getAttribute("href")).toBe("/transactions/lists/new")
+	const add = $('.tx-ctl [data-action="add-list"]')
+	expect(add?.localName).toBe("button")
 	expect(add?.getAttribute("data-variant")).toBe("quiet")
 	expect(text(add)).toBe("Add list")
 	// What is owed and the ledger are not here.
 	expect($(".tx-owed, [data-testid='summary']")).toBeNull()
+})
+
+test("+ Add list opens a new list's builder in the panel, pushing ?list=new; Back closes it (DD-245)", async () => {
+	const { history } = await open("?q=card&cards=7")
+	$('.tx-ctl [data-action="add-list"]')?.click()
+	await settle()
+	expect(history.now()).toBe("/transactions/lists?q=card&list=new")
+	expect(history.size()).toBe(2)
+	expect($(".panel-layout")?.hasAttribute("data-panel")).toBe(true)
+	expect($(".detail-panel__title h2")?.textContent).toBe("New purchase list")
+	history.userBack()
+	await settle()
+	expect($(".detail-panel")).toBeNull()
 })
 
 test("searching writes ?q= in place", async () => {
@@ -172,7 +184,7 @@ test("a row opens its list's panel, pushing ?list=; another row swaps it; Back c
 	expect(history.size()).toBe(2)
 	expect($(".panel-layout")?.hasAttribute("data-panel")).toBe(true)
 	expect($('[data-row="list:d1"] .a-hit')?.getAttribute("aria-current")).toBe("true")
-	expect($('.detail-panel [data-action="edit"]')?.getAttribute("href")).toBe("/transactions/lists/edit?list=d1")
+	expect($('.detail-panel [data-action="edit"]')?.localName).toBe("button")
 	await press($('[data-row="list:w1"] .a-hit'))
 	expect(history.now()).toBe("/transactions/lists?q=card&list=w1")
 	expect(history.size()).toBe(2)

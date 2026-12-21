@@ -27,7 +27,7 @@
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { cardLine, groupColor } from "#lib/ui/card-label"
 	import { entryId, paymentDrawer, planId, purchaseDrawer, shownGroups } from "#lib/ui/ledger-drawer"
-	import { listPageAddress, listPanelAddress } from "#lib/ui/list-address"
+	import { listPanelAddress } from "#lib/ui/list-address"
 	import { OpenRows } from "#lib/ui/open-row.svelte"
 	import { listParts, plannedSay, plannedText, say, sentWords, waitingText } from "#lib/ui/row-text"
 	import { TwoStep } from "#lib/ui/two-step.svelte"
@@ -278,7 +278,7 @@
 							<TwoStepButtons {steps} kind="list" {list} onconfirm={() => onconfirmlist?.(list)} />
 							<!-- While All bought asks, only its Save and Cancel show. -->
 							{#if steps.list !== list.id}
-								<a class="btn" data-variant="quiet" data-action="record-reply" href={listPageAddress(list)}
+								<a class="btn" data-variant="quiet" data-action="record-reply" href={listPanelAddress(list.id)}
 									>{tr("row.recordReply")}</a
 								>
 							{/if}

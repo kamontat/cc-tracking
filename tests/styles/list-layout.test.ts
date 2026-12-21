@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
 /**
- * The purchase list pages' layout (`/transactions/lists/new`, `/transactions/lists/edit`): the
- * builder's and the reply's steps, their side panel and their bars (RD-26).
+ * The purchase list forms' layout in the list's panel (RD-26, DD-245): the builder's and the
+ * reply's steps, their side block and their bars.
  */
 /** The body of the first rule in `css` whose selector is exactly `selector`. */
 const ruleBody = (css: string, selector: string) => {
@@ -29,12 +29,12 @@ test("the list page is narrow until a desktop gives it the page width", async ()
 	expect(css).toMatch(/@media \(min-width: 900px\)\s*\{\s*\.page--narrow\s*\{\s*max-width: var\(--cc-page-width\);/)
 })
 
-test("the side panel parks beside the lines from 900px", async () => {
+test("in the panel's column the side block flows into the one column; at full width it parks beside the lines", async () => {
 	const css = await readFile("src/styles/app.css", "utf8")
-	expect(css).toMatch(
-		/@media \(min-width: 900px\)\s*\{\s*\.list-layout\s*\{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) var\(--cc-side-panel\);/,
-	)
 	expect(ruleBody(css, ".list-layout__side")).toContain("display: contents")
+	expect(css).toMatch(
+		/@media \(min-width: 900px\)\s*\{\s*\.detail-panel\[data-expanded\] \.list-layout\s*\{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) var\(--cc-side-panel\);/,
+	)
 })
 
 // On a phone the two steps take the tighter `--cc-space-4` gap; app.css's wider phone gap is the
@@ -80,10 +80,12 @@ test("the selection bars keep one height token", async () => {
 
 test("the builder's and the reply's bars share one look, in app.css", async () => {
 	const css = await readFile("src/styles/app.css", "utf8")
-	// On a phone: the summary on its own line, then the total at the start and the button at the end.
-	const phone = css.match(/@media \(max-width: 899px\) \{\s*\.list-layout \.action-bar \{([\s\S]*?)\n\}/)?.[1] ?? ""
-	expect(phone).toMatch(/display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) auto/)
-	expect(phone).toMatch(/\.list-layout \.action-bar \.summary\s*\{[^}]*grid-column: 1 \/ -1/)
+	// The summary on its own line, then the total at the start and the button at the end, the bar
+	// stuck to the foot of the panel's body.
+	const bar = ruleBody(css, ".list-layout .action-bar") ?? ""
+	expect(bar).toMatch(/display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) auto/)
+	expect(bar).toContain("bottom: calc(var(--cc-space-3) + env(safe-area-inset-bottom, 0px))")
+	expect(ruleBody(css, ".list-layout .action-bar .summary")).toContain("grid-column: 1 / -1")
 	expect(ruleBody(css, ".action-bar .summary")).toContain("color: var(--cc-text-muted)")
 	expect(ruleBody(css, ".action-bar .summary.warned")).toContain("color: var(--cc-warning)")
 	expect(ruleBody(css, ".action-bar .total")).toContain("font-size: var(--cc-text-lg)")
@@ -98,13 +100,13 @@ test("the builder's and the reply's bars share one look, in app.css", async () =
 	}
 })
 
-test("the builder's bar holds its two saves: one row on a phone, Mark as sent first in the panel", async () => {
+test("the builder's bar holds its two saves: one row, Mark as sent first at full width", async () => {
 	const css = await readFile("src/styles/app.css", "utf8")
 	expect(ruleBody(css, '.list-layout .action-bar[data-bar="saves"]')).toContain("flex-wrap: nowrap")
 	expect(ruleBody(css, '.page .list-layout .action-bar[data-bar="saves"] [data-action="mark-sent"]')).toContain(
 		"flex: 1 1 auto",
 	)
 	expect(css).toMatch(
-		/@media \(min-width: 900px\) \{\s*\.list-layout__side \.action-bar\[data-bar="saves"\] \{[^}]*flex-direction: column-reverse/,
+		/@media \(min-width: 900px\) \{\s*\.detail-panel\[data-expanded\] \.list-layout__side \.action-bar\[data-bar="saves"\] \{[^}]*flex-direction: column-reverse/,
 	)
 })
