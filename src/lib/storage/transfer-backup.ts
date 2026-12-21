@@ -6,17 +6,20 @@ import type {
 	OwnerRecord,
 	Purchase,
 	PurchaseList,
+	RecordKind,
 	StatementDates,
+	Tombstone,
 } from "#lib/domain/types"
 import type { MessageKey } from "#lib/i18n/catalog"
 import type { Repository } from "#lib/storage/repository"
 
 import { isCardId } from "#lib/domain/card"
-import { toGroupColor } from "#lib/domain/group-color"
 import { defaultLocations } from "#lib/domain/locations"
 import { canDeleteOwner, DEFAULT_OWNERS } from "#lib/domain/owner"
+import { RECORD_KINDS } from "#lib/domain/record-key"
 import { MessageError } from "#lib/i18n/error"
 import { assignGroupColors } from "#lib/storage/assign-group-colors"
+import { applyMergePlan, planMerge, snapshotOf } from "#lib/storage/merge-plan"
 import {
 	cardProblem,
 	isInteger,
@@ -31,9 +34,12 @@ import {
 
 /**
  * The version export writes: 5 added a purchase's `listId` and a saved line's `purchaseId`
- * (DD-225); 6 adds a card's `annualFee` and a purchase's and line's `merchant` (DD-237, DD-238).
+ * (DD-225); 6 added a card's `annualFee` and a purchase's and line's `merchant` (DD-237,
+ * DD-238); 7 adds each record's `updatedAt` and the tombstones (DD-239, DD-240).
  */
-export const BACKUP_VERSION = 6
+export const BACKUP_VERSION = 7
+/** The version before the stamps and tombstones, still read as it is. */
+const BACKUP_FEES = 6
 /** The version before the annual fee, still read as it is. */
 const BACKUP_LINKS = 5
 /** The version that first carried the owners (RD-30). */
@@ -45,7 +51,7 @@ const BACKUP_OLDEST = 3
 const startingOwners = (): OwnerRecord[] => DEFAULT_OWNERS.map((owner) => ({ ...owner }))
 
 export type Backup = {
-	version: 6
+	version: 7
 	exportedAt: string
 	limitGroups: LimitGroup[]
 	cards: Card[]
@@ -56,6 +62,8 @@ export type Backup = {
 	locations: LocationRecord[]
 	/** Version 4 on (RD-30); a version 3 file carries the starting three, its closed set. */
 	owners: OwnerRecord[]
+	/** Version 7 on (DD-240): what was deleted, and when. An older file has none. */
+	deleted: Tombstone[]
 }
 
 export async function exportBackup(repo: Repository, now: Date): Promise<Backup> {
@@ -85,6 +93,7 @@ export async function exportBackup(repo: Repository, now: Date): Promise<Backup>
 		lists: await repo.listPurchaseLists(),
 		locations,
 		owners: owners.length > 0 ? owners : startingOwners(),
+		deleted: await repo.listDeleted(),
 	}
 }
 
@@ -259,9 +268,26 @@ function ownerRecordProblem(value: unknown): MessageKey | null {
 	return null
 }
 
+/** An ISO 8601 instant, as `updatedAt` and `deletedAt` are written. */
+const isInstant = (value: unknown): boolean => isNonEmptyString(value) && !Number.isNaN(Date.parse(value))
+
+function tombstoneProblem(value: unknown): MessageKey | null {
+	if (!isPlainObject(value)) return "backup.problem.notObject"
+	if (!RECORD_KINDS.includes(prop(value, "kind") as RecordKind)) return "backup.problem.badKind"
+	if (!isNonEmptyString(prop(value, "key"))) return "backup.problem.missingKey"
+	if (!isInstant(prop(value, "deletedAt"))) return "backup.problem.badDeletedAt"
+	return null
+}
+
+/**
+ * Checks each record with `problemOf`, then its `updatedAt`, which any kind may carry and must
+ * be a date and time when it does (DD-239).
+ */
 function check(records: unknown[], key: MessageKey, problemOf: (value: unknown) => MessageKey | null): void {
 	for (const [index, record] of records.entries()) {
-		const problem = problemOf(record)
+		const updatedAt = isPlainObject(record) ? prop(record, "updatedAt") : undefined
+		const problem =
+			problemOf(record) ?? (updatedAt === undefined || isInstant(updatedAt) ? null : "backup.problem.badUpdatedAt")
 		if (problem) throw new MessageError(key, { index: index + 1, problem })
 	}
 }
@@ -275,7 +301,7 @@ function trimmedNote<T extends { note?: string }>(record: T): T {
 }
 
 /**
- * Reads a version 3, 4, 5 or 6 file as version 6, rejecting the whole file before anything is
+ * Reads a version 3 to 7 file as version 7, rejecting the whole file before anything is
  * written when any record breaks a shape or range rule (RD-06). Any other version, the
  * retired versions 1 and 2 included, is rejected as one this app does not read. A file's cards
  * must each name one of its own locations. A version 4, 5 or 6 file's groups and supplementary cards
@@ -300,6 +326,7 @@ export function parseAnyBackup(text: string): Backup {
 		version !== BACKUP_OLDEST &&
 		version !== BACKUP_OWNERS &&
 		version !== BACKUP_LINKS &&
+		version !== BACKUP_FEES &&
 		version !== BACKUP_VERSION
 	) {
 		throw new MessageError("backup.version", {
@@ -347,6 +374,16 @@ export function parseAnyBackup(text: string): Backup {
 	check(payments, "backup.cardPayment", cardPaymentProblem)
 	check(statementDates, "backup.statementDates", statementDatesProblem)
 	check(lists, "backup.list", listProblem)
+	let deleted: Tombstone[] = []
+	if (version === BACKUP_VERSION) {
+		const listed = prop(value, "deleted")
+		if (!isList(listed)) throw new MessageError("backup.unreadable")
+		for (const [index, tombstone] of listed.entries()) {
+			const problem = tombstoneProblem(tombstone)
+			if (problem) throw new MessageError("backup.deleted", { index: index + 1, problem })
+		}
+		deleted = listed as Tombstone[]
+	}
 
 	return {
 		version: BACKUP_VERSION,
@@ -362,6 +399,7 @@ export function parseAnyBackup(text: string): Backup {
 		})),
 		locations: locations as LocationRecord[],
 		owners,
+		deleted,
 	}
 }
 
@@ -398,36 +436,23 @@ export type ImportOptions = {
 }
 
 /**
- * Additive: writes every record over whatever shares its key, except locations and owners: a
- * file's location or owner whose id is already stored is skipped, so an old backup cannot undo
- * a rename or a *Takes purchases* tick (see `ImportOptions.overSeeded` for the one exception). Settings are
- * never touched, and no stored record is deleted.
+ * Merges a file into what is stored (FR-30): the newer side of each record wins, a delete in the
+ * file goes through when it is newer than the record's last change here, and nothing a kept
+ * record names is deleted (`planMerge`, DD-239, DD-240). With no stamps on either side the file
+ * wins, except for a location or owner, kept here so an old backup cannot undo a rename or a
+ * *Takes purchases* tick (see `ImportOptions.overSeeded` for the one exception). Settings are
+ * never touched.
  */
 export async function importBackup(repo: Repository, backup: Backup, options: ImportOptions = {}): Promise<void> {
-	// A file's colour wins when it is a valid one; otherwise the stored group keeps its own,
-	// and a group new to the device gets one below. A colour never makes a restore refuse.
-	const storedGroups = new Map((await repo.listLimitGroups()).map((group) => [group.id, group]))
-	for (const { color, ...group } of backup.limitGroups) {
-		const kept = toGroupColor(color) ?? storedGroups.get(group.id)?.color
-		await repo.saveLimitGroup(kept ? { ...group, color: kept } : group)
-	}
 	const stored = await repo.listLocations()
-	const overwrite = options.overSeeded === true && backup.locations.length > 0 && onlySeededDefaults(stored)
-	const storedLocations = new Set(stored.map((location) => location.id))
-	for (const location of backup.locations) {
-		if (overwrite || !storedLocations.has(location.id)) await repo.saveLocation(location)
-	}
 	const storedOwners = await repo.listOwners()
+	const overwrite = options.overSeeded === true && backup.locations.length > 0 && onlySeededDefaults(stored)
 	const overwriteOwners = options.overSeeded === true && backup.owners.length > 0 && onlySeededOwners(storedOwners)
-	const storedOwnerIds = new Set(storedOwners.map((owner) => owner.id))
-	for (const owner of backup.owners) {
-		if (overwriteOwners || !storedOwnerIds.has(owner.id)) await repo.saveOwner(owner)
-	}
-	for (const card of backup.cards) await repo.saveCard(card)
-	for (const purchase of backup.purchases) await repo.savePurchase(purchase)
-	for (const payment of backup.payments) await repo.saveCardPayment(payment)
-	for (const dates of backup.statementDates) await repo.saveStatementDates(dates)
-	for (const list of backup.lists) await repo.savePurchaseList(list)
+	const plan = planMerge(await snapshotOf(repo), backup, {
+		overSeededLocations: overwrite,
+		overSeededOwners: overwriteOwners,
+	})
+	await applyMergePlan(repo, plan)
 	if (overwrite) {
 		// The starting places the file does without go too, unless a card still sits there.
 		const kept = new Set(backup.locations.map((location) => location.id))
@@ -435,7 +460,7 @@ export async function importBackup(repo: Repository, backup: Backup, options: Im
 		for (const seed of stored) {
 			if (kept.has(seed.id)) continue
 			if (cards.some((card) => card.location === seed.id)) continue
-			await repo.deleteLocation(seed.id)
+			await repo.deleteLocation(seed.id, { raw: true })
 		}
 	}
 	if (overwriteOwners) {
@@ -443,7 +468,7 @@ export async function importBackup(repo: Repository, backup: Backup, options: Im
 		const kept = new Set(backup.owners.map((owner) => owner.id))
 		const [groups, cards] = await Promise.all([repo.listLimitGroups(), repo.listCards()])
 		for (const seed of storedOwners) {
-			if (!kept.has(seed.id) && canDeleteOwner(seed.id, groups, cards)) await repo.deleteOwner(seed.id)
+			if (!kept.has(seed.id) && canDeleteOwner(seed.id, groups, cards)) await repo.deleteOwner(seed.id, { raw: true })
 		}
 	}
 	// The data has landed; a colour that cannot be stored must not report the restore as failed.

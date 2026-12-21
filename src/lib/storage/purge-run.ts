@@ -38,9 +38,11 @@ export async function previewPurge(
 
 /**
  * Write a plan to storage: delete its purchases, payments, saved lists and frozen statement
- * dates, and save the trimmed payments. A failure part-way leaves what was already written.
+ * dates, and save the trimmed payments. Each delete leaves a tombstone, so a later merge does
+ * not bring the old records back (DD-240). With `cutoff`, the tombstones from before that day
+ * go too. A failure part-way leaves what was already written.
  */
-export async function applyPurge(repo: Repository, plan: PurgePlan): Promise<void> {
+export async function applyPurge(repo: Repository, plan: PurgePlan, cutoff?: PlainDate): Promise<void> {
 	// A purchase knows its card, so the plan's bare ids are found in what is stored.
 	const going = new Set(plan.purchaseIds)
 	for (const card of await repo.listCards()) {
@@ -52,4 +54,6 @@ export async function applyPurge(repo: Repository, plan: PurgePlan): Promise<voi
 	for (const p of plan.trimmed) await repo.saveCardPayment(p)
 	for (const id of plan.listIds) await repo.deletePurchaseList(id)
 	for (const f of plan.frozenPeriods) await repo.deleteStatementDates(f.cardId, f.period)
+	// The start of the cutoff day in Bangkok, where every date in the app is (DR-02).
+	if (cutoff) await repo.pruneDeleted(new Date(`${cutoff}T00:00:00+07:00`).toISOString())
 }

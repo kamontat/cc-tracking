@@ -23,7 +23,7 @@ export async function migrateOwners(repo: Repository): Promise<void> {
 		const first = sortOwners(records)[0]
 		if (!start && first) return first.id
 		const lost: OwnerRecord = { ...(start ?? { id: DEFAULT_OWNER, name: DEFAULT_OWNER }) }
-		await repo.saveOwner(lost)
+		await repo.saveOwner(lost, { raw: true })
 		records.push(lost)
 		return lost.id
 	}
@@ -31,7 +31,7 @@ export async function migrateOwners(repo: Repository): Promise<void> {
 	for (const group of await repo.listLimitGroups()) {
 		try {
 			const owner = await resolve(group.owner || DEFAULT_OWNER)
-			if (owner !== group.owner) await repo.saveLimitGroup({ ...group, owner })
+			if (owner !== group.owner) await repo.saveLimitGroup({ ...group, owner }, { raw: true })
 		} catch (failure) {
 			// One record that will not write must not hold back the rest, nor the page behind it.
 			console.error(failure)
@@ -42,7 +42,7 @@ export async function migrateOwners(repo: Repository): Promise<void> {
 		if (!card.supplementary || !card.owner) continue
 		try {
 			const owner = await resolve(card.owner)
-			if (owner !== card.owner) await repo.saveCard({ ...card, owner })
+			if (owner !== card.owner) await repo.saveCard({ ...card, owner }, { raw: true })
 		} catch (failure) {
 			console.error(failure)
 		}

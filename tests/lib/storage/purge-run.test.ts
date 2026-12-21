@@ -150,3 +150,30 @@ describe("applyPurge", () => {
 		expect(await repo.listStatementDates("paid")).toEqual([])
 	})
 })
+
+describe("applyPurge and tombstones", () => {
+	const EMPTY = { purchaseIds: [], paymentIds: [], trimmed: [], listIds: [], frozenPeriods: [] }
+
+	test("leaves a tombstone for each purchase it deletes", async () => {
+		const repo = new InMemoryRepository({ now: () => new Date("2026-12-01T00:00:00.000Z") })
+		await repo.savePurchase({ id: "p1", cardId: "k1", date: "2026-01-05", amount: 100, note: "" })
+		await repo.saveCard({
+			id: "k1",
+			name: "K",
+			last4: "1234",
+			location: "krabi",
+			cycle: { kind: "offset", closeDay: 18, dueOffsetDays: 15 },
+			archived: false,
+		})
+		await applyPurge(repo, { ...EMPTY, purchaseIds: ["p1"] })
+		expect((await repo.listDeleted()).map((t) => t.key)).toEqual(["k1:p1"])
+	})
+
+	test("with a cutoff, forgets the tombstones from before it", async () => {
+		const repo = new InMemoryRepository()
+		await repo.saveDeleted({ kind: "card", key: "old", deletedAt: "2026-01-01T00:00:00.000Z" })
+		await repo.saveDeleted({ kind: "card", key: "new", deletedAt: "2026-06-01T00:00:00.000Z" })
+		await applyPurge(repo, EMPTY, "2026-03-01")
+		expect((await repo.listDeleted()).map((t) => t.key)).toEqual(["new"])
+	})
+})

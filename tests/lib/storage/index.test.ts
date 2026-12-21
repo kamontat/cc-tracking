@@ -26,7 +26,8 @@ test("createRepository returns a working repository", async () => {
 	await repo.saveCard(card)
 	const retrieved = await repo.getCard(card.id)
 
-	expect(retrieved).toEqual(card)
+	// The app's repository stamps every save (DD-239).
+	expect(retrieved).toEqual({ ...card, updatedAt: expect.any(String) })
 })
 
 test("createRepository uses globalThis.localStorage by default", async () => {
@@ -37,7 +38,7 @@ test("createRepository uses globalThis.localStorage by default", async () => {
 	await repo.saveCard(card)
 	const retrieved = await repo.getCard("test-card")
 
-	expect(retrieved).toEqual(card)
+	expect(retrieved).toEqual({ ...card, updatedAt: expect.any(String) })
 })
 
 test("createRepository throws StorageUnavailableError when localStorage is unavailable", () => {

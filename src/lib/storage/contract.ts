@@ -620,3 +620,142 @@ export function repositoryContract(name: string, create: () => Repository): void
 		})
 	})
 }
+
+/**
+ * Runs the stamping and tombstone behaviour (DD-239, DD-240) of a repository built with a clock:
+ * `create(now)` must return a fresh, empty repository that reads the time from `now`.
+ */
+export function repositoryClockContract(name: string, create: (now: () => Date) => Repository): void {
+	describe(`${name} repository stamps and tombstones`, () => {
+		let time = "2026-12-01T00:00:00.000Z"
+		let repo: Repository
+
+		beforeEach(() => {
+			time = "2026-12-01T00:00:00.000Z"
+			repo = create(() => new Date(time))
+		})
+
+		test("a save stamps each kind with the clock's time", async () => {
+			await repo.saveOwner(sampleOwner())
+			await repo.saveLocation(sampleLocation())
+			await repo.saveLimitGroup(sampleLimitGroup())
+			await repo.saveCard(sampleCard())
+			await repo.savePurchase(samplePurchase())
+			await repo.saveCardPayment(sampleCardPayment())
+			await repo.saveStatementDates(sampleStatementDates())
+			await repo.savePurchaseList(samplePurchaseList())
+			const all = [
+				...(await repo.listOwners()),
+				...(await repo.listLocations()),
+				...(await repo.listLimitGroups()),
+				...(await repo.listCards()),
+				...(await repo.listPurchases("k1")),
+				...(await repo.listCardPayments("k1")),
+				...(await repo.listStatementDates("k1")),
+				...(await repo.listPurchaseLists()),
+			]
+			expect(all).toHaveLength(8)
+			for (const record of all) expect(record.updatedAt).toBe(time)
+		})
+
+		test("an edit moves the stamp on, whatever the record carried", async () => {
+			await repo.saveCard(sampleCard({ updatedAt: "2020-01-01T00:00:00.000Z" }))
+			expect((await repo.getCard("k1"))?.updatedAt).toBe(time)
+		})
+
+		test("a raw save writes the record as given", async () => {
+			await repo.saveCard(sampleCard(), { raw: true })
+			expect((await repo.getCard("k1"))?.updatedAt).toBeUndefined()
+			await repo.saveCard(sampleCard({ updatedAt: "2020-01-01T00:00:00.000Z" }), { raw: true })
+			expect((await repo.getCard("k1"))?.updatedAt).toBe("2020-01-01T00:00:00.000Z")
+		})
+
+		test("a delete leaves a tombstone with the clock's time", async () => {
+			await repo.savePurchase(samplePurchase())
+			time = "2026-12-02T00:00:00.000Z"
+			await repo.deletePurchase("k1", "p1")
+			expect(await repo.listDeleted()).toEqual([
+				{ kind: "purchase", key: "k1:p1", deletedAt: "2026-12-02T00:00:00.000Z" },
+			])
+		})
+
+		test("deleting what is not stored, or a raw delete, leaves no tombstone", async () => {
+			await repo.deletePurchaseList("nothing")
+			await repo.savePurchaseList(samplePurchaseList())
+			await repo.deletePurchaseList("l1", { raw: true })
+			expect(await repo.listPurchaseLists()).toEqual([])
+			expect(await repo.listDeleted()).toEqual([])
+		})
+
+		test("moving a purchase to another date leaves no tombstone", async () => {
+			await repo.savePurchase(samplePurchase())
+			await repo.savePurchase(samplePurchase({ date: "2026-09-09" }))
+			expect(await repo.listDeleted()).toEqual([])
+		})
+
+		test("a card's delete leaves tombstones for it and what it cascades", async () => {
+			await repo.saveCard(sampleCard())
+			await repo.saveCardPayment(sampleCardPayment())
+			await repo.saveStatementDates(sampleStatementDates())
+			await repo.deleteCard("k1")
+			const kinds = (await repo.listDeleted()).map((t) => `${t.kind} ${t.key}`).sort()
+			expect(kinds).toEqual(["card k1", "payment k1:cp1", "statementDates k1:2026-09"])
+		})
+
+		test("every kind leaves its tombstone", async () => {
+			await repo.saveOwner(sampleOwner({ id: "pim", name: "Pim" }))
+			await repo.saveLocation(sampleLocation({ id: "far" }))
+			await repo.saveLimitGroup(sampleLimitGroup({ id: "spare" }))
+			await repo.saveCardPayment(sampleCardPayment())
+			await repo.saveStatementDates(sampleStatementDates())
+			await repo.deleteOwner("pim")
+			await repo.deleteLocation("far")
+			await repo.deleteLimitGroup("spare")
+			await repo.deleteCardPayment("k1", "cp1")
+			await repo.deleteStatementDates("k1", "2026-09")
+			const kinds = (await repo.listDeleted()).map((t) => `${t.kind} ${t.key}`).sort()
+			expect(kinds).toEqual([
+				"limitGroup spare",
+				"location far",
+				"owner pim",
+				"payment k1:cp1",
+				"statementDates k1:2026-09",
+			])
+		})
+
+		test("a refused delete leaves no tombstone", async () => {
+			await repo.saveCard(sampleCard())
+			await repo.savePurchase(samplePurchase())
+			await expect(repo.deleteCard("k1")).rejects.toThrow()
+			expect(await repo.listDeleted()).toEqual([])
+		})
+
+		test("saving a record again forgets its tombstone, raw or not", async () => {
+			await repo.saveCard(sampleCard())
+			await repo.deleteCard("k1")
+			await repo.saveCard(sampleCard(), { raw: true })
+			expect(await repo.listDeleted()).toEqual([])
+		})
+
+		test("saveDeleted keeps the later of two times for a key", async () => {
+			const early = { kind: "card", key: "k1", deletedAt: "2026-01-01T00:00:00.000Z" } as const
+			const late = { ...early, deletedAt: "2026-02-01T00:00:00.000Z" }
+			await repo.saveDeleted(late)
+			await repo.saveDeleted(early)
+			expect(await repo.listDeleted()).toEqual([late])
+		})
+
+		test("pruneDeleted drops tombstones from before a time", async () => {
+			await repo.saveDeleted({ kind: "card", key: "a", deletedAt: "2026-01-01T00:00:00.000Z" })
+			await repo.saveDeleted({ kind: "card", key: "b", deletedAt: "2026-03-01T00:00:00.000Z" })
+			await repo.pruneDeleted("2026-02-01T00:00:00.000Z")
+			expect((await repo.listDeleted()).map((t) => t.key)).toEqual(["b"])
+		})
+
+		test("clearAll forgets the tombstones", async () => {
+			await repo.saveDeleted({ kind: "card", key: "a", deletedAt: "2026-01-01T00:00:00.000Z" })
+			await repo.clearAll()
+			expect(await repo.listDeleted()).toEqual([])
+		})
+	})
+}
