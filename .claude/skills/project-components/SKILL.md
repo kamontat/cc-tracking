@@ -85,8 +85,7 @@ An island that reads the reader's data follows `LocationsEditor.svelte` (PRD DD-
 - Rune state shared between components lives in a `*.svelte.ts` module under `src/lib/ui/`,
   imported without the `.ts` (`#lib/ui/open-row.svelte`, `#lib/ui/two-step.svelte`).
 - Shared pieces: `ErrorBanner.svelte` (molecule; light DOM, drawn by `.error-banner`
-  in app.css; leave out `onretry` inside a sheet), `Sheet.svelte` (molecule; the bottom sheet, `leave(then)` to slide
-  it away first), `SvgIcon.svelte` (atom; the `Icon` atom for islands, since a `.svelte` file
+  in app.css; leave out `onretry` inside a sheet), `SvgIcon.svelte` (atom; the `Icon` atom for islands, since a `.svelte` file
   can't import an `.astro` one), and `#lib/ui/address-bar` (the `AddressBar` seam for a
   page whose sheet lives in the address, DD-102), `SubHeaderBar.svelte` (molecule; the
   sub-header with a title from the reader's data, a `detail` line and an `actions` snippet),
@@ -100,15 +99,32 @@ An island that reads the reader's data follows `LocationsEditor.svelte` (PRD DD-
   and every step through history: the page makes one over its `AddressBar` (`path`, `kinds`),
   calls `start()` in `onMount`, writes its own address through `panel.keep(url)`, and calls
   `show(ref)` from a list, `deeper(ref)` from inside a panel, `openForm`, `blank(kind)`, `back`,
-  `close`, `created(ref)`. `DetailPanel.svelte` (molecule) draws the column or sheet and its
-  head; the page wraps its list and the panel in `.panel-layout` (`data-panel` while open,
+  `close`, `created(ref)`. `SidePanel.svelte` (molecule) draws it and its head; the page wraps its list and the panel in `.panel-layout` (`data-panel` while open,
   app.css). A kind's content is an organism that reads the store itself, as `CardPanel.svelte`,
   `LimitPanel.svelte` and `ListPanel.svelte` do, so any page can hold it. `PurchaseForm.svelte` and
   `GroupForm.svelte` are the purchase and group forms without a sheet.
+- Every panel and sheet is one family (PRD DD-247); never build another, and never use a frame
+  atom directly. Two types, each a molecule that picks its frame live by
+  `(min-width: 900px)` (`#lib/ui/wide`; crossing it re-creates the content, an accepted
+  trade-off):
+  - `SidePanel.svelte`: a record or filter beside its list (the detail panel above), non-modal.
+    From 900px the `SideBarPanel` atom (docked column, resize divider, full width, `size`
+    `sm`/`md`/`lg`, bindable `width`/`expanded`, nothing remembered), below it the `SheetPanel`
+    atom over a backdrop. Its head: ‹ (`onback`), `lead`, title over `detail`, `actions`, then the
+    window group (full width on wide screens, ×).
+  - `ModalPanel.svelte`: a question or picker that must be finished first (add-a-card, merge,
+    restore, purge), modal (`<dialog>`, focus trapped, over an open side panel). From 900px the
+    `PopupPanel` atom (centred, `wide`), below it a modal `SheetPanel`. `held` keeps it open;
+    `bind:this` and `leave(then)` slide it away before the page renders it away.
+  - The frame atoms (`SideBarPanel`, `PopupPanel`, `SheetPanel`) import no component, so their
+    head and body come in as snippets. A test of phone behaviour calls `phone()` from
+    `tests/viewport.ts` (happy-dom's default width gets the wide frames).
 - A page with tabs (PRD RD-22) heads its `main` slot with `PageTabs.astro` (molecule, static):
-  one bar on one rule, the title (`--cc-text-xl`), an `aria-hidden` divider, then one link per tab,
-  each tab its own page, the one on show marked `aria-current="page"` and underlined on the bar's
-  rule; only the links scroll sideways (never wrapping), on every width (`<PageTabs
+  one bar on one rule, the title (`--cc-text-xl`), then one link per tab with a thin divider drawn
+  at their start, each tab its own page, the one on show marked `aria-current="page"` and
+  underlined on the bar's rule; when the title and the tabs don't fit on one line the tabs wrap
+  under the title, divider and all (DD-197), and only a row of tabs wider than the bar scrolls
+  sideways (`<PageTabs
   title="cards.title" label="cards.tabs" tabs={CARDS_TABS} current="/cards" />`). A tab list is a
   `PageTab[]` in `#lib/ui/page-tabs` (`CARDS_TABS`, `TRANSACTIONS_TABS`, `HOME_TABS`). A tab listing
   cards (Cards, Home's _Owed_ and _Ready to use_) heads its list with `FilterControls` and opens
