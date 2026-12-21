@@ -5,20 +5,21 @@
 
 	import { onMount } from "svelte"
 
-	import Sheet from "#components/molecules/Sheet.svelte"
+	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { SHEET_TABS } from "#lib/ui/sheet-tab"
 
 	/**
 	 * The frame every filter sheet shares (Cards, the ledger, the Lists view):
-	 * the sheet under `heading`, then tabs (DD-194) for *Filter*, *Sort* and *Group* over their
+	 * the detail panel (`DetailPanel`, the record panels' look: a column beside the list from 900px,
+	 * a sheet over it on a phone) under `heading`, then tabs (DD-194) for *Filter*, *Sort* and *Group* over their
 	 * panels (`filterPart`, `sortPart`, `groupPart`; a part left out has no tab), then *Clear all* and the apply
 	 * button, which reads `label` and is disabled while the draft would show nothing. It opens on
 	 * `tab` (the control that opened it), and the hidden panels stay in the page, so a draft and a
 	 * card find keep their state across tabs. The tabs are the WAI-ARIA tabs pattern: one tab stop,
 	 * the arrow keys, Home and End move and choose. The page keeps the draft: *Clear all* calls
-	 * `onclear`, and apply slides the sheet away before it calls `onapply`. Close, Escape and the
-	 * backdrop call `onclose`.
+	 * `onclear`, and apply calls `onapply`. ×, Escape, the backdrop and a swipe down call `onclose`;
+	 * the page shows one side panel at a time (`SidePanels`).
 	 */
 	interface Props {
 		heading: string
@@ -29,7 +30,7 @@
 		/** The apply button's words, such as *Show 5 results* or *Nothing matches*. */
 		label: string
 		onclear: () => void
-		/** Called once the sheet has slid away; the page applies its draft and takes the sheet off screen. */
+		/** The page applies its draft and takes the panel off screen. */
 		onapply: () => void
 		/** The reader closed it; the page takes it off screen. */
 		onclose: () => void
@@ -69,13 +70,7 @@
 		return t(key, params)
 	}
 
-	let sheet: { leave: (then: () => void) => void } | undefined = $state()
 	let list: HTMLElement | undefined = $state()
-
-	const apply = () => {
-		if (sheet) sheet.leave(onapply)
-		else onapply()
-	}
 
 	/** Chooses a tab and moves focus to it, as the arrow keys, Home and End do. */
 	const choose = (name: SheetTab) => {
@@ -107,7 +102,7 @@
 	)
 </script>
 
-<Sheet bind:this={sheet} {heading} {onclose}>
+<DetailPanel title={heading} {onclose}>
 	{#if tabs.length > 1}
 		<div class="filter-tabs" role="tablist" aria-label={heading} bind:this={list}>
 			{#each tabs as name (name)}
@@ -142,6 +137,6 @@
 	{/each}
 	<div class="filter-footer">
 		<button type="button" data-variant="quiet" data-action="clear" onclick={onclear}>{tr("tx.filter.clear")}</button>
-		<button type="button" data-action="apply" disabled={shown === 0} onclick={apply}>{label}</button>
+		<button type="button" data-action="apply" disabled={shown === 0} onclick={onapply}>{label}</button>
 	</div>
-</Sheet>
+</DetailPanel>

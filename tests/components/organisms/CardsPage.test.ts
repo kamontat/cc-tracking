@@ -191,7 +191,7 @@ test("due sort can be applied from the filter and restored from the address", as
 	})
 	expect(shownTiles()).toEqual(["a", "b"])
 	await press('[data-action="sort"]')
-	await press('dialog [data-sort="due"]')
+	await press('.detail-panel [data-sort="due"]')
 	await press('[data-action="apply"]')
 	await exit()
 	expect(address.now()).toBe("/cards?sort=due")
@@ -201,7 +201,7 @@ test("due sort can be applied from the filter and restored from the address", as
 	expect(flat($('[data-action="sort"]'))).toContain("Soonest due")
 })
 
-const filterSheet = () => $("dialog [data-action=apply]")?.closest("dialog") ?? null
+const filterSheet = () => $(".filter-footer")?.closest("aside.detail-panel") ?? null
 
 const banner = () => flat($(".cards-main > .error-banner p"))
 
@@ -267,6 +267,48 @@ describe("the card panel (RD-23, RD-24)", () => {
 		await press('[data-action="close-panel"]')
 		expect(address.calls.at(-1)).toBe("back")
 		expect(panel()).toBeNull()
+	})
+
+	// One side panel at a time (DD-194, `SidePanels`): the filter panel and a card's panel are both
+	// the detail panel, in the same column.
+	const panels = () => document.querySelectorAll("aside.detail-panel").length
+
+	test("the filter button closes an open card's panel, then shows the filter panel in its place", async () => {
+		const { address } = await setup("/cards", withPanelCards)
+		await press(tile("12.3"))
+		expect(panelTitle()).toBe("12.3 card · KC (1234)")
+		await press('[data-action="filter"]')
+		await exit()
+		expect(address.calls.at(-1)).toBe("back")
+		expect(panels()).toBe(1)
+		expect(filterSheet()).not.toBeNull()
+		expect(panelTitle()).toBe("Filter cards")
+		expect($(".panel-layout")?.hasAttribute("data-panel")).toBe(true)
+	})
+
+	test("a tile opened while the filter panel shows takes its place, dropping the draft", async () => {
+		await setup("/cards", withPanelCards)
+		await press('[data-action="filter"]')
+		expect(filterSheet()).not.toBeNull()
+		expect($(".panel-layout")?.hasAttribute("data-panel")).toBe(true)
+		await press(tile("7"))
+		expect(panels()).toBe(1)
+		expect(filterSheet()).toBeNull()
+		expect(panelTitle()).toBe("7 card · NT (1234)")
+	})
+
+	test("the filter panel's × hands focus back to the control that opened it", async () => {
+		await setup("/cards", withPanelCards)
+		const opener = $<HTMLButtonElement>('[data-action="sort"]')
+		opener?.focus()
+		await press('[data-action="sort"]')
+		expect($<HTMLElement>('.detail-panel [role=tabpanel][data-tab="sort"]')?.hidden).toBe(false)
+		expect(filterSheet()?.contains(document.activeElement)).toBe(true)
+		await press('.detail-panel [data-action="close-panel"]')
+		await exit()
+		expect(filterSheet()).toBeNull()
+		expect($(".panel-layout")?.hasAttribute("data-panel")).toBe(false)
+		expect(document.activeElement).toBe(opener)
 	})
 
 	test("a pasted address opens the panel at once; an unknown card opens nothing", async () => {
@@ -368,12 +410,12 @@ test("the filter sheet applies a whole view, shown as chips that clear one at a 
 	expect(filterSheet()).toBeNull()
 	await press('[data-action="filter"]')
 	expect(filterSheet()).not.toBeNull()
-	await press('dialog [data-location="bangkok"]')
-	expect(flat($("dialog [data-action=apply]"))).toContain("1")
-	await press('dialog [data-location="bangkok"]')
-	await press('dialog [data-location="krabi"]')
-	await press('dialog [data-sort="room"]')
-	await press("dialog [data-action=apply]")
+	await press('.detail-panel [data-location="bangkok"]')
+	expect(flat($(".detail-panel [data-action=apply]"))).toContain("1")
+	await press('.detail-panel [data-location="bangkok"]')
+	await press('.detail-panel [data-location="krabi"]')
+	await press('.detail-panel [data-sort="room"]')
+	await press(".detail-panel [data-action=apply]")
 	await exit()
 	expect(filterSheet()).toBeNull()
 	expect(address.now()).toBe("/cards?f.locations=krabi&sort=room")
@@ -393,9 +435,9 @@ test("Usage and the used sort are applied from the sheet, kept in the address, a
 	})
 	expect(shownTiles()).toEqual(["A", "B"])
 	await press('[data-action="filter"]')
-	await press('dialog [data-usage="used"]')
-	await press('dialog [data-sort="used"]')
-	await press("dialog [data-action=apply]")
+	await press('.detail-panel [data-usage="used"]')
+	await press('.detail-panel [data-sort="used"]')
+	await press(".detail-panel [data-action=apply]")
 	await exit()
 	expect(address.now()).toBe("/cards?f.usage=used&sort=used&by=none")
 	expect(shownTiles()).toEqual(["B"])
@@ -422,9 +464,9 @@ test("Annual fee is applied from the sheet, kept in the address, shown as a chip
 	})
 	expect(shownTiles()).toEqual(["A", "B"])
 	await press('[data-action="filter"]')
-	await press('dialog [data-fee="pending"]')
-	await press('dialog [data-sort="fee"]')
-	await press("dialog [data-action=apply]")
+	await press('.detail-panel [data-fee="pending"]')
+	await press('.detail-panel [data-sort="fee"]')
+	await press(".detail-panel [data-action=apply]")
 	await exit()
 	expect(address.now()).toBe("/cards?f.fee=pending&sort=fee&by=none")
 	expect(shownTiles()).toEqual(["A"])
@@ -460,8 +502,8 @@ test("Ready to use keeps the unarchived cards kept where purchases are taken, as
 	const { address } = await setup("/cards?by=none")
 	expect(shownTiles()).toEqual(["A", "B"])
 	await press('[data-action="filter"]')
-	await press('dialog [data-status="ready"]')
-	await press("dialog [data-action=apply]")
+	await press('.detail-panel [data-status="ready"]')
+	await press(".detail-panel [data-action=apply]")
 	await exit()
 	expect(address.now()).toBe("/cards?f.status=ready&by=none")
 	expect(shownTiles()).toEqual(["A"])
@@ -490,8 +532,8 @@ test("the glance panels sum the shown cards, follow the filter, and each section
 		"฿300.00 owed · ฿0.00 due in 7 days · 1% used",
 	)
 	await press('[data-action="filter"]')
-	await press('dialog [data-state="overdue"]')
-	await press("dialog [data-action=apply]")
+	await press('.detail-panel [data-state="overdue"]')
+	await press(".detail-panel [data-action=apply]")
 	await exit()
 	expect(address.now()).toBe("/cards?f.states=overdue")
 	expect(shownTiles()).toEqual(["A"])
@@ -509,8 +551,8 @@ test("Group by is applied from the sheet, kept in the address, and named on its 
 	const { address } = await setup()
 	expect(flat($('[data-action="group"]'))).toBe("Group: Place ▾")
 	await press('[data-action="group"]')
-	await press('dialog [data-by="none"]')
-	await press("dialog [data-action=apply]")
+	await press('.detail-panel [data-by="none"]')
+	await press(".detail-panel [data-action=apply]")
 	await exit()
 	expect(address.now()).toBe("/cards?by=none")
 	expect($("section[data-location]")).toBeNull()
@@ -520,8 +562,8 @@ test("Group by is applied from the sheet, kept in the address, and named on its 
 test("a sort runs either way, kept in the address as dir", async () => {
 	const { address } = await setup("/cards?sort=name")
 	await press('[data-action="sort"]')
-	await press('dialog [data-dir="desc"]')
-	await press("dialog [data-action=apply]")
+	await press('.detail-panel [data-dir="desc"]')
+	await press(".detail-panel [data-action=apply]")
 	await exit()
 	expect(address.now()).toBe("/cards?sort=name&dir=desc")
 	expect(flat($('[data-action="sort"]'))).toContain("Z to A")
@@ -536,15 +578,12 @@ test("the filter offers every stored place A to Z, and a custom choice survives 
 	}
 	const { address } = await setup("/cards", { before })
 	await press('[data-action="filter"]')
-	expect([...document.querySelectorAll("dialog [data-location]")].map((b) => b.getAttribute("data-location"))).toEqual([
-		"bangkok",
-		"chiang-mai",
-		"krabi",
-		"phichit",
-	])
-	await press('dialog [data-location="chiang-mai"]')
-	await press('dialog [data-location="bangkok"]')
-	await press("dialog [data-action=apply]")
+	expect(
+		[...document.querySelectorAll(".detail-panel [data-location]")].map((b) => b.getAttribute("data-location")),
+	).toEqual(["bangkok", "chiang-mai", "krabi", "phichit"])
+	await press('.detail-panel [data-location="chiang-mai"]')
+	await press('.detail-panel [data-location="bangkok"]')
+	await press(".detail-panel [data-action=apply]")
 	await exit()
 	const url = address.now() ?? ""
 	expect(url).toBe("/cards?f.locations=chiang-mai&f.locations=bangkok")
@@ -554,7 +593,7 @@ test("the filter offers every stored place A to Z, and a custom choice survives 
 	expect(flat($('[data-chip="loc:chiang-mai"]'))).toBe("Chiang Mai ×")
 	await press('[data-action="filter"]')
 	expect(
-		[...document.querySelectorAll('dialog [data-location][aria-pressed="true"]')].map((b) =>
+		[...document.querySelectorAll('.detail-panel [data-location][aria-pressed="true"]')].map((b) =>
 			b.getAttribute("data-location"),
 		),
 	).toEqual(["bangkok", "chiang-mai"])
@@ -569,7 +608,7 @@ test("a place in the address with no record is dropped", async () => {
 test("closing the filter sheet keeps the view", async () => {
 	const { address } = await setup()
 	await press('[data-action="filter"]')
-	await press("dialog [data-action=close]")
+	await press(".detail-panel [data-action=close-panel]")
 	await exit()
 	expect(filterSheet()).toBeNull()
 	expect(address.calls).toEqual([])

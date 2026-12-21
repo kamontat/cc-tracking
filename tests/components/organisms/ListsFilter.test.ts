@@ -72,7 +72,7 @@ const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g
 
 test("a sheet of status, card and date, with no sort, counting lists", () => {
 	const { root, click } = show()
-	expect(text(root.querySelector("dialog h2"))).toBe("Filter lists")
+	expect(text(root.querySelector(".detail-panel h2"))).toBe("Filter lists")
 	expect([...root.querySelectorAll("fieldset > legend")].map(text)).toEqual(["Status", "Card", "Date", "Group by"])
 	expect(root.querySelector("[data-sort]")).toBeNull()
 	expect([...root.querySelectorAll("[data-status]")].map((b) => text(b))).toEqual([
@@ -110,7 +110,7 @@ test("Clear all resets the draft but keeps the search text; Close applies nothin
 	click("[data-action=clear]")
 	expect(root.querySelector("[data-status=draft]")?.getAttribute("aria-pressed")).toBe("false")
 	expect(root.querySelector("[data-range=month]")?.getAttribute("aria-pressed")).toBe("false")
-	click("[data-action=close]")
+	click("[data-action=close-panel]")
 	await settle()
 	expect(closed()).toBe(1)
 	expect(applied).toEqual([])
@@ -119,7 +119,7 @@ test("Clear all resets the draft but keeps the search text; Close applies nothin
 test("reads in Thai", () => {
 	setLocale("th")
 	const { root } = show()
-	expect(text(root.querySelector("dialog h2"))).toBe("กรองใบรายการ")
+	expect(text(root.querySelector(".detail-panel h2"))).toBe("กรองใบรายการ")
 	expect(text(root.querySelector("fieldset > legend"))).toBe("สถานะ")
 	expect(text(root.querySelector("[data-action=apply]"))).toBe("แสดง 3 ใบ")
 })

@@ -28,6 +28,7 @@
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
+	import { SidePanels } from "#lib/ui/side-panels.svelte"
 	import { sortOrderLabel } from "#lib/ui/sort-label"
 	import { openRepository } from "#lib/ui/startup"
 
@@ -81,7 +82,8 @@
 	let repo: Repository | null = null
 	let data = $state.raw<LimitsData | null>(null)
 	let view = $state.raw<LimitsView>(untrack(() => readLimitsView(address.search())))
-	let filterOpen = $state(false)
+	// One side panel at a time: the record's or the filter's (DD-194).
+	const side = untrack(() => new SidePanels(panel))
 	let sheetTab = $state<SheetTab>("filter")
 	/** Why the store would not open, re-read in the reader's language. */
 	let startupFailure = $state<(() => string) | null>(null)
@@ -168,7 +170,7 @@
 	})
 </script>
 
-<div class="panel-layout" data-panel={panel.open ? "" : undefined}>
+<div class="panel-layout" data-panel={side.open ? "" : undefined}>
 	<div class="limits-main">
 		<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 		{#if data}
@@ -178,7 +180,7 @@
 				onsearch={(q: string) => change({ q })}
 				onopen={(tab: SheetTab) => {
 					sheetTab = tab
-					filterOpen = true
+					side.openFilter()
 				}}
 				count={chips.length}
 				sort={sortLabel}
@@ -200,18 +202,18 @@
 				empty={emptyText}
 				current={panel.record?.kind === "limit" ? panel.record.id : null}
 				onopengroup={(id: string) => panel.show({ kind: "limit", id })} />
-			{#if filterOpen}
+			{#if side.filter}
 				<LimitsFilter
 					tab={sheetTab}
 					view={{ ...view }}
 					owners={data.money.owners}
 					count={countFor}
 					onapply={(next: LimitsView) => {
-						filterOpen = false
+						side.closeFilter()
 						change({ ...next })
 					}}
 					onclose={() => {
-						filterOpen = false
+						side.closeFilter()
 					}} />
 			{/if}
 		{/if}

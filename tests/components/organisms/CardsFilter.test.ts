@@ -136,8 +136,8 @@ test("offers Kept in, Account holder and Sort by, counting cards live", () => {
 
 test("the sheet is titled Filter cards", () => {
 	const { root } = show()
-	expect(root.querySelector("dialog")?.hasAttribute("open")).toBe(true)
-	expect(text(root.querySelector("dialog h2"))).toBe("Filter cards")
+	expect(root.querySelector("aside.detail-panel")).not.toBeNull()
+	expect(text(root.querySelector(".detail-panel h2"))).toBe("Filter cards")
 })
 
 test("every stored place is offered A to Z by its shown name, in the reader's language", () => {
@@ -162,7 +162,7 @@ test("every stored place is offered A to Z by its shown name, in the reader's la
 	const names = offered().map(([, name]) => name as string)
 	expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "th")))
 	expect(names).toContain("กระบี่")
-	expect(text(root.querySelector("dialog h2"))).not.toBe("Filter cards")
+	expect(text(root.querySelector(".detail-panel h2"))).not.toBe("Filter cards")
 })
 
 test("one card reads singular; none disables the button", () => {
@@ -239,7 +239,7 @@ test("Clear all resets the draft but keeps the search", async () => {
 
 test("Close calls onclose and applies nothing", async () => {
 	const { click, closed, applied } = show()
-	click("[data-action=close]")
+	click("[data-action=close-panel]")
 	await settle()
 	expect(closed()).toBe(1)
 	expect(applied).toEqual([])
