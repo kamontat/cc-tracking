@@ -1,52 +1,25 @@
 import { expect, test } from "vitest"
 
-import {
-	clampDetailWidth,
-	DETAIL_WIDTH,
-	detailExpanded,
-	detailWidth,
-	maxDetailWidth,
-	resetDetailWidth,
-	saveDetailExpanded,
-	saveDetailWidth,
-} from "#lib/ui/detail-width"
+import { clampDetailWidth, DETAIL_SIZES, DETAIL_WIDTH, maxDetailWidth } from "#lib/ui/detail-width"
 
-const root = () => document.documentElement.style.getPropertyValue("--cc-detail-panel")
-
-test("no width is saved at first, so the column keeps the token's width", () => {
-	expect(detailWidth()).toBeUndefined()
-})
-
-test("a saved width is remembered and stamped on the page for the column and the list's room", () => {
-	saveDetailWidth(520, 1440)
-	expect(detailWidth()).toBe(520)
-	expect(root()).toBe("520px")
-})
-
-test("a width keeps between the least and half the screen", () => {
-	expect(clampDetailWidth(100, 1440)).toBe(DETAIL_WIDTH.min)
-	expect(clampDetailWidth(5000, 1440)).toBe(maxDetailWidth(1440))
-	expect(maxDetailWidth(1440)).toBe(720)
+test("the column may grow until the list beside it is down to its least", () => {
+	expect(maxDetailWidth(1440)).toBe(1440 - DETAIL_WIDTH.listMin)
+	expect(DETAIL_WIDTH.listMin).toBe(320)
 	// A narrow screen still lets the column be its least.
 	expect(maxDetailWidth(600)).toBe(DETAIL_WIDTH.min)
 })
 
-test("resetting forgets the width and lets the token decide again", () => {
-	saveDetailWidth(520, 1440)
-	resetDetailWidth()
-	expect(detailWidth()).toBeUndefined()
-	expect(root()).toBe("")
+test("a width keeps between the column's least and its widest", () => {
+	expect(clampDetailWidth(100, 1440)).toBe(DETAIL_WIDTH.min)
+	expect(clampDetailWidth(5000, 1440)).toBe(maxDetailWidth(1440))
+	expect(clampDetailWidth(612.4, 1440)).toBe(612)
 })
 
-test("full width is off until the reader turns it on, and is remembered", () => {
-	expect(detailExpanded()).toBe(false)
-	saveDetailExpanded(true)
-	expect(detailExpanded()).toBe(true)
-	saveDetailExpanded(false)
-	expect(detailExpanded()).toBe(false)
+test("each kind of panel has its own width, matching the tokens", () => {
+	expect(DETAIL_SIZES).toEqual({ sm: 22, md: 28, lg: 40 })
 })
 
-test("a saved width that is not a number is ignored", () => {
-	localStorage.setItem("cc:detail-width", "wide")
-	expect(detailWidth()).toBeUndefined()
+test("nothing is kept in the browser's store", async () => {
+	const source = await import("node:fs/promises").then((fs) => fs.readFile("src/lib/ui/detail-width.ts", "utf8"))
+	expect(source).not.toContain("localStorage")
 })

@@ -6,22 +6,21 @@
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import {
-		applyDetailWidth,
+		clampDetailWidth,
 		DETAIL_WIDTH,
-		detailExpanded,
-		detailWidth,
+		type DetailSize,
+		detailSizeWidth,
 		maxDetailWidth,
-		resetDetailWidth,
-		saveDetailExpanded,
-		saveDetailWidth,
 	} from "#lib/ui/detail-width"
 
 	/**
 	 * The detail panel (PRD RD-23, DD-196) around whatever record or form is passed in: from 900px a
-	 * column beside the list (the page's `.panel-layout` makes room for it), which stays usable;
+	 * column docked to the screen's end edge, under the header, beside the list (the page's
+	 * `.panel-layout` centres the list in the room it leaves), which stays usable;
 	 * below 900px a sheet that slides up over the list, with a backdrop. Its head is the `lead`
 	 * (a card's chip), the title over a muted `detail` line, the `actions` (_Edit_, a `MoreMenu`),
-	 * and ×; with `onback`, a ‹ before the title (a form back to its record).
+	 * then the window's controls (full width and ×) as one group; with `onback`, a ‹ before the title
+	 * (a form back to its record).
 	 *
 	 * The panel opens and closes by being rendered: it never closes itself. ×, Escape, the backdrop
 	 * and a swipe down on the head each call `onclose`, and the page decides (`RecordPanel.close`,
@@ -32,10 +31,12 @@
 	 * is one size. With `form` (a form is open) the sheet keeps its height and the body slides in from
 	 * the side; ‹ back slides the record in again.
 	 *
-	 * From 900px the column's start edge is a handle (a focusable separator) that drags it wider
+	 * From 900px the column opens at its kind's width (`size`: a filter `sm`, a record `md`, a list
+	 * `lg`), stamped on `<html>` as `--cc-detail-panel` so the page makes room for it. Its start edge
+	 * is a handle (a focusable separator) that drags it wider, until the list is down to its least,
 	 * or narrower (arrows step it, Home and End go to the ends, a double click puts it back), and
-	 * a toggle before × lets it take the page's whole width. Both are remembered in this browser
-	 * (`#lib/ui/detail-width`), so the next panel opens the same.
+	 * the full-width toggle spreads it across the screen. Nothing is remembered: closing the panel
+	 * forgets both (DD-244).
 	 */
 	interface Props {
 		/** The record's name, or the form's; it names the panel. */
@@ -56,10 +57,24 @@
 		ontouch?: (() => void) | undefined
 		/** A form is open: the body slides in when it opens and back when it closes. */
 		form?: boolean | undefined
+		/** How wide the column opens from 900px: `sm` a filter, `md` a record, `lg` a list. */
+		size?: DetailSize | undefined
 		children: Snippet
 	}
 
-	const { title, detail, lead, actions, onback, backLabel, onclose, ontouch, form = false, children }: Props = $props()
+	const {
+		title,
+		detail,
+		lead,
+		actions,
+		onback,
+		backLabel,
+		onclose,
+		ontouch,
+		form = false,
+		size = "md",
+		children,
+	}: Props = $props()
 
 	/** How far down (in CSS pixels) a swipe on the head must travel to close the sheet. */
 	const SWIPE_CLOSE = 80
@@ -78,15 +93,35 @@
 
 	/** The screen's width, which bounds how wide the column may go. */
 	let viewport = $state(globalThis.innerWidth || 1280)
-	/** The column's width as the reader set it, or the token's until they do. */
-	let width = $state(detailWidth() ?? DETAIL_WIDTH.fallback)
-	let expanded = $state(detailExpanded())
+	/** The page's root font size, which turns the kind's rem width into pixels. */
+	let rootPx = $state(16)
+	/** The width the reader dragged the column to; none until they do, so the kind's width holds. */
+	let width = $state<number | null>(null)
+	let expanded = $state(false)
 	const widest = $derived(maxDetailWidth(viewport))
-	const shown = $derived(Math.min(Math.max(width, DETAIL_WIDTH.min), widest))
+	const shown = $derived(clampDetailWidth(width ?? detailSizeWidth(size, rootPx), viewport))
+	/** What the page reads as `--cc-detail-panel`: the kind's token, or the dragged width. */
+	/** Each kind's width token, named in full so the tokens' check finds them. */
+	const SIZE_TOKENS: Record<DetailSize, string> = {
+		sm: "var(--cc-detail-panel-sm)",
+		md: "var(--cc-detail-panel-md)",
+		lg: "var(--cc-detail-panel-lg)",
+	}
+	const cssWidth = $derived(width === null ? SIZE_TOKENS[size] : `${width}px`)
 
 	const resize = (to: number) => {
-		width = saveDetailWidth(to, viewport)
+		width = clampDetailWidth(to, viewport)
 	}
+
+	// The column's width lives on `<html>`, so the page beside it (app.css) makes the same room.
+	$effect(() => {
+		const root = document.documentElement.style
+		const value = cssWidth
+		root.setProperty("--cc-detail-panel", value)
+		return () => {
+			if (root.getPropertyValue("--cc-detail-panel") === value) root.removeProperty("--cc-detail-panel")
+		}
+	})
 
 	const onResizeKey = (event: KeyboardEvent) => {
 		const to =
@@ -123,13 +158,11 @@
 	}
 
 	const onResizeReset = () => {
-		resetDetailWidth()
-		width = DETAIL_WIDTH.fallback
+		width = null
 	}
 
 	const toggleExpanded = () => {
 		expanded = !expanded
-		saveDetailExpanded(expanded)
 	}
 
 	/** Which way the body last slid: in as a form opens, out as it goes. None while it opens. */
@@ -197,7 +230,7 @@
 		// Whatever had focus as the panel opened (the tile tapped), to hand it back as it closes.
 		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
 		aside?.focus({ preventScroll: true })
-		applyDetailWidth()
+		rootPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 		const onViewport = () => {
 			viewport = globalThis.innerWidth
 		}
@@ -264,25 +297,27 @@
 			{#if actions}
 				<div class="detail-panel__actions">{@render actions()}</div>
 			{/if}
-			<button
-				type="button"
-				class="detail-panel__icon detail-panel__expand"
-				data-variant="quiet"
-				data-action="expand-panel"
-				aria-label={tr("panel.fullWidth")}
-				aria-pressed={expanded}
-				onclick={toggleExpanded}>
-				<SvgIcon name={expanded ? "collapse" : "expand"} />
-			</button>
-			<button
-				type="button"
-				class="detail-panel__icon"
-				data-variant="quiet"
-				data-action="close-panel"
-				aria-label={tr("common.close")}
-				onclick={onclose}>
-				<SvgIcon name="close" />
-			</button>
+			<div class="detail-panel__window">
+				<button
+					type="button"
+					class="detail-panel__icon detail-panel__expand"
+					data-variant="quiet"
+					data-action="expand-panel"
+					aria-label={tr("panel.fullWidth")}
+					aria-pressed={expanded}
+					onclick={toggleExpanded}>
+					<SvgIcon name={expanded ? "collapse" : "expand"} />
+				</button>
+				<button
+					type="button"
+					class="detail-panel__icon"
+					data-variant="quiet"
+					data-action="close-panel"
+					aria-label={tr("common.close")}
+					onclick={onclose}>
+					<SvgIcon name="close" />
+				</button>
+			</div>
 		</div>
 	</div>
 	<div class="detail-panel__body" data-slide={slide}>{@render children()}</div>
@@ -397,6 +432,36 @@
 		padding: 0;
 	}
 
+	/* The window's controls (full width, ×) are one group at the end, apart from the record's
+	   actions: a sunken tray as tall as a head button, its buttons flat inside it. */
+	.detail-panel__window {
+		display: flex;
+		flex: none;
+		flex-direction: row;
+		align-items: center;
+		gap: var(--cc-space-1);
+		padding: var(--cc-space-1);
+		background: var(--cc-surface-sunken);
+		border-radius: var(--cc-radius-sm);
+	}
+
+	.detail-panel__window :global(button[data-variant]) {
+		block-size: calc(var(--cc-control-size) - 2 * var(--cc-space-1));
+		background: transparent;
+		border-color: transparent;
+		border-radius: var(--cc-radius-xs);
+	}
+
+	.detail-panel__window .detail-panel__icon {
+		inline-size: calc(var(--cc-control-size) - 2 * var(--cc-space-1));
+	}
+
+	.detail-panel__window :global(button[data-variant]:hover),
+	.detail-panel__window :global(button[aria-pressed="true"]) {
+		background: var(--cc-surface);
+		box-shadow: var(--cc-shadow-sm);
+	}
+
 	.detail-panel__icon :global(.icon) {
 		inline-size: var(--cc-icon-size);
 		block-size: var(--cc-icon-size);
@@ -430,8 +495,8 @@
 		animation: detail-backward var(--cc-sheet-motion) var(--cc-sheet-ease);
 	}
 
-	/* From 900px: a column beside the list as tall as the screen leaves it, parked under the
-	   header while the list scrolls with the page. */
+	/* From 900px: a column docked to the screen's end edge, from under the header to the bottom,
+	   beside the list, which centres itself in the room left (app.css). */
 	@media (min-width: 900px) {
 		.detail-panel__backdrop {
 			display: none;
@@ -439,16 +504,18 @@
 
 		.detail-panel {
 			position: fixed;
-			top: var(--cc-detail-column-top);
-			bottom: var(--cc-page-foot);
+			top: var(--cc-header-height);
+			bottom: 0;
 			inset-inline-start: auto;
-			inset-inline-end: var(--cc-detail-column-end);
+			inset-inline-end: 0;
 			z-index: 2;
 			inline-size: min(var(--cc-detail-panel), var(--cc-detail-panel-max));
 			block-size: auto;
+			overflow: visible;
 			background: var(--cc-surface);
-			border: var(--cc-border-width) solid var(--cc-border);
-			border-radius: var(--cc-radius-md);
+			border: 0;
+			border-inline-start: var(--cc-border-width) solid var(--cc-border);
+			border-radius: 0;
 			box-shadow: none;
 			animation-name: detail-slide;
 		}
@@ -458,36 +525,80 @@
 			touch-action: auto;
 		}
 
+		.detail-panel__bar {
+			padding-inline: var(--cc-space-5) var(--cc-space-4);
+		}
+
+		.detail-panel__body {
+			padding-inline: var(--cc-space-5);
+		}
+
 		.detail-panel__grab {
 			display: none;
 		}
 
-		/* Full width: the column spans the page's content, edge to edge, over the list. */
+		/* Full width: the column spans the screen, and its head and body keep a readable measure. */
 		.detail-panel[data-expanded] {
-			inset-inline-start: var(--cc-detail-column-end);
+			inset-inline-start: 0;
 			inline-size: auto;
+			border-inline-start: 0;
 		}
 
-		/* A strip along the column's start edge; it shows the accent while held or focused. */
+		.detail-panel[data-expanded] .detail-panel__bar,
+		.detail-panel[data-expanded] .detail-panel__body {
+			padding-inline: max(var(--cc-space-5), (100% - var(--cc-page-width)) / 2);
+		}
+
+		/* The divider between the list and the column: a strip astride the column's start edge with
+		   a grip at its middle. It takes the accent while hovered, held or focused. */
 		.detail-panel__resize {
 			position: absolute;
 			inset-block: 0;
-			inset-inline-start: 0;
+			inset-inline-start: calc(-1 * var(--cc-space-2));
 			z-index: 1;
 			display: block;
-			inline-size: var(--cc-space-2);
+			inline-size: calc(2 * var(--cc-space-2));
 			block-size: auto;
 			margin: 0;
+			background: transparent;
 			border: 0;
 			cursor: col-resize;
 			touch-action: none;
 			outline: none;
 		}
 
-		.detail-panel__resize:hover,
-		.detail-panel__resize:focus-visible,
-		.detail-panel__resize:active {
+		.detail-panel__resize::before {
+			position: absolute;
+			inset-block: 0;
+			inset-inline-start: calc(var(--cc-space-2) - var(--cc-border-width));
+			inline-size: var(--cc-border-width);
+			content: "";
+		}
+
+		.detail-panel__resize::after {
+			position: absolute;
+			inset-block-start: calc(50% - var(--cc-space-5));
+			inset-inline-start: calc(var(--cc-space-2) - var(--cc-space-1));
+			inline-size: var(--cc-space-2);
+			block-size: calc(2 * var(--cc-space-5));
+			content: "";
+			background: var(--cc-surface-sunken);
+			border: var(--cc-border-width) solid var(--cc-border);
+			border-radius: var(--cc-radius-pill);
+		}
+
+		.detail-panel__resize:hover::before,
+		.detail-panel__resize:focus-visible::before,
+		.detail-panel__resize:active::before {
+			inline-size: calc(2 * var(--cc-border-width));
 			background: var(--cc-accent);
+		}
+
+		.detail-panel__resize:hover::after,
+		.detail-panel__resize:focus-visible::after,
+		.detail-panel__resize:active::after {
+			background: var(--cc-accent);
+			border-color: var(--cc-accent);
 		}
 
 		.detail-panel[data-expanded] .detail-panel__resize {

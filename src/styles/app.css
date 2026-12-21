@@ -1658,12 +1658,17 @@ a:any-link:hover {
 }
 
 @media (min-width: 900px) {
+	/* The panel is docked to the screen's end edge (DetailPanel), so the page ends where it starts.
+	   Its start stays under the header's while there is room, and gives way as the panel grows,
+	   down to the list's least (--cc-detail-list-min). */
 	.page:has(.panel-layout[data-panel]) {
-		padding-inline-end: calc(
-			var(--cc-space-4) +
-			min(var(--cc-detail-panel), var(--cc-detail-panel-max)) +
-			var(--cc-space-5)
+		--cc-detail-room: min(var(--cc-detail-panel), var(--cc-detail-panel-max));
+		--cc-detail-gutter: max(
+			0px,
+			min((100% - var(--cc-page-width)) / 2, 100% - var(--cc-detail-room) - var(--cc-detail-list-min))
 		);
+		width: auto;
+		margin-inline: var(--cc-detail-gutter) var(--cc-detail-room);
 	}
 }
 

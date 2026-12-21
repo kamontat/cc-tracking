@@ -150,6 +150,11 @@ test("nothing opens without a list in the address, nor over another kind", async
 	expect($(".detail-panel")).toBeNull()
 })
 
+test("a list's panel opens wide, as a list holds more than a record (DD-244)", async () => {
+	await show(await stocked(), "/transactions/lists?list=d1")
+	expect(document.documentElement.style.getPropertyValue("--cc-detail-panel")).toBe("var(--cc-detail-panel-lg)")
+})
+
 test("a draft: its date, status and cards in the head; its lines and total; Edit, and ⋯ with Duplicate and Delete", async () => {
 	await show(await stocked(), "/transactions/lists?list=d1")
 	expect(title()).toBe("List for Sat, 31 Oct 2026")

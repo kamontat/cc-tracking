@@ -557,7 +557,12 @@
 {/snippet}
 
 {#if view && (ready || startupFailure)}
-	<DetailPanel title={head.title} detail={head.detail} onclose={() => panel.close()} actions={list ? menu : undefined}>
+	<DetailPanel
+		title={head.title}
+		detail={head.detail}
+		onclose={() => panel.close()}
+		actions={list ? menu : undefined}
+		size="lg">
 		<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 		{#if list}
 			{@const current = list}

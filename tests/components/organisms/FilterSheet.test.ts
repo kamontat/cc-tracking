@@ -82,6 +82,11 @@ test("draws the heading, a tab per part and the footer", () => {
 	expect(text(root.querySelector(".filter-footer [data-action=apply]"))).toBe("Show 5 results")
 })
 
+test("opens narrow, as a filter holds less than a record (DD-244)", () => {
+	show()
+	expect(document.documentElement.style.getPropertyValue("--cc-detail-panel")).toBe("var(--cc-detail-panel-sm)")
+})
+
 test("opens on Filter by default, or on the tab asked for", () => {
 	const { root } = show()
 	expect(visible(root)).toEqual(["filter"])

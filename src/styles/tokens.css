@@ -151,23 +151,20 @@
 	--cc-cal-cell: 3.375rem;
 
 	/* The detail panel (RD-23): its column beside the list from 900px, and how much of the
-	   screen's height its sheet takes below that. */
-	--cc-detail-panel: 25rem;
-	/* The widest the column may be, whatever width the reader saved (DD-244): half the screen. */
-	--cc-detail-panel-max: 50vw;
+	   screen's height its sheet takes below that. Each kind opens at its own width (DD-244): a
+	   filter narrow, a record medium, a list wide; the panel stamps the one open (or the width the
+	   reader dragged it to) on <html> as --cc-detail-panel. It may grow until the list beside it is
+	   down to --cc-detail-list-min. */
+	--cc-detail-panel-sm: 22rem;
+	--cc-detail-panel-md: 28rem;
+	--cc-detail-panel-lg: 40rem;
+	--cc-detail-panel: var(--cc-detail-panel-md);
+	--cc-detail-list-min: 20rem;
+	--cc-detail-panel-max: calc(100vw - var(--cc-detail-list-min));
 	--cc-detail-sheet-height: 92dvh;
 
 	/* From 900px a page's bottom padding: its own margin, past a home indicator. */
 	--cc-page-foot: calc(var(--cc-space-7) + env(safe-area-inset-bottom, 0px));
-
-	/* The detail panel's column from 900px is fixed to the screen: from where the page's content
-	   starts (under the header and the page's top padding) to where it ends (above the page's
-	   foot), at the page's content edge, whatever sits above the list (a page's tab bar). So
-	   reading it never scrolls the page; its body scrolls instead. The end edge is the page's
-	   centring (up to --cc-page-width) plus its padding; a fixed box's 100% is the screen's width
-	   without its scrollbar. */
-	--cc-detail-column-top: calc(var(--cc-header-height) + var(--cc-space-5));
-	--cc-detail-column-end: calc((100% - min(100%, var(--cc-page-width))) / 2 + var(--cc-space-4));
 
 	/* The room under the panel body's last line, past a phone's home indicator. A form's sticky
 	   save sinks through it, so it parks at the panel's very foot. */
