@@ -44,7 +44,7 @@
 		say?: string | Say
 		/** The buttons, at the end of the opened row's foot (DD-164). */
 		actions?: Snippet
-		/** Anything else the drawer shows, first in it (the restore preview's records, DD-239). */
+		/** Anything else the drawer shows, first in it (the restore preview's records, DD-241). */
 		body?: Snippet
 	}
 
@@ -75,6 +75,7 @@
 		purchase: "cards",
 		payment: "wallet",
 		saved: "bookmark",
+		fee: "wallet",
 	}
 
 	const pieces = $derived(typeof say === "string" ? (say ? [say] : []) : say)
@@ -374,7 +375,8 @@
 		border-radius: var(--cc-radius-sm);
 	}
 
-	.a-ic[data-kind="waiting"] {
+	.a-ic[data-kind="waiting"],
+	.a-ic[data-kind="fee"] {
 		color: var(--cc-warning);
 		background: var(--cc-warning-surface);
 	}
@@ -385,7 +387,7 @@
 	}
 
 	/* A neutral icon tile on a hovered row (see the row's hover above). */
-	.a-row:has(> button.a-hit:hover) .a-ic:not([data-kind="waiting"], [data-kind="overdue"]) {
+	.a-row:has(> button.a-hit:hover) .a-ic:not([data-kind="waiting"], [data-kind="fee"], [data-kind="overdue"]) {
 		background: var(--cc-surface);
 	}
 

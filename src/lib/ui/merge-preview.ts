@@ -3,7 +3,7 @@ import type { Card, CycleRule, LimitGroup, ListLine, LocationRecord, OwnerRecord
 import type { MessageKey } from "#lib/i18n/catalog"
 import type { MergeChange, MergeOutcome, MergePlan } from "#lib/storage/merge-plan"
 
-import { displayDate, periodLabel } from "#lib/domain/date"
+import { displayDate, monthName, periodLabel } from "#lib/domain/date"
 import { formatAmount } from "#lib/domain/money"
 import { describeCycleText, locationName } from "#lib/i18n/format"
 import { getLocale, t } from "#lib/i18n/index"
@@ -125,6 +125,8 @@ const FIELDS: Record<string, MessageKey> = {
 	savedAt: "backup.field.savedAt",
 	movedTo: "backup.field.movedTo",
 	takesPurchases: "backup.field.takesPurchases",
+	annualFee: "form.section.fee",
+	merchant: "merchant.label",
 }
 
 /** A field's value as the reader reads it: money as baht, dates as dates, ids as names. */
@@ -162,6 +164,19 @@ function valueText(field: string, value: unknown, names: Names): string {
 			return names.groups.get(value as string)?.name ?? String(value)
 		case "owner":
 			return names.owners.get(value as string)?.name ?? String(value)
+		case "annualFee": {
+			// The waive rules are summed up by the card panel; here the fee and its month say enough.
+			const fee = value as { amount: number; month: number; waive?: { rules: unknown[] } }
+			const month = monthName(`2000-${String(fee.month).padStart(2, "0")}-01`, getLocale())
+			const rules = fee.waive
+				? [
+						fee.waive.rules.length === 1
+							? t("backup.value.feeRules.one")
+							: t("backup.value.feeRules.many", { count: fee.waive.rules.length }),
+					]
+				: []
+			return [formatAmount(fee.amount), month, ...rules].join(" · ")
+		}
 		case "lines": {
 			const lines = value as ListLine[]
 			const total = lines.reduce((sum, line) => sum + line.amount, 0)
@@ -233,7 +248,7 @@ const countsLine = (changes: MergeChange[], outcomes: readonly MergeOutcome[]): 
 		.join(" · ")
 
 /**
- * The restore question's preview of a Merge (FR-30, DD-239): for each kind with records on
+ * The restore question's preview of a Merge (FR-30, DD-241): for each kind with records on
  * either side, its counts and its records grouped by what Merge does with them, each named,
  * and each field that differs as it changes. In the reader's language; call it again after a
  * language switch.

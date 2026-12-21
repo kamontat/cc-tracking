@@ -80,6 +80,7 @@ test("offers Kept in, Account holder and Sort by, counting cards live", () => {
 		"Status",
 		"Usage",
 		"Balance",
+		"Annual fee",
 		"Sort by",
 		"Group by",
 	])
@@ -103,6 +104,13 @@ test("offers Kept in, Account holder and Sort by, counting cards live", () => {
 		"Close date",
 		"Due date",
 		"Used",
+		"Fee month",
+	])
+	expect([...root.querySelectorAll("[data-fee]")].map((b) => text(b))).toEqual([
+		"Waived this year",
+		"Not waived yet",
+		"Can't be waived",
+		"No fee",
 	])
 	expect([...root.querySelectorAll("[data-usage]")].map((b) => text(b))).toEqual([
 		"Used this statement",
@@ -175,6 +183,9 @@ test("apply lets the sheet go, then hands back the draft view", async () => {
 	click("[data-usage=unused]")
 	click("[data-state=credit]")
 	click("[data-status=ready]")
+	click("[data-fee=pending]")
+	click("[data-fee=none]")
+	expect(root.querySelector("[data-fee=pending]")?.getAttribute("aria-pressed")).toBe("true")
 	expect(root.querySelector("[data-status=ready]")?.getAttribute("aria-pressed")).toBe("true")
 	expect(root.querySelector("[data-usage=unused]")?.getAttribute("aria-pressed")).toBe("true")
 	expect(root.querySelector("[data-sort=room]")?.getAttribute("aria-pressed")).toBe("true")
@@ -189,6 +200,7 @@ test("apply lets the sheet go, then hands back the draft view", async () => {
 			usage: ["unused"],
 			states: ["credit"],
 			status: ["ready"],
+			fee: ["pending", "none"],
 			sort: "room",
 			dir: "desc",
 			by: "limit",
@@ -213,6 +225,7 @@ test("Clear all resets the draft but keeps the search", async () => {
 			usage: ["used"],
 			states: ["owes"],
 			status: ["ready"],
+			fee: ["fixed"],
 			sort: "name",
 			dir: "desc",
 			by: "holder",

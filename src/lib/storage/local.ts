@@ -41,7 +41,7 @@ const OLD_PAYMENT = `${PREFIX}payment:`
 const BATCH_START = `${PREFIX}batch-start`
 /** One-off notices a data migration leaves for the next page load; see `migrate-locations`. */
 const MIGRATION = `${PREFIX}migration:`
-/** What a delete leaves (DD-238): `cc:deleted:<kind>:<record key>`. */
+/** What a delete leaves (DD-240): `cc:deleted:<kind>:<record key>`. */
 const DELETED = `${PREFIX}deleted:`
 
 export const cardKey = (cardId: string): string => `${CARD}${encodeURIComponent(cardId)}`

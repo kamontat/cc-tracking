@@ -71,6 +71,18 @@ describe("a saved list read through its purchases", () => {
 		])
 	})
 
+	test("a line shows its purchase's shop, even one changed since (DD-238)", () => {
+		const list = saved({
+			lines: [
+				{ cardId: "a", amount: 100, made: true, purchaseId: "l1-0", merchant: "Central" },
+				{ cardId: "c", amount: 300, made: true, purchaseId: "l1-1", merchant: "Shell" },
+			],
+		})
+		const [live] = liveLists([list], [purchase("l1-0", "a", 100, { merchant: "Lotus" }), purchase("l1-1", "c", 300)])
+		expect(live?.lines[0]?.merchant).toBe("Lotus")
+		expect(live?.lines[1] && "merchant" in live.lines[1]).toBe(false)
+	})
+
 	test("a purchase dated away from the list says the day it was bought on", () => {
 		const [live] = liveLists(
 			[saved()],

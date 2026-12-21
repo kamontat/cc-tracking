@@ -5,7 +5,7 @@
 	import { OpenRows } from "#lib/ui/open-row.svelte"
 
 	/**
-	 * What Merge would do with a copy (FR-30, DD-239), shown on the restore question: a line of
+	 * What Merge would do with a copy (FR-30, DD-241), shown on the restore question: a line of
 	 * totals, then one row per kind with its counts and, in front, how many records Merge writes.
 	 * A row opens (`ActionRow`, one at a time) on its records grouped by outcome, each named, with
 	 * each differing field as it changes or, when this side is kept, as it stands on both sides.

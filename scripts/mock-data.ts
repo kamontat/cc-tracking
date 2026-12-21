@@ -305,6 +305,32 @@ export function buildMockBackup(today: PlainDate, seed: string = today): Backup 
 	purchase(main.id, closeDateOf(main.cycle, addPeriods(openPeriod(main, today), -between(2, 10))), baht(500, 6_000))
 	purchase(main.id, addDays(today, between(2, 10)), baht(500, 3_000), "Booked ahead: hotel deposit")
 
+	// Annual fees (DD-237): the main card waives by times or spend or a shop, bought at one lately
+	// (DD-238); a card that is due soon waives only by spend, within weeks of its fee month; and
+	// the card in credit has a fee that can't be waived.
+	const monthIn = (months: number): number => ((parseDate(today).month - 1 + months + 12) % 12) + 1
+	main.annualFee = {
+		amount: baht(500, 3_000),
+		month: monthIn(between(3, 9)),
+		waive: {
+			rules: [
+				{ goal: "times", target: 5, minEach: baht(1_000, 2_000) },
+				{ goal: "spend", target: baht(5_000, 20_000), shop: "Central" },
+				{ goal: "times", target: 10, shop: "Shell" },
+			],
+			match: "any",
+		},
+	}
+	purchase(main.id, addDays(today, -between(5, 40)), baht(500, 4_000), "Fuel")
+	const shopped = purchases.at(-1)
+	if (shopped) shopped.merchant = "Shell"
+	soon.annualFee = {
+		amount: baht(1_000, 5_000),
+		month: monthIn(1),
+		waive: { rules: [{ goal: "spend", target: baht(400_000, 800_000) }], match: "all" },
+	}
+	inCredit.annualFee = { amount: baht(2_000, 6_000), month: monthIn(between(1, 11)) }
+
 	// Saved lists: their made lines are the purchases `<list id>-<n>` on the list's date.
 	const lists: PurchaseList[] = []
 	const savedList = (date: PlainDate, lines: PurchaseList["lines"], movedTo?: string): void => {

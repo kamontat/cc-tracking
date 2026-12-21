@@ -1000,3 +1000,18 @@ test("when a row alone on its day goes, focus moves to the next day's heading", 
 	await set({ groups: byDay([days[0], days[2]] as TxEntry[]) })
 	expect(deepActive()).toBe(root.querySelector('[data-refocus="day:2026-10-29"]'))
 })
+
+const withShop = (entry: TxEntry, merchant: string): TxEntry => {
+	if (entry.kind !== "purchase") throw new Error("expected a purchase")
+	return { ...entry, purchase: { ...entry.purchase, merchant } }
+}
+
+test("a purchase's shop shows beside its note on the sub line", async () => {
+	const shopped = purchase("s1", 50_00, "milk")
+	const bare = purchase("s2", 20_00)
+	const { root } = await show({
+		entries: [withShop(shopped, "Big C"), withShop(bare, "Tops")],
+	})
+	expect(text(root, '[data-row="buy:A:s1"] .a-sub')).toBe("milk · at Big C · 31 Oct 2026")
+	expect(text(root, '[data-row="buy:A:s2"] .a-sub')).toBe("at Tops · 31 Oct 2026")
+})

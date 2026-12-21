@@ -15,6 +15,7 @@
 	import UsageChart from "#components/molecules/UsageChart.svelte"
 	import ListCardPicker from "#components/organisms/ListCardPicker.svelte"
 	import { datePassed, lineWarnings } from "#lib/domain/amount-warnings"
+	import { merchantsOf, sameMerchant } from "#lib/domain/annual-fee"
 	import { dayMonth, displayDate, headerDate, isValidDate } from "#lib/domain/date"
 	import { draftLines, lineAmount, roomAfter } from "#lib/domain/list-entry"
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
@@ -29,7 +30,8 @@
 	 * Writing a purchase list (DD-195): the list first, one row per card with what its orders add
 	 * up to, then *+ Add a card*. The add-a-card sheet (`sheet`) is the picker (every ready card
 	 * with its last 12 statements) or one card: its figures and statement chart over its orders,
-	 * each an amount and an optional note (DD-186), with the card's warnings. A card being added
+	 * each an amount, an optional note (DD-186) and, for a card whose annual fee names shops, the
+	 * shop it is bought at (DD-238), with the card's warnings. A card being added
 	 * joins the list only on *Add to list* or *Add & pick another*; leaving the sheet first drops
 	 * what was typed for it. A row opens its card's sheet again, to change it or take it off.
 	 * The sheet lives in the page's address, so the page moves it: every change asks `onsheet`.
@@ -64,6 +66,8 @@
 		entries: Record<string, string[]>
 		/** The notes' first texts, by card, one per order; a card's new value replaces what was typed. */
 		notes: Record<string, string[]>
+		/** The shops' first picks, by card, one per order ("" for none); a card's new value replaces what was picked. */
+		merchants?: Record<string, string[]>
 		/** The open sheet: the picker, one card, or none. */
 		sheet: ListSheet
 		/** Asks the page to open, change or close the sheet. */
@@ -72,6 +76,7 @@
 			date: PlainDate
 			entries: Record<string, string[]>
 			notes: Record<string, string[]>
+			merchants: Record<string, string[]>
 		}) => void
 		/** *Mark as sent*, once every amount is money and one is more than 0. */
 		onsend: (detail: { date: PlainDate }) => void
@@ -97,6 +102,7 @@
 		date,
 		entries,
 		notes,
+		merchants = {},
 		sheet,
 		onsheet,
 		onentrychange,
@@ -118,6 +124,7 @@
 	// What the reader typed lives here, so a parent re-render keeps it.
 	let typed = $state<Record<string, string[]>>(untrack(() => ({ ...entries })))
 	let typedNotes = $state<Record<string, string[]>>(untrack(() => ({ ...notes })))
+	let typedShops = $state<Record<string, string[]>>(untrack(() => ({ ...merchants })))
 	let dateText = $state<string>(untrack(() => date))
 	let sheetRef = $state<ReturnType<typeof Sheet> | undefined>()
 	let stepRoot = $state<HTMLElement | undefined>()
@@ -135,6 +142,7 @@
 	// copy of the same values after every reload, and that must keep what was typed.
 	let seenEntries = untrack(() => ({ ...entries }))
 	let seenNotes = untrack(() => ({ ...notes }))
+	let seenShops = untrack(() => ({ ...merchants }))
 	let seenDate = untrack(() => date)
 	$effect.pre(() => {
 		const next = entries
@@ -153,6 +161,14 @@
 		})
 	})
 	$effect.pre(() => {
+		const next = merchants
+		untrack(() => {
+			const changed = changedKeys(next, seenShops)
+			seenShops = { ...next }
+			if (Object.keys(changed).length > 0) typedShops = { ...typedShops, ...changed }
+		})
+	})
+	$effect.pre(() => {
 		const next = date
 		if (next === seenDate) return
 		seenDate = next
@@ -165,11 +181,17 @@
 	const effectiveDate = $derived(isValidDate(dateText) ? dateText : today)
 
 	const changed = () => {
-		onentrychange({ date: effectiveDate, entries: { ...typed }, notes: { ...typedNotes } })
+		onentrychange({
+			date: effectiveDate,
+			entries: { ...typed },
+			notes: { ...typedNotes },
+			merchants: { ...typedShops },
+		})
 	}
 
 	/** How many orders a card has: at least one, else as many as anything typed for it. */
-	const orderCount = (cardId: string) => Math.max(1, typed[cardId]?.length ?? 0, typedNotes[cardId]?.length ?? 0)
+	const orderCount = (cardId: string) =>
+		Math.max(1, typed[cardId]?.length ?? 0, typedNotes[cardId]?.length ?? 0, typedShops[cardId]?.length ?? 0)
 
 	/** A card's texts, one per order, blanks filling in what was never typed. */
 	const padded = (texts: string[] | undefined, count: number) =>
@@ -189,10 +211,24 @@
 		changed()
 	}
 
+	const setShop = (cardId: string, order: number, name: string) => {
+		const next = padded(typedShops[cardId], orderCount(cardId))
+		next[order] = name
+		typedShops = { ...typedShops, [cardId]: next }
+		changed()
+	}
+
+	/** An order's shop choices: the card's shops, and the one it holds if the card no longer names it. */
+	const shopChoices = (card: Card, held: string) => {
+		const names = merchantsOf(card)
+		return held.trim() && !names.some((name) => sameMerchant(name, held)) ? [...names, held] : names
+	}
+
 	const addOrder = async (cardId: string) => {
 		const count = orderCount(cardId)
 		typed = { ...typed, [cardId]: [...padded(typed[cardId], count), ""] }
 		typedNotes = { ...typedNotes, [cardId]: [...padded(typedNotes[cardId], count), ""] }
+		if (cardId in typedShops) typedShops = { ...typedShops, [cardId]: [...padded(typedShops[cardId], count), ""] }
 		changed()
 		await tick()
 		stepRoot?.querySelector<HTMLInputElement>(`[data-order="${count}"] [data-field="amount"]`)?.focus()
@@ -203,16 +239,19 @@
 		const without = (texts: string[] | undefined) => padded(texts, count).filter((_, i) => i !== order)
 		typed = { ...typed, [cardId]: without(typed[cardId]) }
 		typedNotes = { ...typedNotes, [cardId]: without(typedNotes[cardId]) }
+		if (cardId in typedShops) typedShops = { ...typedShops, [cardId]: without(typedShops[cardId]) }
 		changed()
 	}
 
 	/** Forgets what was typed for a card: one that left the list, or was never added. */
 	const forget = (cardId: string) => {
-		if (!(cardId in typed) && !(cardId in typedNotes)) return
+		if (!(cardId in typed) && !(cardId in typedNotes) && !(cardId in typedShops)) return
 		const { [cardId]: _amounts, ...keptAmounts } = typed
 		const { [cardId]: _notes, ...keptNotes } = typedNotes
+		const { [cardId]: _shops, ...keptShops } = typedShops
 		typed = keptAmounts
 		typedNotes = keptNotes
+		typedShops = keptShops
 		changed()
 	}
 
@@ -344,7 +383,7 @@
 		return countWords("purchaseList.total", { cards: cards.length, orders: all.length })
 	})
 
-	/** A row's muted line: its orders, then what is wrong or its room after, then its notes. */
+	/** A row's muted line: its orders, then what is wrong or its room after, then its shops and notes. */
 	const detail = (view: ReturnType<typeof viewOf>) => {
 		const parts: string[] = []
 		if (view.orders.length > 1) parts.push(tr("purchaseList.row.orders", { count: view.orders.length }))
@@ -352,6 +391,10 @@
 		else if (view.warnings.length === 1) parts.push(tr("purchaseList.row.warn.one"))
 		else if (view.warnings.length > 1) parts.push(tr("purchaseList.row.warn.many", { count: view.warnings.length }))
 		else parts.push(tr("purchaseList.row.after", { amount: view.after }))
+		const shops = [...new Set(padded(typedShops[view.card.id], view.orders.length).map((n) => n.trim()))].filter(
+			Boolean,
+		)
+		if (shops.length > 0) parts.push(tr("merchant.at", { name: shops.join(", ") }))
 		const noted = padded(typedNotes[view.card.id], view.orders.length)
 			.map((n) => n.trim())
 			.filter(Boolean)
@@ -532,8 +575,13 @@
 		<div class="orders">
 			{#each view.orders as bad, order (order)}
 				{@const named = { card: cardName(card.id, card), n: order + 1 }}
+				{@const shop = typedShops[card.id]?.[order] ?? ""}
+				{@const choices = shopChoices(card, shop)}
 				<div class="order" data-order={order}>
-					<div class="order-fields amount-box" data-bad={bad ? "" : undefined}>
+					<div
+						class="order-fields amount-box"
+						data-bad={bad ? "" : undefined}
+						data-shops={choices.length > 0 ? "" : undefined}>
 						<label class="amount-in">
 							<span aria-hidden="true">฿</span>
 							<input
@@ -546,6 +594,19 @@
 								oninput={(e) => setAmount(card.id, order, e.currentTarget.value)}
 								onkeydown={(e) => onEnter(e, card)}>
 						</label>
+						{#if choices.length > 0}
+							<select
+								class="shop-in"
+								data-field="merchant"
+								aria-label={many ? tr("merchant.forOrder", named) : tr("merchant.for", named)}
+								value={shop}
+								onchange={(e) => setShop(card.id, order, e.currentTarget.value)}>
+								<option value="">{tr("merchant.none")}</option>
+								{#each choices as name (name)}
+									<option value={name}>{name}</option>
+								{/each}
+							</select>
+						{/if}
 						<input
 							class="note-in"
 							data-field="note"
@@ -1021,8 +1082,8 @@
 		gap: var(--cc-space-2);
 	}
 
-	/* An order is one of app.css's amount boxes: the amount, the note beside it after a rule, and
-	   its × once there are two. */
+	/* An order is one of app.css's amount boxes: the amount, the shop (when the card has shops) and
+	   the note beside it after a rule each, and its × once there are two. */
 	.order {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
@@ -1040,6 +1101,47 @@
 		padding: var(--cc-space-2) var(--cc-space-3);
 		font-size: var(--cc-text-sm);
 		border-inline-start: var(--cc-border-width) solid var(--cc-border);
+	}
+
+	/* A card with shops (DD-238): the shop picker sits between the amount and the note, after a
+	   rule like the note's. On a phone the note wraps under the amount and shop, the full width of
+	   the box. */
+	.order .order-fields[data-shops] {
+		grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
+	}
+
+	/* The browser's arrow is dropped for the token chevron, a gutter from the edge on both sides. */
+	.order-fields .shop-in {
+		align-self: stretch;
+		min-inline-size: 0;
+		max-inline-size: 100%;
+		padding: var(--cc-space-2) var(--cc-space-3);
+		padding-right: calc(var(--cc-space-3) * 2 + var(--cc-select-chevron-size));
+		font-size: var(--cc-text-sm);
+		color: var(--cc-text);
+		appearance: none;
+		-webkit-appearance: none;
+		background-color: transparent;
+		background-image: var(--cc-select-chevron);
+		background-repeat: no-repeat;
+		background-position: right var(--cc-space-3) center;
+		background-size: var(--cc-select-chevron-size);
+		border: 0;
+		border-inline-start: var(--cc-border-width) solid var(--cc-border);
+		border-radius: 0;
+	}
+
+	@media (max-width: 599px) {
+		.order .order-fields[data-shops] {
+			grid-template-columns: auto minmax(0, 1fr) auto;
+		}
+
+		.order-fields[data-shops] .note-in {
+			grid-column: 1 / -1;
+			grid-row: 2;
+			border-inline-start: 0;
+			border-block-start: var(--cc-border-width) solid var(--cc-border);
+		}
 	}
 
 	/* A small × with no word, so it never reads as a second Remove beside the card's own. */

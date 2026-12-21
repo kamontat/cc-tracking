@@ -32,9 +32,15 @@ import {
 	purchaseProblem,
 } from "#lib/storage/transfer"
 
-/** The version export writes: 6 adds each record's `updatedAt` and the tombstones (DD-237, DD-238). */
-export const BACKUP_VERSION = 6
-/** The version that first linked purchases and saved lists (DD-225). */
+/**
+ * The version export writes: 5 added a purchase's `listId` and a saved line's `purchaseId`
+ * (DD-225); 6 added a card's `annualFee` and a purchase's and line's `merchant` (DD-237,
+ * DD-238); 7 adds each record's `updatedAt` and the tombstones (DD-239, DD-240).
+ */
+export const BACKUP_VERSION = 7
+/** The version before the stamps and tombstones, still read as it is. */
+const BACKUP_FEES = 6
+/** The version before the annual fee, still read as it is. */
 const BACKUP_LINKS = 5
 /** The version that first carried the owners (RD-30). */
 const BACKUP_OWNERS = 4
@@ -45,7 +51,7 @@ const BACKUP_OLDEST = 3
 const startingOwners = (): OwnerRecord[] => DEFAULT_OWNERS.map((owner) => ({ ...owner }))
 
 export type Backup = {
-	version: 6
+	version: 7
 	exportedAt: string
 	limitGroups: LimitGroup[]
 	cards: Card[]
@@ -56,7 +62,7 @@ export type Backup = {
 	locations: LocationRecord[]
 	/** Version 4 on (RD-30); a version 3 file carries the starting three, its closed set. */
 	owners: OwnerRecord[]
-	/** Version 6 on (DD-238): what was deleted, and when. An older file has none. */
+	/** Version 7 on (DD-240): what was deleted, and when. An older file has none. */
 	deleted: Tombstone[]
 }
 
@@ -118,6 +124,34 @@ const isPositiveAmount = (value: unknown): boolean => isInteger(value) && value 
 const inRange = (value: unknown, low: number, high: number): boolean =>
 	isInteger(value) && value >= low && value <= high
 
+/** A shop name: text with something in it besides spaces (DD-238). */
+const isMerchant = (value: unknown): boolean => typeof value === "string" && value.trim() !== ""
+
+/** Whether a card's `annualFee`, when present, is one the card form could have saved (DD-237). */
+function feeProblem(fee: unknown): MessageKey | null {
+	if (fee === undefined) return null
+	if (!isPlainObject(fee)) return "backup.problem.badFee"
+	if (!isPositiveAmount(prop(fee, "amount")) || !inRange(prop(fee, "month"), 1, 12)) return "backup.problem.badFee"
+	const waive = prop(fee, "waive")
+	if (waive === undefined) return null
+	if (!isPlainObject(waive)) return "backup.problem.badFee"
+	const match = prop(waive, "match")
+	if (match !== "all" && match !== "any") return "backup.problem.badFee"
+	const rules = prop(waive, "rules")
+	if (!isList(rules) || rules.length === 0) return "backup.problem.badFee"
+	for (const rule of rules) {
+		if (!isPlainObject(rule)) return "backup.problem.badFee"
+		const goal = prop(rule, "goal")
+		if (goal !== "times" && goal !== "spend") return "backup.problem.badFee"
+		if (!isPositiveAmount(prop(rule, "target"))) return "backup.problem.badFee"
+		const shop = prop(rule, "shop")
+		if (shop !== undefined && !isMerchant(shop)) return "backup.problem.badFee"
+		const minEach = prop(rule, "minEach")
+		if (minEach !== undefined && !isPositiveAmount(minEach)) return "backup.problem.badFee"
+	}
+	return null
+}
+
 /** DR-25 and DR-26, checked once the card's shape is known to be sound. */
 function cardRangeProblem(card: Record<string, unknown>): MessageKey | null {
 	if (!/^\d{4}$/.test(String(prop(card, "last4")))) return "backup.problem.badLast4"
@@ -146,7 +180,7 @@ const cardAllProblem =
 		const group = prop(card, "limitGroupId")
 		if (group === undefined || group === "") return "backup.problem.missingLimitGroup"
 		if (typeof group !== "string" || !groupIds.has(group)) return "backup.problem.unknownLimitGroup"
-		return cardRangeProblem(card)
+		return cardRangeProblem(card) ?? feeProblem(prop(card, "annualFee"))
 	}
 
 function purchaseAllProblem(value: unknown): MessageKey | null {
@@ -154,6 +188,8 @@ function purchaseAllProblem(value: unknown): MessageKey | null {
 	if (problem) return problem
 	const listId = prop(value as Record<string, unknown>, "listId")
 	if (listId !== undefined && !isNonEmptyString(listId)) return "backup.problem.badListId"
+	const merchant = prop(value as Record<string, unknown>, "merchant")
+	if (merchant !== undefined && !isMerchant(merchant)) return "backup.problem.badMerchant"
 	return isPositiveAmount(prop(value as Record<string, unknown>, "amount")) ? null : "backup.problem.badAmountRange"
 }
 
@@ -211,6 +247,8 @@ function listProblem(value: unknown): MessageKey | null {
 		if (note !== undefined && typeof note !== "string") return "backup.problem.badNote"
 		const purchaseId = prop(line, "purchaseId")
 		if (purchaseId !== undefined && !isNonEmptyString(purchaseId)) return "backup.problem.badPurchaseId"
+		const merchant = prop(line, "merchant")
+		if (merchant !== undefined && !isMerchant(merchant)) return "backup.problem.badMerchant"
 	}
 	return null
 }
@@ -243,7 +281,7 @@ function tombstoneProblem(value: unknown): MessageKey | null {
 
 /**
  * Checks each record with `problemOf`, then its `updatedAt`, which any kind may carry and must
- * be a date and time when it does (DD-237).
+ * be a date and time when it does (DD-239).
  */
 function check(records: unknown[], key: MessageKey, problemOf: (value: unknown) => MessageKey | null): void {
 	for (const [index, record] of records.entries()) {
@@ -263,10 +301,10 @@ function trimmedNote<T extends { note?: string }>(record: T): T {
 }
 
 /**
- * Reads a version 3, 4, 5 or 6 file as version 6, rejecting the whole file before anything is
+ * Reads a version 3 to 7 file as version 7, rejecting the whole file before anything is
  * written when any record breaks a shape or range rule (RD-06). Any other version, the
  * retired versions 1 and 2 included, is rejected as one this app does not read. A file's cards
- * must each name one of its own locations. A version 4 or 5 file's groups and supplementary cards
+ * must each name one of its own locations. A version 4, 5 or 6 file's groups and supplementary cards
  * must each name one of its own owners; a version 3 file keeps the closed set of owners and
  * carries the starting three (DC-06).
  */
@@ -288,6 +326,7 @@ export function parseAnyBackup(text: string): Backup {
 		version !== BACKUP_OLDEST &&
 		version !== BACKUP_OWNERS &&
 		version !== BACKUP_LINKS &&
+		version !== BACKUP_FEES &&
 		version !== BACKUP_VERSION
 	) {
 		throw new MessageError("backup.version", {
@@ -399,7 +438,7 @@ export type ImportOptions = {
 /**
  * Merges a file into what is stored (FR-30): the newer side of each record wins, a delete in the
  * file goes through when it is newer than the record's last change here, and nothing a kept
- * record names is deleted (`planMerge`, DD-237, DD-238). With no stamps on either side the file
+ * record names is deleted (`planMerge`, DD-239, DD-240). With no stamps on either side the file
  * wins, except for a location or owner, kept here so an old backup cannot undo a rename or a
  * *Takes purchases* tick (see `ImportOptions.overSeeded` for the one exception). Settings are
  * never touched.

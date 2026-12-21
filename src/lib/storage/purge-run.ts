@@ -39,7 +39,7 @@ export async function previewPurge(
 /**
  * Write a plan to storage: delete its purchases, payments, saved lists and frozen statement
  * dates, and save the trimmed payments. Each delete leaves a tombstone, so a later merge does
- * not bring the old records back (DD-238). With `cutoff`, the tombstones from before that day
+ * not bring the old records back (DD-240). With `cutoff`, the tombstones from before that day
  * go too. A failure part-way leaves what was already written.
  */
 export async function applyPurge(repo: Repository, plan: PurgePlan, cutoff?: PlainDate): Promise<void> {

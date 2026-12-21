@@ -1,6 +1,8 @@
+import type { FeeProgress } from "#lib/domain/annual-fee"
 import type { GroupRoom } from "#lib/domain/room"
 import type { Card, CardLedger, LimitGroup, LocationRecord, PlainDate } from "#lib/domain/types"
 
+import { feeBillDate, feeProgress, feeState } from "#lib/domain/annual-fee"
 import { canPurchase } from "#lib/domain/card"
 import { closeDateOf, dueDateOf } from "#lib/domain/cycle"
 import { compareDates, today as todayOf } from "#lib/domain/date"
@@ -13,13 +15,14 @@ import { getLocale } from "#lib/i18n/index"
 
 /**
  * How the Cards page orders its cards, in each section; `card` (by id) is the default. `used` is
- * what the card itself owes now, less its credit, not its limit group's total.
+ * what the card itself owes now, less its credit, not its limit group's total. `fee` is the month
+ * its annual fee is billed (`feeBillDate`), a card with no fee last whichever way it runs.
  */
-export type CardsSort = "card" | "room" | "name" | "close" | "due" | "used"
+export type CardsSort = "card" | "room" | "name" | "close" | "due" | "used" | "fee"
 
-export const CARDS_SORTS: readonly CardsSort[] = ["card", "room", "name", "close", "due", "used"]
+export const CARDS_SORTS: readonly CardsSort[] = ["card", "room", "name", "close", "due", "used", "fee"]
 
-/** Each Cards sort's own direction: by id, most room, A to Z, soonest close and due, most used. */
+/** Each Cards sort's own direction: by id, most room, A to Z, soonest close and due, most used, soonest fee. */
 export const CARDS_DIRS: Record<CardsSort, SortDir> = {
 	card: "asc",
 	room: "desc",
@@ -27,6 +30,7 @@ export const CARDS_DIRS: Record<CardsSort, SortDir> = {
 	close: "asc",
 	due: "asc",
 	used: "desc",
+	fee: "asc",
 }
 
 /**
@@ -53,6 +57,14 @@ export type CardsStatus = "ready"
 export const CARDS_STATUSES: readonly CardsStatus[] = ["ready"]
 
 /**
+ * Where a card's annual fee stands this fee year (DD-237): `met`, `pending` and `fixed` as
+ * `feeState` has them, `none` for a card with no fee.
+ */
+export type CardsFee = "met" | "pending" | "fixed" | "none"
+
+export const CARDS_FEES: readonly CardsFee[] = ["met", "pending", "fixed", "none"]
+
+/**
  * What narrows any list of cards (Cards and Home's _Owed_, RD-29): the search,
  * the places and the account holders. An empty list means "any".
  */
@@ -62,8 +74,16 @@ export type CardFilter = {
 	owners: Owner[]
 }
 
-/** What narrows the Cards page: Cards' search, places and holders, how a card was used, its balance and its status (any of each). */
-export type CardsFilter = CardFilter & { usage: CardsUsage[]; states: CardsState[]; status: CardsStatus[] }
+/**
+ * What narrows the Cards page: Cards' search, places and holders, how a card was used, its
+ * balance, its status and its annual fee (any of each).
+ */
+export type CardsFilter = CardFilter & {
+	usage: CardsUsage[]
+	states: CardsState[]
+	status: CardsStatus[]
+	fee: CardsFee[]
+}
 
 /** What the Cards page sections its cards by: place (the default), account holder, limit group, or not at all. */
 export type CardsGroup = "place" | "holder" | "limit" | "none"
@@ -82,6 +102,7 @@ export const DEFAULT_CARDS_VIEW: CardsView = {
 	usage: [],
 	states: [],
 	status: [],
+	fee: [],
 	sort: "card",
 	dir: "asc",
 	by: "place",
@@ -170,6 +191,19 @@ export function cardShownDates(card: Card, today: PlainDate, ledger?: CardLedger
 	return bill ? { closeDate: bill.closeDate, dueDate: bill.dueDate } : cardOpenDates(card, today, ledger)
 }
 
+/**
+ * The card's progress on its annual fee waiver (`feeProgress`), counted from the purchases its
+ * ledger holds: every stored purchase lands in one of its statements. Null for a card with no fee.
+ */
+export function cardFeeProgress(card: Card, ledger: CardLedger | undefined, today: PlainDate): FeeProgress | null {
+	if (!card.annualFee) return null
+	return feeProgress(card, ledger?.statements.flatMap((s) => s.purchases) ?? [], today)
+}
+
+/** The card's `CardsFee`: its fee's state today, or `none` for a card with no fee. */
+export const cardFee = (card: Card, ledger: CardLedger | undefined, today: PlainDate): CardsFee =>
+	feeState(cardFeeProgress(card, ledger, today)) ?? "none"
+
 /** The sort's key, ascending; `cardsResults` runs it in the view's direction, ties by id. */
 function sortKey(
 	sort: CardsSort,
@@ -189,6 +223,18 @@ function sortKey(
 			return (a, b) => a.name.localeCompare(b.name, getLocale())
 		case "used":
 			return (a, b) => usedOf(a) - usedOf(b)
+		case "fee": {
+			// A card with no fee ties here; `cardsResults` puts it last first.
+			const billOf = (c: Card) => {
+				const progress = cardFeeProgress(c, ledgers.get(c.id), today)
+				return progress ? feeBillDate(progress) : null
+			}
+			return (a, b) => {
+				const x = billOf(a)
+				const y = billOf(b)
+				return x && y ? compareDates(x, y) : 0
+			}
+		}
 		case "close":
 		case "due": {
 			// Soonest to close: the next close. Soonest due: the due date the tile shows (DD-217).
@@ -305,9 +351,13 @@ export function cardsResults(
 		const ledger = ledgers.get(c.id)
 		if (view.status.includes("ready") && (c.archived || !canPurchase(c, locations))) return false
 		if (view.usage.length > 0 && !usagesOf(ledger).some((usage) => view.usage.includes(usage))) return false
+		if (view.fee.length > 0 && !view.fee.includes(cardFee(c, ledger, today))) return false
 		return view.states.length === 0 || cardStates(ledger, today).some((state) => view.states.includes(state))
 	})
-	const compare = directed(sortKey(view.sort, rooms, today, ledgers), view.dir, byId)
+	const sorted = directed(sortKey(view.sort, rooms, today, ledgers), view.dir, byId)
+	// By fee, a card with no fee goes last whichever way the sort runs.
+	const noFeeLast = (a: Card, b: Card): number => Number(!a.annualFee) - Number(!b.annualFee)
+	const compare = view.sort === "fee" ? (a: Card, b: Card) => noFeeLast(a, b) || sorted(a, b) : sorted
 	const archived = matches.filter((c) => c.archived).sort(compare)
 	const live = matches.filter((c) => !c.archived).sort(compare)
 	return { ...sectionCards(view.by, live, (c) => c, groups, locationOrder, ownerOrder), archived }

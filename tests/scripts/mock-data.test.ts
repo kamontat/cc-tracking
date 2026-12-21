@@ -104,12 +104,12 @@ describe.each(DAYS.flatMap((day) => SEEDS.map((seed) => [day, seed] as const)))(
 			expect(backup.cards.some((c) => (roomFor(c, data)?.held ?? 0) > 0)).toBe(true)
 		})
 
-		test("Needs you has every kind: overdue, late plan, waiting, soon plan and draft", () => {
-			const items = needsYou(data, today, backup.payments)
+		test("Needs you has every kind: overdue, late plan, waiting, soon plan, draft and fee", () => {
+			const items = needsYou({ ...data, purchases: backup.purchases }, today, backup.payments)
 			const kinds = items.map((item) =>
 				item.kind === "planned" ? (compareDates(item.payment.date, today) <= 0 ? "late" : "soon") : item.kind,
 			)
-			expect(new Set(kinds)).toEqual(new Set(["overdue", "late", "waiting", "soon", "draft"]))
+			expect(new Set(kinds)).toEqual(new Set(["overdue", "late", "waiting", "soon", "draft", "fee"]))
 		})
 
 		test("has a planned payment beyond the next three days, and payments with and without notes", () => {

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { CardsState, CardsStatus, CardsUsage, CardsView } from "#lib/domain/cards-view"
+	import type { CardsFee, CardsState, CardsStatus, CardsUsage, CardsView } from "#lib/domain/cards-view"
 	import type { LocationRecord, OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { SheetTab } from "#lib/ui/sheet-tab"
@@ -10,6 +10,7 @@
 	import CardListFilter from "#components/organisms/CardListFilter.svelte"
 	import {
 		CARDS_DIRS,
+		CARDS_FEES,
 		CARDS_SORTS,
 		CARDS_STATES,
 		CARDS_STATUSES,
@@ -24,7 +25,8 @@
 	 * the heading *Filter cards*, with Cards' sorts, a *Status* section (*Ready to use*: a card that
 	 * can take a purchase now), a *Usage* section (*Used this statement*, *Not used this statement*,
 	 * *Used before*, *Never used*) and a *Balance* section (*Owes*, *Owes this statement*, *Overdue*,
-	 * *Due in 7 days*, *Has credit*); in each, any of the picked ones, and none is any.
+	 * *Due in 7 days*, *Has credit*) and an *Annual fee* section (*Waived this year*, *Not waived
+	 * yet*, *Can't be waived*, *No fee*); in each, any of the picked ones, and none is any.
 	 * Only the apply button hands the draft back, once the sheet has slid away (`onapply`). Close,
 	 * Escape and the backdrop call `onclose`.
 	 */
@@ -68,6 +70,11 @@
 		return CARDS_STATES.map((value) => ({ value, label: t(`cards.state.${value}`) }))
 	})
 
+	const feeOptions = $derived.by(() => {
+		void lang
+		return CARDS_FEES.map((value) => ({ value, label: t(`cards.fee.${value}`) }))
+	})
+
 	onMount(() =>
 		subscribe(() => {
 			lang = getLocale()
@@ -106,5 +113,11 @@
 			options={stateOptions}
 			selected={draft.states}
 			ontoggle={(state: string) => set({ states: toggled(draft.states, state as CardsState) })} />
+		<FilterChips
+			legend={tr("cards.filter.fee")}
+			name="fee"
+			options={feeOptions}
+			selected={draft.fee}
+			ontoggle={(fee: string) => set({ fee: toggled(draft.fee, fee as CardsFee) })} />
 	{/snippet}
 </CardListFilter>

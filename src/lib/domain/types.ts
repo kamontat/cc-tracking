@@ -33,8 +33,43 @@ export type Card = {
 	archived: boolean
 	/** Absent only on cards stored before limits existed; the card form requires one. */
 	limitGroupId?: string
-	/** When this browser last saved it, an ISO 8601 instant (DD-237); absent on records saved before. */
+	/** The card's yearly fee and how the bank waives it; absent when the card has none. */
+	annualFee?: AnnualFee
+	/** When this browser last saved it, an ISO 8601 instant (DD-239); absent on records saved before. */
 	updatedAt?: string
+}
+
+/** How a waiver's conditions combine: every one met, or any one. */
+export type FeeMatch = "all" | "any"
+
+/**
+ * One way to earn the waiver in a fee year: purchases counted (`times`) or summed (`spend`) up to
+ * `target`, counting only those at `shop` when set, and only those of at least `minEach` satang
+ * when set.
+ */
+export type FeeRule = {
+	goal: "times" | "spend"
+	/** A whole number of purchases, or satang, above zero. */
+	target: number
+	/** A shop name as typed, trimmed; absent means any shop. */
+	shop?: string
+	/** Satang a purchase must reach to count; absent means any amount. */
+	minEach?: number
+}
+
+/** What the bank asks for to waive the annual fee: at least one rule, all or any of them met. */
+export type FeeWaiver = {
+	rules: FeeRule[]
+	match: FeeMatch
+}
+
+export type AnnualFee = {
+	/** Satang, a positive integer. */
+	amount: number
+	/** The month the bank bills the fee, 1 to 12. */
+	month: number
+	/** Absent when the fee can't be waived. */
+	waive?: FeeWaiver
 }
 
 /** Someone an account or a supplementary card can belong to (RD-30). */
@@ -43,7 +78,7 @@ export type OwnerRecord = {
 	id: Owner
 	/** Shown wherever the owner is, untranslated. */
 	name: string
-	/** When this browser last saved it, an ISO 8601 instant (DD-237); absent on records saved before. */
+	/** When this browser last saved it, an ISO 8601 instant (DD-239); absent on records saved before. */
 	updatedAt?: string
 }
 
@@ -57,7 +92,7 @@ export type LimitGroup = {
 	owner?: Owner
 	/** Absent on groups saved before the field existed; see `group-color.ts`. */
 	color?: GroupColor
-	/** When this browser last saved it, an ISO 8601 instant (DD-237); absent on records saved before. */
+	/** When this browser last saved it, an ISO 8601 instant (DD-239); absent on records saved before. */
 	updatedAt?: string
 }
 
@@ -78,7 +113,12 @@ export type Purchase = {
 	 * hand. Set once, when the reply is saved, and kept through an edit.
 	 */
 	listId?: string
-	/** When this browser last saved it, an ISO 8601 instant (DD-237); absent on records saved before. */
+	/**
+	 * Where it was bought: one of its card's waiver merchants when picked (DD-238), kept as typed
+	 * even after the card's list changes. Absent when not picked.
+	 */
+	merchant?: string
+	/** When this browser last saved it, an ISO 8601 instant (DD-239); absent on records saved before. */
 	updatedAt?: string
 }
 
@@ -94,7 +134,7 @@ export type CardPayment = {
 	period?: Period
 	/** What the payer wrote about it, e.g. which account it came from; absent when none. */
 	note?: string
-	/** When this browser last saved it, an ISO 8601 instant (DD-237); absent on records saved before. */
+	/** When this browser last saved it, an ISO 8601 instant (DD-239); absent on records saved before. */
 	updatedAt?: string
 }
 
@@ -104,7 +144,7 @@ export type StatementDates = {
 	period: Period
 	closeDate: PlainDate
 	dueDate: PlainDate
-	/** When this browser last saved it, an ISO 8601 instant (DD-237); absent on records saved before. */
+	/** When this browser last saved it, an ISO 8601 instant (DD-239); absent on records saved before. */
 	updatedAt?: string
 }
 
@@ -144,6 +184,8 @@ export type ListLine = {
 	actual?: number
 	/** What the purchase is for, trimmed; absent when blank. Becomes the purchase's note. */
 	note?: string
+	/** Where to buy: one of the card's waiver merchants (DD-238); absent when not picked. Becomes the purchase's merchant. */
+	merchant?: string
 	/** On a saved list's made line: the id of the purchase it made (DD-225). */
 	purchaseId?: string
 	/**
@@ -165,7 +207,7 @@ export type PurchaseList = {
 	savedAt?: string
 	/** Id of the draft that took this list's not-made lines. */
 	movedTo?: string
-	/** When this browser last saved it, an ISO 8601 instant (DD-237); absent on records saved before. */
+	/** When this browser last saved it, an ISO 8601 instant (DD-239); absent on records saved before. */
 	updatedAt?: string
 }
 
@@ -174,7 +216,7 @@ export type LocationRecord = {
 	id: string
 	name: string
 	takesPurchases: boolean
-	/** When this browser last saved it, an ISO 8601 instant (DD-237); absent on records saved before. */
+	/** When this browser last saved it, an ISO 8601 instant (DD-239); absent on records saved before. */
 	updatedAt?: string
 }
 
@@ -183,7 +225,7 @@ export type RecordKind =
 	"card" | "purchase" | "payment" | "statementDates" | "list" | "limitGroup" | "location" | "owner"
 
 /**
- * What a delete leaves behind (DD-238), so a later merge can tell a record deleted here from one
+ * What a delete leaves behind (DD-240), so a later merge can tell a record deleted here from one
  * never seen: its kind, its key (`recordKey`) and when it went.
  */
 export type Tombstone = {

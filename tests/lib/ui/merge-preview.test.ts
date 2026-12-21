@@ -30,7 +30,7 @@ const base = (patch: Partial<MergeSnapshot> = {}): MergeSnapshot => ({
 	deleted: [],
 	...patch,
 })
-const file = (patch: Partial<MergeSnapshot> = {}): Backup => ({ version: 6, exportedAt: T2, ...base(patch) })
+const file = (patch: Partial<MergeSnapshot> = {}): Backup => ({ version: 7, exportedAt: T2, ...base(patch) })
 
 afterEach(() => resetLocale())
 
@@ -90,6 +90,27 @@ describe("mergePreview", () => {
 		})
 		const cards = mergePreview(planMerge(base(), there)).kinds.find((kind) => kind.kind === "card")
 		expect(cards?.groups[0]?.items[0]?.diffs).toEqual(["Location: Krabi → Far away", "Archived: No → Yes"])
+	})
+
+	test("an annual fee reads as its amount and month, and a shop by its name", () => {
+		setLocale("en")
+		const here = base({ purchases: [samplePurchase({ updatedAt: T1 })] })
+		const there = file({
+			cards: [
+				sampleCard({
+					annualFee: { amount: 50_000, month: 3, waive: { match: "any", rules: [{ goal: "times", target: 10 }] } },
+					updatedAt: T2,
+				}),
+			],
+			purchases: [samplePurchase({ merchant: "Central", updatedAt: T2 })],
+		})
+		const preview = mergePreview(planMerge(here, there))
+		expect(preview.kinds.find((kind) => kind.kind === "card")?.groups[0]?.items[0]?.diffs).toEqual([
+			"Annual fee: — → ฿500.00 · March · 1 waive condition",
+		])
+		expect(preview.kinds.find((kind) => kind.kind === "purchase")?.groups[0]?.items[0]?.diffs).toEqual([
+			"Shop: — → Central",
+		])
 	})
 
 	test("a kind with nothing but unchanged records says so", () => {

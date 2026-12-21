@@ -368,7 +368,7 @@ describe("backup version 3", () => {
 	test("a version 1 or 2 file is rejected as unsupported", () => {
 		rejects(JSON.stringify({ version: 1 }), "backup.version")
 		rejects(v3({ version: 2 }), "backup.version")
-		rejects(v3({ version: 7 }), "backup.version")
+		rejects(v3({ version: 8 }), "backup.version")
 	})
 
 	test("an unreadable file is rejected", () => {
@@ -646,50 +646,136 @@ describe("backup version 5", () => {
 
 describe("backup version 6", () => {
 	const v6 = (patch: Record<string, unknown> = {}): string =>
-		JSON.stringify({ ...JSON.parse(v4()), version: 6, deleted: [], ...patch })
+		JSON.stringify({ ...JSON.parse(v4()), version: 6, ...patch })
+	const problemOf = (text: string): unknown =>
+		Reflect.get((captureThrow(() => parseAnyBackup(text)) as MessageError).params ?? {}, "problem")
+	const cardWith = (annualFee: unknown) => ({ ...(JSON.parse(v4()).cards[0] as object), annualFee })
+
+	test("a card's annual fee and a purchase's and line's merchant survive export and import (DD-237, DD-238)", async () => {
+		const repo = new InMemoryRepository()
+		const annualFee = {
+			amount: 50_000,
+			month: 3,
+			waive: {
+				rules: [
+					{ goal: "spend", target: 100_000, shop: "Central" },
+					{ goal: "times", target: 5, minEach: 100_000 },
+				],
+				match: "any",
+			},
+		}
+		const card = cardWith(annualFee)
+		const purchase = samplePurchase({ merchant: "Central" })
+		const list = samplePurchaseList({ lines: [{ cardId: "k1", amount: 1_000, merchant: "Central" }] })
+		const file = parseAnyBackup(v6({ cards: [card], purchases: [purchase], lists: [list] }))
+		await importBackup(repo, file)
+		const out = await exportBackup(repo, NOW)
+		expect(out.version).toBe(BACKUP_VERSION)
+		expect(out.cards[0]?.annualFee).toEqual(annualFee)
+		expect(out.purchases).toEqual([purchase])
+		expect(out.lists).toEqual([list])
+	})
+
+	test("versions 3 to 6 are read", () => {
+		for (const text of [v3(), v4(), v6({ version: 5 }), v6()]) expect(parseAnyBackup(text).version).toBe(BACKUP_VERSION)
+	})
+
+	test.each([
+		["no amount", { month: 3 }],
+		["a zero amount", { amount: 0, month: 3 }],
+		["a month out of range", { amount: 100, month: 13 }],
+		["a waiver with no rules", { amount: 100, month: 3, waive: { rules: [], match: "all" } }],
+		[
+			"a waiver with a bad match",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "times", target: 1 }], match: "some" } },
+		],
+		[
+			"a rule with an unknown goal",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "visits", target: 1 }], match: "all" } },
+		],
+		[
+			"a rule with a zero target",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "times", target: 0 }], match: "all" } },
+		],
+		[
+			"a fractional target",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "spend", target: 1.5 }], match: "all" } },
+		],
+		[
+			"a blank shop",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "times", target: 1, shop: " " }], match: "all" } },
+		],
+		[
+			"a zero minimum",
+			{ amount: 100, month: 3, waive: { rules: [{ goal: "times", target: 1, minEach: 0 }], match: "all" } },
+		],
+		["rules that are not a list", { amount: 100, month: 3, waive: { rules: {}, match: "all" } }],
+		["not an object", 5],
+	])("a card's annual fee with %s is refused", (_, annualFee) => {
+		const text = v6({ cards: [cardWith(annualFee)] })
+		rejects(text, "backup.card", 1)
+		expect(problemOf(text)).toBe("backup.problem.badFee")
+	})
+
+	test("a purchase's merchant must be text", () => {
+		const text = v6({ purchases: [samplePurchase({ merchant: 5 as never })] })
+		rejects(text, "backup.purchase", 1)
+		expect(problemOf(text)).toBe("backup.problem.badMerchant")
+	})
+
+	test("a list line's merchant must be text", () => {
+		const text = v6({ lists: [samplePurchaseList({ lines: [{ cardId: "k1", amount: 1_000, merchant: "" }] })] })
+		rejects(text, "backup.list", 1)
+		expect(problemOf(text)).toBe("backup.problem.badMerchant")
+	})
+})
+
+describe("backup version 7", () => {
+	const v7 = (patch: Record<string, unknown> = {}): string =>
+		JSON.stringify({ ...JSON.parse(v4()), version: 7, deleted: [], ...patch })
 	const problemOf = (text: string): unknown =>
 		Reflect.get((captureThrow(() => parseAnyBackup(text)) as MessageError).params ?? {}, "problem")
 	const STAMP = "2026-11-01T00:00:00.000Z"
 
-	test("export writes version 6 with the stamps and the tombstones", async () => {
+	test("export writes version 7 with the stamps and the tombstones", async () => {
 		const repo = new InMemoryRepository({ now: () => new Date(STAMP) })
 		await repo.saveLimitGroup(sampleLimitGroup())
 		await repo.saveCard(sampleCard())
 		await repo.savePurchaseList(samplePurchaseList())
 		await repo.deletePurchaseList("l1")
 		const out = await exportBackup(repo, NOW)
-		expect(out.version).toBe(6)
+		expect(out.version).toBe(7)
 		expect(out.cards[0]?.updatedAt).toBe(STAMP)
 		expect(out.deleted).toEqual([{ kind: "list", key: "l1", deletedAt: STAMP }])
 	})
 
-	test("versions 3 to 6 are read, the older ones with no tombstones", () => {
-		for (const text of [v3(), v4(), v6()]) {
+	test("versions 3 to 7 are read, the older ones with no tombstones", () => {
+		for (const text of [v3(), v4(), v7()]) {
 			const backup = parseAnyBackup(text)
 			expect(backup.version).toBe(BACKUP_VERSION)
 			expect(backup.deleted).toEqual([])
 		}
 	})
 
-	test("version 7 is refused, naming 3–6", () => {
-		const failure = captureThrow(() => parseAnyBackup(v6({ version: 7 }))) as MessageError
+	test("version 8 is refused, naming 3–7", () => {
+		const failure = captureThrow(() => parseAnyBackup(v7({ version: 8 }))) as MessageError
 		expect(failure.key).toBe("backup.version")
-		expect(failure.params).toMatchObject({ oldest: 3, newest: 6 })
+		expect(failure.params).toMatchObject({ oldest: 3, newest: 7 })
 	})
 
 	test("a tombstone and a stamp come through the parse", () => {
 		const tombstone = { kind: "purchase", key: "k1:p9", deletedAt: STAMP }
-		const backup = parseAnyBackup(v6({ deleted: [tombstone], cards: [sampleCard({ updatedAt: STAMP })] }))
+		const backup = parseAnyBackup(v7({ deleted: [tombstone], cards: [sampleCard({ updatedAt: STAMP })] }))
 		expect(backup.deleted).toEqual([tombstone])
 		expect(backup.cards[0]?.updatedAt).toBe(STAMP)
 	})
 
 	test("a stamp on any kind must be a date and time", () => {
-		const text = v6({ purchases: [samplePurchase({ updatedAt: "soon" })] })
+		const text = v7({ purchases: [samplePurchase({ updatedAt: "soon" })] })
 		rejects(text, "backup.purchase", 1)
 		expect(problemOf(text)).toBe("backup.problem.badUpdatedAt")
-		rejects(v6({ owners: [{ id: "KC", name: "KC", updatedAt: 5 }] }), "backup.owner", 1)
-		rejects(v6({ lists: [samplePurchaseList({ updatedAt: "" })] }), "backup.list", 1)
+		rejects(v7({ owners: [{ id: "KC", name: "KC", updatedAt: 5 }] }), "backup.owner", 1)
+		rejects(v7({ lists: [samplePurchaseList({ updatedAt: "" })] }), "backup.list", 1)
 	})
 
 	test("a tombstone must name a kind, a key and a time", () => {
@@ -700,17 +786,17 @@ describe("backup version 6", () => {
 			["card", "backup.problem.notObject"],
 		] as const
 		for (const [tombstone, problem] of bad) {
-			const text = v6({ deleted: [tombstone] })
+			const text = v7({ deleted: [tombstone] })
 			rejects(text, "backup.deleted", 1)
 			expect(problemOf(text)).toBe(problem)
 		}
-		rejects(v6({ deleted: "none" }), "backup.unreadable")
+		rejects(v7({ deleted: "none" }), "backup.unreadable")
 	})
 
 	test("replace keeps the file's tombstones", async () => {
 		const repo = new InMemoryRepository()
 		const tombstone = { kind: "card", key: "gone", deletedAt: STAMP } as const
-		await replaceWithBackup(repo, parseAnyBackup(v6({ deleted: [tombstone] })))
+		await replaceWithBackup(repo, parseAnyBackup(v7({ deleted: [tombstone] })))
 		expect(await repo.listDeleted()).toEqual([tombstone])
 	})
 })

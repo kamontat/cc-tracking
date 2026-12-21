@@ -139,6 +139,22 @@ describe("purchase list", () => {
 		expect(r.purchases.map((p) => p.note)).toEqual(["fuel", ""])
 		expect(r.draft?.lines).toEqual([{ cardId: "c", amount: 300, note: "next time" }])
 	})
+
+	test("a line's shop becomes its purchase's shop, and a moved line keeps it (DD-238)", () => {
+		const l = list({
+			lines: [
+				{ cardId: "a", amount: 100, made: true, merchant: "Central" },
+				{ cardId: "b", amount: 200, made: true },
+				{ cardId: "c", amount: 300, made: false, merchant: "Shell" },
+			],
+		})
+		const r = saveReply(l, opts)
+		if (!r.ok) throw new Error("expected ok")
+		expect(r.purchases.map((p) => p.merchant)).toEqual(["Central", undefined])
+		expect("merchant" in (r.purchases[1] ?? {})).toBe(false)
+		expect(r.saved.lines[0]?.merchant).toBe("Central")
+		expect(r.draft?.lines).toEqual([{ cardId: "c", amount: 300, merchant: "Shell" }])
+	})
 })
 
 describe("merging same-day lists", () => {
@@ -287,6 +303,13 @@ describe("duplicating a list", () => {
 				{ cardId: "b", amount: 5_000 },
 			],
 		})
+	})
+
+	test("keeps a line's shop", () => {
+		const shop = list({ status: "draft", lines: [{ cardId: "a", amount: 100, merchant: "Central" }] })
+		expect(duplicateList(shop, { id: "l2", date: "2026-12-07" }).lines).toEqual([
+			{ cardId: "a", amount: 100, merchant: "Central" },
+		])
 	})
 
 	test("keeps a line's note and a draft's blank line", () => {
