@@ -368,7 +368,7 @@ describe("backup version 3", () => {
 	test("a version 1 or 2 file is rejected as unsupported", () => {
 		rejects(JSON.stringify({ version: 1 }), "backup.version")
 		rejects(v3({ version: 2 }), "backup.version")
-		rejects(v3({ version: 8 }), "backup.version")
+		rejects(v3({ version: 9 }), "backup.version")
 	})
 
 	test("an unreadable file is rejected", () => {
@@ -651,7 +651,7 @@ describe("backup version 6", () => {
 		Reflect.get((captureThrow(() => parseAnyBackup(text)) as MessageError).params ?? {}, "problem")
 	const cardWith = (annualFee: unknown) => ({ ...(JSON.parse(v4()).cards[0] as object), annualFee })
 
-	test("a card's annual fee and a purchase's and line's merchant survive export and import (DD-237, DD-238)", async () => {
+	test("a card's annual fee survives, its shop names moved onto ids (DD-237, DD-238)", async () => {
 		const repo = new InMemoryRepository()
 		const annualFee = {
 			amount: 50_000,
@@ -665,15 +665,19 @@ describe("backup version 6", () => {
 			},
 		}
 		const card = cardWith(annualFee)
-		const purchase = samplePurchase({ merchant: "Central" })
-		const list = samplePurchaseList({ lines: [{ cardId: "k1", amount: 1_000, merchant: "Central" }] })
+		const purchase = samplePurchase({ merchant: "central" } as never)
+		const list = samplePurchaseList({ lines: [{ cardId: "k1", amount: 1_000, merchant: "Central" } as never] })
 		const file = parseAnyBackup(v6({ cards: [card], purchases: [purchase], lists: [list] }))
 		await importBackup(repo, file)
 		const out = await exportBackup(repo, NOW)
 		expect(out.version).toBe(BACKUP_VERSION)
-		expect(out.cards[0]?.annualFee).toEqual(annualFee)
-		expect(out.purchases).toEqual([purchase])
-		expect(out.lists).toEqual([list])
+		expect(out.cards[0]?.shops).toEqual([{ id: "s1", name: "Central" }])
+		expect(out.cards[0]?.annualFee?.waive?.rules).toEqual([
+			{ goal: "spend", target: 100_000, shopId: "s1" },
+			{ goal: "times", target: 5, minEach: 100_000 },
+		])
+		expect(out.purchases).toEqual([{ ...samplePurchase(), shopId: "s1" }])
+		expect(out.lists[0]?.lines).toEqual([{ cardId: "k1", amount: 1_000, shopId: "s1" }])
 	})
 
 	test("versions 3 to 6 are read", () => {
@@ -718,15 +722,17 @@ describe("backup version 6", () => {
 	})
 
 	test("a purchase's merchant must be text", () => {
-		const text = v6({ purchases: [samplePurchase({ merchant: 5 as never })] })
+		const text = v6({ purchases: [samplePurchase({ merchant: 5 } as never)] })
 		rejects(text, "backup.purchase", 1)
-		expect(problemOf(text)).toBe("backup.problem.badMerchant")
+		expect(problemOf(text)).toBe("backup.problem.badShop")
 	})
 
 	test("a list line's merchant must be text", () => {
-		const text = v6({ lists: [samplePurchaseList({ lines: [{ cardId: "k1", amount: 1_000, merchant: "" }] })] })
+		const text = v6({
+			lists: [samplePurchaseList({ lines: [{ cardId: "k1", amount: 1_000, merchant: "" } as never] })],
+		})
 		rejects(text, "backup.list", 1)
-		expect(problemOf(text)).toBe("backup.problem.badMerchant")
+		expect(problemOf(text)).toBe("backup.problem.badShop")
 	})
 })
 
@@ -737,14 +743,14 @@ describe("backup version 7", () => {
 		Reflect.get((captureThrow(() => parseAnyBackup(text)) as MessageError).params ?? {}, "problem")
 	const STAMP = "2026-11-01T00:00:00.000Z"
 
-	test("export writes version 7 with the stamps and the tombstones", async () => {
+	test("export writes the stamps and the tombstones", async () => {
 		const repo = new InMemoryRepository({ now: () => new Date(STAMP) })
 		await repo.saveLimitGroup(sampleLimitGroup())
 		await repo.saveCard(sampleCard())
 		await repo.savePurchaseList(samplePurchaseList())
 		await repo.deletePurchaseList("l1")
 		const out = await exportBackup(repo, NOW)
-		expect(out.version).toBe(7)
+		expect(out.version).toBe(BACKUP_VERSION)
 		expect(out.cards[0]?.updatedAt).toBe(STAMP)
 		expect(out.deleted).toEqual([{ kind: "list", key: "l1", deletedAt: STAMP }])
 	})
@@ -757,10 +763,10 @@ describe("backup version 7", () => {
 		}
 	})
 
-	test("version 8 is refused, naming 3–7", () => {
-		const failure = captureThrow(() => parseAnyBackup(v7({ version: 8 }))) as MessageError
+	test("version 9 is refused, naming 3–8", () => {
+		const failure = captureThrow(() => parseAnyBackup(v7({ version: 9 }))) as MessageError
 		expect(failure.key).toBe("backup.version")
-		expect(failure.params).toMatchObject({ oldest: 3, newest: 7 })
+		expect(failure.params).toMatchObject({ oldest: 3, newest: 8 })
 	})
 
 	test("a tombstone and a stamp come through the parse", () => {
@@ -798,5 +804,55 @@ describe("backup version 7", () => {
 		const tombstone = { kind: "card", key: "gone", deletedAt: STAMP } as const
 		await replaceWithBackup(repo, parseAnyBackup(v7({ deleted: [tombstone] })))
 		expect(await repo.listDeleted()).toEqual([tombstone])
+	})
+})
+
+describe("backup version 8", () => {
+	const v8 = (patch: Record<string, unknown> = {}): string =>
+		JSON.stringify({ ...JSON.parse(v4()), version: 8, deleted: [], ...patch })
+	const problemOf = (text: string): unknown =>
+		Reflect.get((captureThrow(() => parseAnyBackup(text)) as MessageError).params ?? {}, "problem")
+	const base = () => JSON.parse(v4()).cards[0] as Record<string, unknown>
+	const SHOPS = [{ id: "s1", name: "Central" }]
+	const fee = (shopId: string) => ({
+		amount: 100,
+		month: 3,
+		waive: { rules: [{ goal: "times", target: 1, shopId }], match: "all" },
+	})
+
+	test("shops, shop ids and a logged fee survive export and import (DD-238, DD-243)", async () => {
+		const repo = new InMemoryRepository()
+		const card = { ...base(), shops: SHOPS, annualFee: fee("s1") }
+		const purchase = samplePurchase({ shopId: "s1", annualFee: true })
+		const list = samplePurchaseList({ lines: [{ cardId: "k1", amount: 1_000, shopId: "s1" }] })
+		await importBackup(repo, parseAnyBackup(v8({ cards: [card], purchases: [purchase], lists: [list] })))
+		const out = await exportBackup(repo, NOW)
+		expect(out.version).toBe(8)
+		expect(out.cards[0]).toMatchObject({ shops: SHOPS, annualFee: fee("s1") })
+		expect(out.purchases).toEqual([purchase])
+		expect(out.lists).toEqual([list])
+	})
+
+	test.each([
+		["shops that are not a list", { shops: {} }],
+		["a shop with no name", { shops: [{ id: "s1", name: " " }] }],
+		["two shops under one id", { shops: [...SHOPS, { id: "s1", name: "Shell" }] }],
+	])("a card with %s is refused", (_, patch) => {
+		const text = v8({ cards: [{ ...base(), ...patch }] })
+		rejects(text, "backup.card", 1)
+		expect(problemOf(text)).toBe("backup.problem.badShop")
+	})
+
+	test("a rule's shop must be one of the card's shops", () => {
+		const text = v8({ cards: [{ ...base(), shops: SHOPS, annualFee: fee("s2") }] })
+		rejects(text, "backup.card", 1)
+		expect(problemOf(text)).toBe("backup.problem.badFee")
+	})
+
+	test("a purchase's shop id must be text, and its fee mark true", () => {
+		expect(problemOf(v8({ purchases: [samplePurchase({ shopId: "" })] }))).toBe("backup.problem.badShop")
+		expect(problemOf(v8({ purchases: [samplePurchase({ annualFee: "yes" } as never)] }))).toBe(
+			"backup.problem.badFeeMark",
+		)
 	})
 })

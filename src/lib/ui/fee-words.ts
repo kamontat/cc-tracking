@@ -8,13 +8,13 @@ import { t } from "#lib/i18n/index"
  * minimum a purchase when it has them, joined by ` · `, in the reader's language.
  */
 export function ruleWords(progress: RuleProgress): string {
-	const { rule, done } = progress
+	const { rule, done, shop } = progress
 	const parts = [
 		rule.goal === "times"
 			? t("fee.times", { done, need: rule.target })
 			: t("fee.spend", { done: formatAmount(done), need: formatAmount(rule.target) }),
 	]
-	if (rule.shop) parts.push(t("merchant.at", { name: rule.shop }))
+	if (shop) parts.push(t("merchant.at", { name: shop }))
 	if (rule.minEach !== undefined) parts.push(t("fee.each", { amount: formatAmount(rule.minEach) }))
 	return parts.join(" · ")
 }

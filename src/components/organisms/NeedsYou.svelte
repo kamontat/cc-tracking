@@ -158,7 +158,8 @@
 				: progress.daysLeft === 1
 					? t("home.fee.left.day", { name, amount })
 					: t("home.fee.left.days", { name, amount, days: progress.daysLeft }),
-			subtitle: missing.join(" · "),
+			// In the bill month the waiver is decided: what is left is logging the fee (DD-243).
+			subtitle: progress.year.billing ? t("home.fee.log") : missing.join(" · "),
 		}
 	}
 

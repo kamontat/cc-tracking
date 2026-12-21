@@ -1,5 +1,6 @@
 import type { Card, CardPayment, ListStatus, PlainDate, Purchase, PurchaseList } from "#lib/domain/types"
 
+import { shopName } from "#lib/domain/annual-fee"
 import { compareDates } from "#lib/domain/date"
 import { formatAmount, sumAmounts } from "#lib/domain/money"
 import { normaliseRange, presetRange, type RangePreset } from "#lib/domain/purchase-range"
@@ -72,7 +73,7 @@ function matchesQuery(entry: TxEntry, query: string): boolean {
 		entry.card?.name ?? "",
 		entry.card?.last4 ?? "",
 		entry.kind === "purchase" ? entry.purchase.note : (entry.payment.note ?? ""),
-		entry.kind === "purchase" ? (entry.purchase.merchant ?? "") : "",
+		entry.kind === "purchase" ? (shopName(entry.card, entry.purchase.shopId) ?? "") : "",
 	]
 	if (text.some((t) => t.toLowerCase().includes(q))) return true
 	const wanted = digits(q)
@@ -242,9 +243,13 @@ export function filterLists(
 		q === "" ||
 		list.lines.some((line) => {
 			const card = byId.get(line.cardId)
-			return [line.cardId, card?.name ?? "", card?.last4 ?? "", line.note ?? "", line.merchant ?? ""].some((t) =>
-				t.toLowerCase().includes(q),
-			)
+			return [
+				line.cardId,
+				card?.name ?? "",
+				card?.last4 ?? "",
+				line.note ?? "",
+				shopName(card, line.shopId) ?? "",
+			].some((t) => t.toLowerCase().includes(q))
 		})
 	return lists.filter(
 		(list) =>

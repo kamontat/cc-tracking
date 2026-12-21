@@ -35,8 +35,22 @@ export type Card = {
 	limitGroupId?: string
 	/** The card's yearly fee and how the bank waives it; absent when the card has none. */
 	annualFee?: AnnualFee
+	/**
+	 * The shops the card's waiver can name (DD-238), each under an id that never changes, so a
+	 * rename reaches every rule, purchase and list line that points at it. Kept when the fee is
+	 * turned off, so the shops already on purchases still show; absent when the card has none.
+	 */
+	shops?: Shop[]
 	/** When this browser last saved it, an ISO 8601 instant (DD-239); absent on records saved before. */
 	updatedAt?: string
+}
+
+/** A shop on one card's list (DD-238). */
+export type Shop = {
+	/** Unique on its card (`s1`, `s2`, ...); never reused or changed. */
+	id: string
+	/** Shown wherever the shop is, trimmed and never blank. */
+	name: string
 }
 
 /** How a waiver's conditions combine: every one met, or any one. */
@@ -44,15 +58,15 @@ export type FeeMatch = "all" | "any"
 
 /**
  * One way to earn the waiver in a fee year: purchases counted (`times`) or summed (`spend`) up to
- * `target`, counting only those at `shop` when set, and only those of at least `minEach` satang
+ * `target`, counting only those at the shop `shopId` names when set, and only those of at least `minEach` satang
  * when set.
  */
 export type FeeRule = {
 	goal: "times" | "spend"
 	/** A whole number of purchases, or satang, above zero. */
 	target: number
-	/** A shop name as typed, trimmed; absent means any shop. */
-	shop?: string
+	/** The id of one of the card's `shops`; absent means any shop. */
+	shopId?: string
 	/** Satang a purchase must reach to count; absent means any amount. */
 	minEach?: number
 }
@@ -114,10 +128,15 @@ export type Purchase = {
 	 */
 	listId?: string
 	/**
-	 * Where it was bought: one of its card's waiver merchants when picked (DD-238), kept as typed
-	 * even after the card's list changes. Absent when not picked.
+	 * Where it was bought: the id of one of its card's `shops` when picked (DD-238), so a rename
+	 * shows here too. Absent when not picked; one whose shop was removed shows none.
 	 */
-	merchant?: string
+	shopId?: string
+	/**
+	 * The card's annual fee, logged as charged (DD-243): counts like any purchase, but never
+	 * towards a waiver. Absent on every other purchase.
+	 */
+	annualFee?: true
 	/** When this browser last saved it, an ISO 8601 instant (DD-239); absent on records saved before. */
 	updatedAt?: string
 }
@@ -184,8 +203,8 @@ export type ListLine = {
 	actual?: number
 	/** What the purchase is for, trimmed; absent when blank. Becomes the purchase's note. */
 	note?: string
-	/** Where to buy: one of the card's waiver merchants (DD-238); absent when not picked. Becomes the purchase's merchant. */
-	merchant?: string
+	/** Where to buy: the id of one of the card's `shops` (DD-238); absent when not picked. Becomes the purchase's. */
+	shopId?: string
 	/** On a saved list's made line: the id of the purchase it made (DD-225). */
 	purchaseId?: string
 	/**

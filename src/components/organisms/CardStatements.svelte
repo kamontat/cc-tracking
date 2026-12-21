@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { CardPayment, LedgerStatement, PlainDate, Purchase } from "#lib/domain/types"
+	import type { CardPayment, LedgerStatement, PlainDate, Purchase, Shop } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 
 	import { onMount, tick } from "svelte"
@@ -22,6 +22,8 @@
 	 */
 	interface Props {
 		statements?: LedgerStatement[]
+		/** The card's shops (DD-238), so a purchase at one shows its name. */
+		shops?: Shop[] | undefined
 		today?: PlainDate
 		/** *Edit* on a purchase: the page opens it in the purchase sheet. */
 		oneditpurchase?: ((detail: { purchase: Purchase }) => void) | undefined
@@ -35,6 +37,7 @@
 
 	const {
 		statements = [],
+		shops,
 		today = "",
 		oneditpurchase,
 		ondeletepurchase,
@@ -226,13 +229,13 @@
 	{@const date = displayDate(purchase.date, lang)}
 	{@const lock = lockedBy(purchase)}
 	{@const note = asking?.id === purchase.id ? deleteNote(purchase) : ""}
-	<li class="purchase" data-purchase={purchase.id}>
+	{@const shop = shops?.find((s) => s.id === purchase.shopId)?.name}
+	{@const what = purchase.note || (purchase.annualFee ? tr("fee.purchase") : "")}
+	<li class="purchase" data-purchase={purchase.id} data-annual-fee={purchase.annualFee ? "" : undefined}>
 		<span class="pdate">{date}</span>
 		<span class="pnote"
-			>{purchase.note}{#if purchase.merchant}
-				{purchase.note ? " " : ""}<small class="pshop" data-field="merchant"
-					>{tr("merchant.at", { name: purchase.merchant })}</small
-				>
+			>{what}{#if shop}
+				{what ? " " : ""}<small class="pshop" data-field="merchant">{tr("merchant.at", { name: shop })}</small>
 			{/if}</span
 		>
 		<span class="pamount" data-numeric>{amount}</span>

@@ -3,16 +3,22 @@ import type { AnnualFee, Card, FeeRule, Purchase } from "#lib/domain/types"
 import { describe, expect, test } from "vitest"
 
 import {
+	canLogFee,
+	feeNeedsAttention,
 	feeProgress,
 	feeState,
 	feeYear,
-	isFeeMerchant,
-	merchantsOf,
 	ruleCounts,
-	sameMerchant,
+	shopName,
+	shopsOf,
 } from "#lib/domain/annual-fee"
 
-const card = (annualFee?: AnnualFee): Card => ({
+const SHOPS = [
+	{ id: "s1", name: "Central" },
+	{ id: "s2", name: "Shell" },
+]
+
+const card = (annualFee?: AnnualFee, shops = SHOPS): Card => ({
 	id: "5",
 	name: "KBank Visa",
 	last4: "4821",
@@ -21,6 +27,7 @@ const card = (annualFee?: AnnualFee): Card => ({
 	archived: false,
 	limitGroupId: "g1",
 	...(annualFee ? { annualFee } : {}),
+	shops,
 })
 
 const fee = (rules: FeeRule[], match: "all" | "any" = "all"): AnnualFee => ({
@@ -30,13 +37,13 @@ const fee = (rules: FeeRule[], match: "all" | "any" = "all"): AnnualFee => ({
 })
 
 let n = 0
-const purchase = (date: string, amount: number, merchant?: string, cardId = "5"): Purchase => ({
+const purchase = (date: string, amount: number, shopId?: string, cardId = "5"): Purchase => ({
 	id: `p${n++}`,
 	cardId,
 	date,
 	amount,
 	note: "",
-	...(merchant ? { merchant } : {}),
+	...(shopId ? { shopId } : {}),
 })
 
 describe("feeYear", () => {
@@ -74,18 +81,19 @@ describe("feeYear", () => {
 
 describe("ruleCounts", () => {
 	const mine = [
-		purchase("2026-04-01", 50_000, "Central"),
-		purchase("2026-04-02", 200_000, "central "),
-		purchase("2026-04-03", 150_000, "Shell"),
+		purchase("2026-04-01", 50_000, "s1"),
+		purchase("2026-04-02", 200_000, "s1"),
+		purchase("2026-04-03", 150_000, "s2"),
 		purchase("2026-04-04", 90_000),
+		{ ...purchase("2026-04-05", 50_000), annualFee: true as const },
 	]
 
-	test("with no shop and no minimum every purchase counts", () => {
+	test("with no shop and no minimum every purchase counts, except a logged fee", () => {
 		expect(ruleCounts({ goal: "times", target: 10 }, mine)).toEqual({ count: 4, total: 490_000 })
 	})
 
-	test("a shop counts only purchases there, in any case and spacing", () => {
-		expect(ruleCounts({ goal: "spend", target: 1, shop: "Central" }, mine)).toEqual({ count: 2, total: 250_000 })
+	test("a shop counts only purchases at that shop's id", () => {
+		expect(ruleCounts({ goal: "spend", target: 1, shopId: "s1" }, mine)).toEqual({ count: 2, total: 250_000 })
 	})
 
 	test("each at least counts only purchases of that much or more", () => {
@@ -93,7 +101,7 @@ describe("ruleCounts", () => {
 	})
 
 	test("a shop and a minimum both apply", () => {
-		expect(ruleCounts({ goal: "times", target: 1, shop: "Central", minEach: 100_000 }, mine)).toEqual({
+		expect(ruleCounts({ goal: "times", target: 1, shopId: "s1", minEach: 100_000 }, mine)).toEqual({
 			count: 1,
 			total: 200_000,
 		})
@@ -144,13 +152,13 @@ describe("feeProgress", () => {
 
 	test("฿1,000 at shop A, or 10 times at shop B: one is enough with any", () => {
 		const rules: FeeRule[] = [
-			{ goal: "spend", target: 100_000, shop: "A" },
-			{ goal: "times", target: 10, shop: "B" },
+			{ goal: "spend", target: 100_000, shopId: "s1" },
+			{ goal: "times", target: 10, shopId: "s2" },
 		]
 		const purchases = [
-			purchase("2026-04-01", 60_000, "A"),
-			purchase("2026-04-02", 50_000, "A"),
-			purchase("2026-04-03", 1, "B"),
+			purchase("2026-04-01", 60_000, "s1"),
+			purchase("2026-04-02", 50_000, "s1"),
+			purchase("2026-04-03", 1, "s2"),
 		]
 		const any = feeProgress(card(fee(rules, "any")), purchases, "2026-06-01")
 		expect(any?.rules.map((r) => [r.done, r.met])).toEqual([
@@ -168,29 +176,62 @@ describe("feeProgress", () => {
 	})
 })
 
-describe("merchants", () => {
-	test("sameMerchant compares trimmed text in any case", () => {
-		expect(sameMerchant(" Central ", "central")).toBe(true)
-		expect(sameMerchant("Central", "Shell")).toBe(false)
+describe("shops", () => {
+	test("each rule's progress carries its shop's name, which follows a rename", () => {
+		const rule: FeeRule = { goal: "times", target: 1, shopId: "s2" }
+		const renamed = card(fee([rule]), [{ id: "s2", name: "Shell Station" }])
+		expect(feeProgress(renamed, [purchase("2026-04-01", 1, "s2")], "2026-06-01")?.rules[0]).toMatchObject({
+			shop: "Shell Station",
+			met: true,
+		})
 	})
 
-	test("merchantsOf lists the shops a card's rules name, once each in rule order; none without", () => {
-		expect(merchantsOf(card())).toEqual([])
-		const c = card(
-			fee([
-				{ goal: "spend", target: 1, shop: "Shell" },
-				{ goal: "times", target: 1 },
-				{ goal: "times", target: 2, shop: "shell" },
-				{ goal: "times", target: 3, shop: "Central" },
-			]),
-		)
-		expect(merchantsOf(c)).toEqual(["Shell", "Central"])
+	test("shopName finds a shop by id on the card, whatever the fee", () => {
+		expect(shopName(card(), "s2")).toBe("Shell")
+		expect(shopName(card(), "s9")).toBeUndefined()
+		expect(shopName(card(), undefined)).toBeUndefined()
+		expect(shopName(null, "s1")).toBeUndefined()
 	})
 
-	test("isFeeMerchant matches one of the card's shops", () => {
-		const c = card(fee([{ goal: "times", target: 1, shop: "Shell" }]))
-		expect(isFeeMerchant(c, "shell")).toBe(true)
-		expect(isFeeMerchant(c, "Lotus")).toBe(false)
-		expect(isFeeMerchant(c, undefined)).toBe(false)
+	test("shopsOf offers the card's shops only while it has a fee", () => {
+		expect(shopsOf(card(fee([])))).toEqual(SHOPS)
+		expect(shopsOf(card())).toEqual([])
+		expect(shopsOf(card(fee([]), []))).toEqual([])
+	})
+})
+
+describe("logging the fee", () => {
+	const fixed = card({ amount: 50_000, month: 3 })
+	const waivable = card(fee([{ goal: "times", target: 10 }]))
+	const logged = (date: string, cardId = "5"): Purchase => ({
+		...purchase(date, 50_000, undefined, cardId),
+		annualFee: true,
+	})
+
+	test("in the bill month a fee not waived can be logged, once", () => {
+		expect(canLogFee(feeProgress(fixed, [], "2026-03-10"))).toBe(true)
+		expect(canLogFee(feeProgress(waivable, [], "2026-03-10"))).toBe(true)
+		const done = feeProgress(fixed, [logged("2026-03-02")], "2026-03-10")
+		expect(done?.logged?.date).toBe("2026-03-02")
+		expect(canLogFee(done)).toBe(false)
+	})
+
+	test("not outside the bill month, nor when waived", () => {
+		expect(canLogFee(feeProgress(fixed, [], "2026-02-10"))).toBe(false)
+		const tenTimes = Array.from({ length: 10 }, () => purchase("2025-04-01", 100))
+		expect(canLogFee(feeProgress(waivable, tenTimes, "2026-03-10"))).toBe(false)
+		expect(canLogFee(null)).toBe(false)
+	})
+
+	test("a fee logged on another card or in another month is not this one", () => {
+		expect(feeProgress(fixed, [logged("2026-03-02", "6"), logged("2025-03-02")], "2026-03-10")?.logged).toBeUndefined()
+	})
+
+	test("Needs you calls out a fee to log in its bill month, and drops it once logged", () => {
+		expect(feeNeedsAttention(feeProgress(fixed, [], "2026-03-10"))).toBe(true)
+		expect(feeNeedsAttention(feeProgress(fixed, [], "2026-02-10"))).toBe(false)
+		expect(feeNeedsAttention(feeProgress(fixed, [logged("2026-03-02")], "2026-03-10"))).toBe(false)
+		expect(feeNeedsAttention(feeProgress(waivable, [logged("2026-03-02")], "2026-03-10"))).toBe(false)
+		expect(feeNeedsAttention(feeProgress(waivable, [], "2026-02-10"))).toBe(true)
 	})
 })

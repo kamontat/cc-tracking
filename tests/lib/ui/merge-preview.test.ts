@@ -30,7 +30,7 @@ const base = (patch: Partial<MergeSnapshot> = {}): MergeSnapshot => ({
 	deleted: [],
 	...patch,
 })
-const file = (patch: Partial<MergeSnapshot> = {}): Backup => ({ version: 7, exportedAt: T2, ...base(patch) })
+const file = (patch: Partial<MergeSnapshot> = {}): Backup => ({ version: 8, exportedAt: T2, ...base(patch) })
 
 afterEach(() => resetLocale())
 
@@ -99,14 +99,16 @@ describe("mergePreview", () => {
 			cards: [
 				sampleCard({
 					annualFee: { amount: 50_000, month: 3, waive: { match: "any", rules: [{ goal: "times", target: 10 }] } },
+					shops: [{ id: "s1", name: "Central" }],
 					updatedAt: T2,
 				}),
 			],
-			purchases: [samplePurchase({ merchant: "Central", updatedAt: T2 })],
+			purchases: [samplePurchase({ shopId: "s1", updatedAt: T2 })],
 		})
 		const preview = mergePreview(planMerge(here, there))
 		expect(preview.kinds.find((kind) => kind.kind === "card")?.groups[0]?.items[0]?.diffs).toEqual([
 			"Annual fee: — → ฿500.00 · March · 1 waive condition",
+			"Shops: — → Central",
 		])
 		expect(preview.kinds.find((kind) => kind.kind === "purchase")?.groups[0]?.items[0]?.diffs).toEqual([
 			"Shop: — → Central",

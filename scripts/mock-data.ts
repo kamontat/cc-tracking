@@ -307,7 +307,7 @@ export function buildMockBackup(today: PlainDate, seed: string = today): Backup 
 
 	// Annual fees (DD-237): the main card waives by times or spend or a shop, bought at one lately
 	// (DD-238); a card that is due soon waives only by spend, within weeks of its fee month; and
-	// the card in credit has a fee that can't be waived.
+	// the card in credit has a fee that can't be waived, billed this month and still to log (DD-243).
 	const monthIn = (months: number): number => ((parseDate(today).month - 1 + months + 12) % 12) + 1
 	main.annualFee = {
 		amount: baht(500, 3_000),
@@ -315,21 +315,25 @@ export function buildMockBackup(today: PlainDate, seed: string = today): Backup 
 		waive: {
 			rules: [
 				{ goal: "times", target: 5, minEach: baht(1_000, 2_000) },
-				{ goal: "spend", target: baht(5_000, 20_000), shop: "Central" },
-				{ goal: "times", target: 10, shop: "Shell" },
+				{ goal: "spend", target: baht(5_000, 20_000), shopId: "s1" },
+				{ goal: "times", target: 10, shopId: "s2" },
 			],
 			match: "any",
 		},
 	}
+	main.shops = [
+		{ id: "s1", name: "Central" },
+		{ id: "s2", name: "Shell" },
+	]
 	purchase(main.id, addDays(today, -between(5, 40)), baht(500, 4_000), "Fuel")
 	const shopped = purchases.at(-1)
-	if (shopped) shopped.merchant = "Shell"
+	if (shopped) shopped.shopId = "s2"
 	soon.annualFee = {
 		amount: baht(1_000, 5_000),
 		month: monthIn(1),
 		waive: { rules: [{ goal: "spend", target: baht(400_000, 800_000) }], match: "all" },
 	}
-	inCredit.annualFee = { amount: baht(2_000, 6_000), month: monthIn(between(1, 11)) }
+	inCredit.annualFee = { amount: baht(2_000, 6_000), month: monthIn(0) }
 
 	// Saved lists: their made lines are the purchases `<list id>-<n>` on the list's date.
 	const lists: PurchaseList[] = []
