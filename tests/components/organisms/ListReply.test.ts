@@ -3,7 +3,7 @@ import type { Card, LimitGroup, ListLine, OwnerRecord, PurchaseList } from "#lib
 import { readFile } from "node:fs/promises"
 import { createRawSnippet, flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 
 import ListReply from "#components/organisms/ListReply.svelte"
 import { setLocale } from "#lib/i18n/index"
@@ -15,6 +15,7 @@ import { setLocale } from "#lib/i18n/index"
 let mounted: ReturnType<typeof mount> | undefined
 
 afterEach(() => {
+	vi.restoreAllMocks()
 	if (mounted) unmount(mounted)
 	mounted = undefined
 	document.body.innerHTML = ""
@@ -210,8 +211,12 @@ test("a card alone on the list has no place to step to", async () => {
 	expect(root.querySelector('dialog [data-action="next-card"]')).toBeNull()
 })
 
-test("save waits for every answer", async () => {
-	await show()
+test("save starts enabled; pressing it names every unanswered line and waits", async () => {
+	const scrolled: Element[] = []
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) {
+		scrolled.push(this)
+	})
+	const { seen } = await show()
 	// One order has no heading of its own.
 	expect((await open("A")).querySelector(".order-head")).toBeNull()
 	const group = (await orderOf("A")).querySelector("fieldset.pair")
@@ -219,10 +224,73 @@ test("save waits for every answer", async () => {
 	await answer("A", "made")
 	expect((await answerButton("A", "made")).getAttribute("aria-pressed")).toBe("true")
 	expect((await answerButton("A", "not-made")).getAttribute("aria-pressed")).toBe("false")
-	expect(saveButton().disabled).toBe(true)
+	await done()
+	// Nothing is named before a press, and Save is open to press.
+	expect(root.querySelector("[data-problem]")).toBeNull()
+	expect(saveButton().disabled).toBe(false)
 	expect(flat(saveButton())).toBe("Save reply")
 	expect(summary()).toBe("Answer every line (1 of 3)")
 	expect(root.querySelector(".action-bar .summary")?.classList.contains("warned")).toBe(true)
+	saveButton().click()
+	await settle()
+	expect(seen).toEqual([])
+	expect(saveButton().disabled).toBe(true)
+	// Each unanswered card's toggle is marked and says what to do; the answered one is not.
+	expect(row("A")?.querySelector("[data-problem]")).toBeNull()
+	for (const id of ["B", "C"]) {
+		const toggle = row(id)?.querySelector(".quick")
+		expect(toggle?.getAttribute("data-problem")).toBe("error")
+		const message = row(id)?.querySelector(".field-problem")
+		expect(flat(message)).toBe("Choose Made or Not made.")
+		expect(toggle?.getAttribute("aria-describedby")).toBe(message?.id)
+		expect(message?.hasAttribute("aria-hidden")).toBe(false)
+	}
+	// The topmost is brought into view, its first answer focused.
+	expect(scrolled[0]).toBe(row("B")?.querySelector(".quick"))
+	expect(document.activeElement).toBe(quick("B", "made"))
+	// The sheet marks the line too.
+	const order = await orderOf("B")
+	expect(order.querySelector("fieldset.pair")?.getAttribute("data-problem")).toBe("error")
+	expect(order.querySelector("fieldset.pair")?.hasAttribute("aria-invalid")).toBe(false)
+	expect(flat(order.querySelector(".field-problem"))).toBe("Choose Made or Not made.")
+	// Answering a line clears its own message at once; Save waits for the last.
+	await answer("B", "not-made")
+	expect((await orderOf("B")).querySelector("[data-problem]")).toBeNull()
+	await done()
+	expect(row("B")?.querySelector("[data-problem]")).toBeNull()
+	expect(row("B")?.querySelector(".field-problem")).toBeNull()
+	expect(saveButton().disabled).toBe(true)
+	quick("C", "made")?.click()
+	await settle()
+	expect(row("C")?.querySelector(".field-problem")).toBeNull()
+	expect(saveButton().disabled).toBe(false)
+	saveButton().click()
+	expect(seen).toHaveLength(1)
+})
+
+test("a card with more than one order is named while any order is unanswered", async () => {
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
+	await show({
+		...w1,
+		lines: [
+			{ cardId: "B", amount: 1_000_00 },
+			{ cardId: "B", amount: 2_000_00 },
+		],
+	})
+	await answer("B", "made", 0)
+	await done()
+	saveButton().click()
+	await settle()
+	expect(row("B")?.querySelector(".quick")?.getAttribute("data-problem")).toBe("error")
+	const sheet = await open("B")
+	expect(sheet.querySelector('.order[data-order="0"] [data-problem]')).toBeNull()
+	expect(sheet.querySelector('.order[data-order="1"] fieldset.pair')?.getAttribute("data-problem")).toBe("error")
+	// The second order's first answer takes the tab stop the focus lands on.
+	expect(sheet.querySelector('.order[data-order="1"] [data-answer="made"]')?.getAttribute("tabindex")).toBe("0")
+	await answer("B", "not-made", 1)
+	await done()
+	expect(row("B")?.querySelector("[data-problem]")).toBeNull()
+	expect(saveButton().disabled).toBe(false)
 })
 
 test("Made and Not made are the row's small toggle: quiet icon buttons named by aria-label, the pressed one marked", async () => {
@@ -382,18 +450,52 @@ test("one made line says purchase, none says reply", async () => {
 	expect(saveButton().disabled).toBe(false)
 })
 
-test("a real amount that is not money stops the save", async () => {
+test("a real amount that is not money is named under its box at once and stops the save", async () => {
 	await show()
 	await answer("A", "made")
 	await answer("B", "made")
 	await answer("C", "made")
 	expect(saveButton().disabled).toBe(false)
 	await typeInto(await actual("A"), "abc")
-	expect(flat(await orderOf("A"))).toContain("Enter the amount in baht, like 1234.56.")
-	expect((await orderOf("A")).querySelector("p.error")).toBeInstanceOf(HTMLElement)
+	const message = (await orderOf("A")).querySelector(".field-problem")
+	expect(flat(message)).toBe("Enter the amount in baht, like 1234.56.")
+	expect(message?.closest(".under")).toBeInstanceOf(HTMLElement)
+	const input = await actual("A")
+	expect(input?.getAttribute("data-problem")).toBe("error")
+	expect(input?.getAttribute("aria-invalid")).toBe("true")
+	expect(input?.getAttribute("aria-describedby")).toBe(message?.id)
 	expect(saveButton().disabled).toBe(true)
 	await typeInto(await actual("A"), "")
 	expect(saveButton().disabled).toBe(true)
+	await typeInto(await actual("A"), "13000")
+	expect((await orderOf("A")).querySelector(".field-problem")).toBeNull()
+	expect((await actual("A"))?.hasAttribute("data-problem")).toBe(false)
+	expect(saveButton().disabled).toBe(false)
+})
+
+test("a bad amount marks its card's row, which opens the sheet to fix it", async () => {
+	const scrolled: Element[] = []
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) {
+		scrolled.push(this)
+	})
+	const { seen } = await show()
+	await answer("B", "made")
+	await done()
+	saveButton().click()
+	await settle()
+	expect(seen).toEqual([])
+	expect(scrolled[0]).toBe(row("A")?.querySelector(".quick"))
+	// Typed while the unanswered ones are named: B's row is marked at once as well.
+	await answer("B", "made")
+	await typeInto(await actual("B"), "abc")
+	await done()
+	expect(row("A")?.querySelector(".quick")?.getAttribute("data-problem")).toBe("error")
+	expect(opener("B")?.getAttribute("data-problem")).toBe("error")
+	expect(row("C")?.querySelector(".quick")?.getAttribute("data-problem")).toBe("error")
+	// Not made puts the amount aside, and its mark with it.
+	await answer("B", "not-made")
+	await done()
+	expect(opener("B")?.hasAttribute("data-problem")).toBe(false)
 })
 
 test("answers survive a language switch", async () => {

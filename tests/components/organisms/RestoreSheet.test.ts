@@ -21,6 +21,7 @@ import { type BackupCounts, exportBackup } from "#lib/storage/transfer-backup"
 let mounted: ReturnType<typeof mount> | undefined
 
 afterEach(() => {
+	vi.restoreAllMocks()
 	if (mounted) unmount(mounted)
 	mounted = undefined
 	document.body.innerHTML = ""
@@ -771,34 +772,97 @@ test("without a readable clipboard the text area has no Back, and Back from a li
 	})
 })
 
-test("Restore waits for a web address on the link step", async () => {
+test("the link step names an address that is not one as it is typed, and holds Restore until it is", async () => {
 	await withClipboard({ readText: async () => "" }, async () => {
 		const sheet = await show(new InMemoryRepository())
 		await sheet.click("from-link")
 		const restore = () => sheet.action("import-link") as HTMLButtonElement
-		expect(restore().disabled).toBe(true)
-		for (const link of ["copy", "ftp://example.com/b.json", "   "]) {
+		const input = () => sheet.root.querySelector('input[type="url"]') as HTMLInputElement
+		const message = () => sheet.root.querySelector('[data-step="link"] .field-problem')
+		// Untouched: quiet, and Restore can be pressed.
+		expect(restore().disabled).toBe(false)
+		expect(message()).toBeNull()
+		for (const link of ["copy", "ftp://example.com/b.json"]) {
 			typeLink(sheet.root, link)
 			await settle()
+			expect(message()?.textContent?.trim()).toBe("That is not a web address (https://…).")
+			expect(message()?.closest("label")).toBeInstanceOf(HTMLElement)
+			expect(input().getAttribute("data-problem")).toBe("error")
+			expect(input().getAttribute("aria-describedby")).toBe(message()?.id)
 			expect(restore().disabled).toBe(true)
 		}
 		typeLink(sheet.root, "https://example.com/b.json")
 		await settle()
+		expect(message()).toBeNull()
+		expect(input().hasAttribute("data-problem")).toBe(false)
 		expect(restore().disabled).toBe(false)
+		// Emptied while typing: nothing typed, nothing to name yet.
+		typeLink(sheet.root, "   ")
+		await settle()
+		expect(message()).toBeNull()
+		expect(restore().disabled).toBe(false)
+		// The action's own results stay in the alert at the top, not under the field.
+		expect(sheet.root.querySelector('[role="alert"]')).toBeNull()
 	})
 })
 
-test("Restore waits for text on the paste step", async () => {
+test("Restore pressed on an empty link names the field, focuses it and holds", async () => {
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
+	await withFetch(
+		async () => new Response("{}"),
+		async (asked) => {
+			await withClipboard({ readText: async () => "" }, async () => {
+				const sheet = await show(new InMemoryRepository())
+				await sheet.click("from-link")
+				await sheet.click("import-link")
+				expect(asked).toEqual([])
+				const input = sheet.root.querySelector('input[type="url"]') as HTMLInputElement
+				expect(sheet.root.querySelector('[data-step="link"] .field-problem')?.textContent?.trim()).toBe(
+					"That is not a web address (https://…).",
+				)
+				expect(input.getAttribute("aria-invalid")).toBe("true")
+				expect(document.activeElement).toBe(input)
+				expect((sheet.action("import-link") as HTMLButtonElement).disabled).toBe(true)
+				typeLink(sheet.root, "example.com/b.json")
+				await settle()
+				expect((sheet.action("import-link") as HTMLButtonElement).disabled).toBe(false)
+			})
+		},
+	)
+})
+
+test("Restore pressed on a blank text area names it and holds until text is in", async () => {
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
 	await withClipboard({ readText: async () => "" }, async () => {
-		const sheet = await show(new InMemoryRepository())
+		const repo = await populated()
+		const sheet = await show(repo)
 		await sheet.click("paste-by-hand")
 		const restore = () => sheet.action("import-text") as HTMLButtonElement
+		const area = () => sheet.root.querySelector("textarea") as HTMLTextAreaElement
+		const message = () => sheet.root.querySelector('[data-step="paste"] .field-problem')
+		expect(restore().disabled).toBe(false)
+		expect(message()).toBeNull()
+		await sheet.click("import-text")
+		expect(message()?.textContent?.trim()).toBe("Paste a backup first.")
+		expect(message()?.closest("label")).toBeInstanceOf(HTMLElement)
+		expect(area().getAttribute("data-problem")).toBe("error")
+		expect(area().getAttribute("aria-describedby")).toBe(message()?.id)
+		expect(document.activeElement).toBe(area())
 		expect(restore().disabled).toBe(true)
-		typeText(sheet.root, "  \n ")
-		await settle()
-		expect(restore().disabled).toBe(true)
+		expect(sheet.root.querySelector('[role="alert"]')).toBeNull()
+		expect(sheet.step()).toBe("paste")
 		typeText(sheet.root, "{}")
 		await settle()
+		expect(message()).toBeNull()
+		expect(restore().disabled).toBe(false)
+		// Emptied again after typing, it is named at once; Back leaves the message behind with the step.
+		typeText(sheet.root, "  \n ")
+		await settle()
+		expect(message()).not.toBeNull()
+		expect(restore().disabled).toBe(true)
+		await sheet.click("back")
+		await sheet.click("paste-by-hand")
+		expect(message()).toBeNull()
 		expect(restore().disabled).toBe(false)
 	})
 })

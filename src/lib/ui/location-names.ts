@@ -2,8 +2,8 @@ import type { LocationRecord } from "#lib/domain/types"
 
 import { en } from "#lib/i18n/en"
 import { locationName } from "#lib/i18n/format"
-import { t } from "#lib/i18n/index"
 import { th } from "#lib/i18n/th"
+import { type Problem, problemError } from "#lib/ui/form-check.svelte"
 
 /** Why a typed location name is refused: none at all, or one another location already shows or stores. */
 export type NameProblem = { kind: "empty" } | { kind: "duplicate"; name: string }
@@ -37,6 +37,8 @@ export function nameProblem(typed: string, records: LocationRecord[], self?: str
 	return taken ? { kind: "duplicate", name: typed.trim() } : null
 }
 
-/** Why a name was refused, in the reader's language. */
-export const problemText = (problem: NameProblem): string =>
-	problem.kind === "empty" ? t("locations.error.empty") : t("locations.error.duplicate", { name: problem.name })
+/** A refused name as the field's error (UI-23), a catalog key so a language switch re-reads it. */
+export const locationProblem = (problem: NameProblem): Problem =>
+	problem.kind === "empty"
+		? problemError("locations.error.empty")
+		: problemError("locations.error.duplicate", { name: problem.name })

@@ -1,7 +1,7 @@
 import type { OwnerRecord } from "#lib/domain/types"
 import type { NameProblem } from "#lib/ui/location-names"
 
-import { t } from "#lib/i18n/index"
+import { type Problem, problemError } from "#lib/ui/form-check.svelte"
 
 /** How names compare: trimmed, case-insensitive. */
 const key = (name: string) => name.trim().toLocaleLowerCase()
@@ -18,6 +18,8 @@ export function ownerNameProblem(typed: string, owners: readonly OwnerRecord[], 
 	return taken ? { kind: "duplicate", name: typed.trim() } : null
 }
 
-/** Why a name was refused, in the reader's language. */
-export const ownerProblemText = (problem: NameProblem): string =>
-	problem.kind === "empty" ? t("owners.error.empty") : t("owners.error.duplicate", { name: problem.name })
+/** A refused name as the field's error (UI-23), a catalog key so a language switch re-reads it. */
+export const ownerProblem = (problem: NameProblem): Problem =>
+	problem.kind === "empty"
+		? problemError("owners.error.empty")
+		: problemError("owners.error.duplicate", { name: problem.name })

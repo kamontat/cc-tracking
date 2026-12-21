@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest"
 import {
 	blankRule,
 	type CardDraft,
+	cardFieldError,
 	draftOf,
 	type FeeDraft,
 	keptIn,
@@ -197,6 +198,19 @@ test("an edited card keeps its id and archived flag, whatever is typed in the id
 test("a new card with no place picked is kept in the default place", () => {
 	const read = readCardDraft(valid({ location: "" }), null, groups, places)
 	expect(read.ok && read.card.location).toBe("bangkok")
+})
+
+test("checks one field on its own, as the form does while typing", () => {
+	const draft = valid({ supplementary: true })
+	draft.text = { ...draft.text, last4: "48", closeDay: "18" }
+	expect(cardFieldError("last4", draft, null, groups)).toBe("form.error.last4")
+	expect(cardFieldError("closeDay", draft, null, groups)).toBeNull()
+	expect(cardFieldError("owner", draft, null, groups)).toBe("form.error.owner")
+	expect(cardFieldError("limitGroupId", valid({ groupId: "gone" }), null, groups)).toBe("form.error.limitGroup")
+	// A due field the chosen kind does not use is never wrong.
+	expect(cardFieldError("dueDay", valid(), null, groups)).toBeNull()
+	// An edited card's id is kept, so it is never wrong.
+	expect(cardFieldError("id", valid({ text: { ...valid().text, id: "" } }), stored(), groups)).toBeNull()
 })
 
 describe("annual fee (DD-237)", () => {

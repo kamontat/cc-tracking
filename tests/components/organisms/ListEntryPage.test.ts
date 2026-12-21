@@ -185,7 +185,8 @@ test("Copy text and Save image wait, as Mark as sent does, for a list that can b
 	await setup()
 	const disabled = () =>
 		["copy", "save-image", "mark-sent"].map((a) => $<HTMLButtonElement>(`[data-action="${a}"]`)?.disabled)
-	expect(disabled()).toEqual([true, true, true])
+	// Mark as sent starts enabled: a press says what is missing.
+	expect(disabled()).toEqual([true, true, false])
 	await typeAmount("A", "125")
 	expect(disabled()).toEqual([false, false, false])
 	await typeAmount("A", "abc")
@@ -630,8 +631,10 @@ test("save as draft needs no amount at all, but refuses text that is not money",
 	const button = () => $<HTMLButtonElement>('[data-action="save-draft"]')
 	expect(button()?.disabled).toBe(false)
 	await typeAmount("A", "abc")
+	expect($('.line[data-card="A"]')?.getAttribute("data-problem")).toBe("error")
 	expect(button()?.disabled).toBe(true)
 	await typeAmount("A", "")
+	expect(button()?.disabled).toBe(false)
 	await click(document, "save-draft")
 	expect((await stored(repo))[0]?.lines).toEqual([{ cardId: "A", amount: 0 }])
 })

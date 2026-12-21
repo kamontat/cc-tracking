@@ -1,7 +1,7 @@
 import type { Card, LocationRecord } from "#lib/domain/types"
 
 import { flushSync, mount, unmount } from "svelte"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 
 import LocationsEditor from "#components/organisms/LocationsEditor.svelte"
 import { defaultLocations } from "#lib/domain/locations"
@@ -17,6 +17,7 @@ import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 let mounted: ReturnType<typeof mount> | undefined
 
 afterEach(() => {
+	vi.restoreAllMocks()
 	if (mounted) unmount(mounted)
 	mounted = undefined
 	document.body.innerHTML = ""
@@ -101,6 +102,10 @@ const rename = async (root: HTMLElement, id: string, name: string) => {
 	type(field(root, id), name)
 	await click(row(root, id), "save-name")
 }
+
+const addField = (root: HTMLElement) => action<HTMLFormElement>(root, "add-location")?.querySelector("input") ?? null
+const addButton = (root: HTMLElement) =>
+	action<HTMLFormElement>(root, "add-location")?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null
 
 const add = async (root: HTMLElement, name: string) => {
 	const form = action<HTMLFormElement>(root, "add-location")
@@ -216,17 +221,38 @@ test("Cancel leaves the name as it was", async () => {
 	expect(field(root, "krabi")).toBeNull()
 })
 
-test("rename to nothing or to another location's name is refused, with a field message", async () => {
+test("rename to nothing or to another location's name is named under the field as it is typed, Save held", async () => {
 	const { repo, root } = await setup()
-	await rename(root, "krabi", "   ")
-	expect(flat(row(root, "krabi"))).toContain("Give the location a name.")
-	expect((await stored(repo, "krabi"))?.name).toBe("Krabi")
+	await click(row(root, "krabi"), "rename")
+	expect(field(root, "krabi")?.hasAttribute("data-problem")).toBe(false)
+	expect(action(row(root, "krabi"), "save-name")?.disabled).toBe(false)
+	type(field(root, "krabi"), "   ")
+	await settle()
+	const message = row(root, "krabi").querySelector(".field-problem")
+	expect(flat(message)).toBe("Give the location a name.")
+	expect(message?.getAttribute("role")).toBeNull()
+	expect(field(root, "krabi")?.getAttribute("data-problem")).toBe("error")
+	expect(field(root, "krabi")?.getAttribute("aria-describedby")).toBe(message?.id)
+	expect(action(row(root, "krabi"), "save-name")?.disabled).toBe(true)
 
 	type(field(root, "krabi"), " bangKOK ")
-	await click(row(root, "krabi"), "save-name")
-	expect(flat(row(root, "krabi"))).toContain("There is already a location called bangKOK.")
-	expect((await stored(repo, "krabi"))?.name).toBe("Krabi")
+	await settle()
+	expect(flat(row(root, "krabi").querySelector(".field-problem"))).toBe("There is already a location called bangKOK.")
 	expect(field(root, "krabi")?.getAttribute("aria-invalid")).toBe("true")
+	field(root, "krabi")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+	await settle()
+	expect((await stored(repo, "krabi"))?.name).toBe("Krabi")
+
+	type(field(root, "krabi"), "Ao Nang")
+	await settle()
+	expect(row(root, "krabi").querySelector(".field-problem")).toBeNull()
+	expect(action(row(root, "krabi"), "save-name")?.disabled).toBe(false)
+	// Cancel takes the message with it; the next rename starts quiet.
+	type(field(root, "krabi"), "")
+	await settle()
+	await click(row(root, "krabi"), "cancel-name")
+	await click(row(root, "krabi"), "rename")
+	expect(row(root, "krabi").querySelector(".field-problem")).toBeNull()
 })
 
 test("Thai: saving a default's name unchanged keeps its stored English name", async () => {
@@ -250,13 +276,40 @@ test("add Chiang Mai: id chiang-mai, not taking purchases", async () => {
 	expect(action<HTMLFormElement>(root, "add-location")?.querySelector("input")?.value).toBe("")
 })
 
-test("add refuses an empty name and a name already used", async () => {
+test("the add field is quiet until touched; Add with it empty names it and holds", async () => {
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
 	const { repo, root } = await setup()
-	await add(root, "  ")
-	expect(flat(action(root, "add-location"))).toContain("Give the location a name.")
-	await add(root, "krabi")
-	expect(flat(action(root, "add-location"))).toContain("There is already a location called krabi.")
+	expect(addField(root)?.hasAttribute("data-problem")).toBe(false)
+	expect(action(root, "add-location")?.querySelector(".field-problem")).toBeNull()
+	expect(addButton(root)?.disabled).toBe(false)
+	addButton(root)?.click()
+	await settle()
+	expect(flat(action(root, "add-location")?.querySelector(".field-problem"))).toBe("Give the location a name.")
+	expect(addField(root)?.getAttribute("data-problem")).toBe("error")
+	expect(addButton(root)?.disabled).toBe(true)
+	expect(document.activeElement).toBe(addField(root))
+	type(addField(root), "Lampang")
+	await settle()
+	expect(action(root, "add-location")?.querySelector(".field-problem")).toBeNull()
+	expect(addButton(root)?.disabled).toBe(false)
 	expect((await repo.listLocations()).length).toBe(3)
+})
+
+test("a name already used is named as it is typed, Add held until it is free", async () => {
+	const { repo, root } = await setup()
+	type(addField(root), "krabi")
+	await settle()
+	expect(flat(action(root, "add-location")?.querySelector(".field-problem"))).toBe(
+		"There is already a location called krabi.",
+	)
+	expect(addButton(root)?.disabled).toBe(true)
+	action<HTMLFormElement>(root, "add-location")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+	await settle()
+	expect((await repo.listLocations()).length).toBe(3)
+	type(addField(root), "krabi 2")
+	await settle()
+	expect(action(root, "add-location")?.querySelector(".field-problem")).toBeNull()
+	expect(addButton(root)?.disabled).toBe(false)
 })
 
 test("Thai: เชียงใหม่ gets id location, the same name again is refused, another Thai name gets location-2", async () => {
@@ -265,7 +318,7 @@ test("Thai: เชียงใหม่ gets id location, the same name again is
 	expect(await stored(repo, "location")).toEqual({ id: "location", name: "เชียงใหม่", takesPurchases: false })
 	await add(root, " เชียงใหม่ ")
 	expect((await repo.listLocations()).length).toBe(4)
-	expect(action(root, "add-location")?.querySelector(".record-error")).not.toBeNull()
+	expect(action(root, "add-location")?.querySelector(".field-problem")).not.toBeNull()
 
 	await add(root, "ลำปาง")
 	expect((await stored(repo, "location-2"))?.name).toBe("ลำปาง")

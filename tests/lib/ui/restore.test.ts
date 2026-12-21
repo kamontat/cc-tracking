@@ -2,7 +2,16 @@ import { afterEach, expect, test } from "vitest"
 
 import { MessageError, messageOf } from "#lib/i18n/error"
 import { setLocale } from "#lib/i18n/index"
-import { fetchBackupText, isWebAddress, linkedFailure, linkHintParts, linkName, resolveLink } from "#lib/ui/restore"
+import {
+	fetchBackupText,
+	isWebAddress,
+	linkedFailure,
+	linkHintParts,
+	linkName,
+	linkProblem,
+	pasteProblem,
+	resolveLink,
+} from "#lib/ui/restore"
 
 afterEach(() => setLocale("en"))
 
@@ -89,6 +98,18 @@ test("only an http or https address on a host with a dot counts as a web address
 		expect(isWebAddress(link)).toBe(true)
 	for (const link of ["", "   ", "copy", "not a link", "ftp://example.com/b.json", "javascript:alert(1)"])
 		expect(isWebAddress(link)).toBe(false)
+})
+
+test("the text box is wrong while blank: an error to paste first", () => {
+	expect(pasteProblem("")).toEqual({ level: "error", key: "backup.error.empty" })
+	expect(pasteProblem(" \n\t")).toEqual({ level: "error", key: "backup.error.empty" })
+	expect(pasteProblem("{}")).toBeNull()
+})
+
+test("the link field is wrong unless it holds a web address", () => {
+	for (const link of ["", "   ", "copy", "ftp://example.com/b.json"])
+		expect(linkProblem(link)).toEqual({ level: "error", key: "backup.link.notAddress" })
+	expect(linkProblem("example.com/b.json")).toBeNull()
 })
 
 test("a gist's page is read from its raw file, named by the file its anchor points at", () => {

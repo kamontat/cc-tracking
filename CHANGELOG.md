@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-21: Card form mistakes show on the field that is wrong, the limit group form does too, cards track their annual fee, and restoring a copy shows what Merge changes
+## 2026-12-21: Card form mistakes show on the field that is wrong, the limit group form does too, cards track their annual fee, restoring a copy shows what Merge changes, and every form checks what you type as you type it
 
 ### BREAKING CHANGES
 
@@ -99,6 +99,25 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
   </details>
 
+- Every form now checks what you type the same way: cards, limit groups, purchases, payments,
+  purchase lists, the spender's reply, owners, locations and restoring a copy. The button is
+  always ready to press. A field checks itself as you type in it, so a mistake shows under it at
+  once and the button waits until it is fixed. Pressing the button names every mistake under
+  its own field and takes you to the topmost one, instead of a grey button with no reason or a
+  single message above the form.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Make a payment with a wrong amount, its message underneath and Save waiting](docs/changelog/2026-12-21/pay-form-check-en.png)
+
+  </details>
+
+- A warning never stops you. It shows under its field in amber, and the button turns into _Save
+  anyway_ or _Mark as sent anyway_: press it again and it goes ahead.
+- The payment button now just says _Save_, for today or a later date. The note above it still
+  says when a payment is a plan or leaves credit on the card.
+
 ### Decisions
 
 - A save that fails for another reason, not because of a field, still shows above the form,
@@ -115,6 +134,16 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   already lets the copy win.
 - _Merge_ never deletes something still in use: a card with purchases on it stays, even when
   the copy deleted it.
+- A field you haven't touched stays quiet until you press the button, so a new form doesn't
+  open covered in red.
+- A warning already showing when you press counts as seen, so one press saves. A purchase
+  opened on a close date or a later date shows its warning straight away.
+- _Save as draft_ saves through warnings without asking, since a draft is not finished; _Mark
+  as sent_ asks.
+- A payment's notes about paying more than owed and planning for a later date stay notes: they
+  say what will happen, not what is wrong.
+- When a purchase date is both a close date and in the future, only the close date's warning
+  shows: which statement it lands on is the one worth checking.
 - With an older copy that doesn't say when its records changed, locations and owners keep the
   names given here, as before, and everything else takes the copy's.
 - _Clean old data_ remembers what it deleted, so merging an older copy doesn't bring those
@@ -162,6 +191,15 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   the `MergePreview` organism draws it as `ActionRow`s, which take a new `body` snippet (DD-241).
 - `applyPurge` takes the cutoff and prunes tombstones from before it; _Delete all data_ and
   _Replace_ clear them (DC-04).
+- `FormCheck` (`#lib/ui/form-check.svelte`) holds each field's `Problem` (`error` or `warning`)
+  and a `mode` (`ready`, `blocked`, `confirm`); `set` is the live check, `submit` shows every
+  problem and scrolls through `showFirstError`, which now prefers `[data-problem="error"]` over
+  a warning. `FieldProblem` is the message atom (UI-08, UI-23, DD-242).
+- Field checks: `cardFieldError` (fee fields delegate to `readFeeDraft`), `payFieldError`,
+  `ownerProblem`, `locationProblem`, `pasteProblem`, `linkProblem`. New keys `form.saveAnyway`,
+  `purchaseList.markSentAnyway`, `purchaseList.error.noAmount`, `reply.error.answerLine`,
+  `backup.error.empty`; `pay.submit` replaces `pay.submit.record`, `.plan` and `.empty`.
+- A disabled button in `DetailPanel` is drawn faded.
 
 ## 2026-12-20: Dependencies and tools upgraded
 
