@@ -285,7 +285,7 @@
 	}
 
 	/**
-	 * *Log the fee* (DD-242): the fee, saved as a purchase on the card dated today and marked as the
+	 * *Log the fee* (DD-243): the fee, saved as a purchase on the card dated today and marked as the
 	 * fee, so it counts in the statement but never towards a waiver. Editable like any purchase.
 	 */
 	const logFee = () => {

@@ -133,7 +133,7 @@ export type Purchase = {
 	 */
 	shopId?: string
 	/**
-	 * The card's annual fee, logged as charged (DD-242): counts like any purchase, but never
+	 * The card's annual fee, logged as charged (DD-243): counts like any purchase, but never
 	 * towards a waiver. Absent on every other purchase.
 	 */
 	annualFee?: true

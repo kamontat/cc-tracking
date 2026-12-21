@@ -453,7 +453,7 @@ describe("the annual fee (DD-237)", () => {
 		expect(section?.querySelector('[data-rule="0"]')).not.toBeNull()
 	})
 
-	test("in its bill month a fee not waived is logged as a purchase once, marked as the fee (DD-242)", async () => {
+	test("in its bill month a fee not waived is logged as a purchase once, marked as the fee (DD-243)", async () => {
 		const repo = await stocked()
 		const month = Number(today().slice(5, 7))
 		await repo.saveCard({ ...card, annualFee: { amount: 150_000, month } })

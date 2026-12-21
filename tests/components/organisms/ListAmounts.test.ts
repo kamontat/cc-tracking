@@ -6,7 +6,7 @@ import type { ListSheet } from "#lib/ui/list-address"
 import { readFile } from "node:fs/promises"
 import { createRawSnippet, flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 
 import ListAmounts from "#components/organisms/ListAmounts.svelte"
 import { setLocale } from "#lib/i18n/index"
@@ -25,6 +25,7 @@ afterEach(() => {
 	values = undefined
 	document.body.innerHTML = ""
 	setLocale("en")
+	vi.restoreAllMocks()
 })
 
 /** Flushes Svelte's updates and anything they await. */
@@ -150,6 +151,7 @@ const show = async (props: Record<string, unknown> = {}, opts: { heldA?: number;
 	const state = values
 	const changes: EntryChange[] = []
 	const sends: { date: string }[] = []
+	const drafts: { date: string }[] = []
 	const removes: string[] = []
 	const adds: string[] = []
 	const sheets: ListSheet[] = []
@@ -204,7 +206,7 @@ const show = async (props: Record<string, unknown> = {}, opts: { heldA?: number;
 			share,
 			onentrychange: (detail: EntryChange) => changes.push(detail),
 			onsend: (detail: { date: string }) => sends.push(detail),
-			ondraft: () => {},
+			ondraft: (detail: { date: string }) => drafts.push(detail),
 			// The page puts the card on, or takes it off, the list.
 			onremove: (cardId: string) => {
 				removes.push(cardId)
@@ -224,6 +226,7 @@ const show = async (props: Record<string, unknown> = {}, opts: { heldA?: number;
 	return {
 		changes,
 		sends,
+		drafts,
 		removes,
 		adds,
 		sheets,
@@ -367,19 +370,113 @@ test("the summary counts lines with warnings, and each row says how many", async
 	expect(flat(row("A").querySelector(".what small"))).toBe("2 warnings")
 })
 
-test("amounts that are not money stop Mark as sent", async () => {
-	await show()
-	expect(sendButton().disabled).toBe(true)
+test("an amount that is not money marks its row at once and holds both saves until fixed", async () => {
+	const { drafts } = await show()
+	const draftButton = () => root.querySelector('[data-action="save-draft"]') as HTMLButtonElement
+	// Both saves start enabled.
+	expect(sendButton().disabled).toBe(false)
+	expect(draftButton().disabled).toBe(false)
 	await type("A", "12.345")
 	expect(flat(step("A"))).toContain("Enter the amount in baht, like 1234.56.")
 	expect(flat(step("A").querySelector(".after"))).toContain("—")
 	expect(flat(row("A").querySelector(".what small"))).toBe("not an amount")
 	expect(flat(footer())).not.toContain("NaN")
+	// The same moment, the row says so under it and both saves wait.
+	expect(row("A").getAttribute("data-problem")).toBe("error")
+	// A button takes no aria-invalid (ARIA 1.2): the row says it in words through aria-describedby.
+	expect(row("A").hasAttribute("aria-invalid")).toBe(false)
+	const message = root.querySelector(`#${CSS.escape(row("A").getAttribute("aria-describedby") ?? "")}`)
+	expect(flat(message)).toBe("Enter the amount in baht, like 1234.56.")
+	expect(message?.hasAttribute("aria-hidden")).toBe(false)
+	expect(row("B").hasAttribute("data-problem")).toBe(false)
 	expect(sendButton().disabled).toBe(true)
-	await type("A", "")
-	expect(sendButton().disabled).toBe(true)
+	expect(draftButton().disabled).toBe(true)
+	// Fixing it clears the row and frees both saves.
 	await type("A", "100")
+	expect(row("A").hasAttribute("data-problem")).toBe(false)
 	expect(sendButton().disabled).toBe(false)
+	expect(draftButton().disabled).toBe(false)
+	await click(draftButton())
+	expect(drafts).toEqual([{ date: "2026-10-31" }])
+})
+
+test("a starting amount that is not money marks its row and holds Save as draft", async () => {
+	await show({ entries: { B: ["abc"] } })
+	expect(row("B").getAttribute("data-problem")).toBe("error")
+	expect(row("A").hasAttribute("data-problem")).toBe(false)
+	expect((root.querySelector('[data-action="save-draft"]') as HTMLButtonElement).disabled).toBe(true)
+	expect(sendButton().disabled).toBe(true)
+})
+
+test("a press with no amount scrolls to the message by the bar", async () => {
+	await show()
+	const scrolled: HTMLElement[] = []
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) {
+		scrolled.push(this)
+	})
+	await click(sendButton())
+	expect(scrolled).toEqual([root.querySelector('.list-layout__side [data-problem="error"]')])
+})
+
+test("Mark as sent with no amount says so by the bar and waits for one", async () => {
+	const { sends, drafts } = await show()
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
+	await click(sendButton())
+	expect(sends).toEqual([])
+	const problem = root.querySelector('.list-layout__side [data-problem="error"]')
+	expect(problem?.textContent).toContain("Nothing on this list has an amount yet")
+	expect(problem?.nextElementSibling?.classList.contains("action-bar")).toBe(true)
+	expect(sendButton().disabled).toBe(true)
+	// A draft needs no amount.
+	const draftButton = root.querySelector('[data-action="save-draft"]') as HTMLButtonElement
+	expect(draftButton.disabled).toBe(false)
+	await type("A", "100")
+	expect(root.querySelector('.list-layout__side [data-problem="error"]')).toBeNull()
+	expect(sendButton().disabled).toBe(false)
+	await click(draftButton)
+	expect(drafts).toHaveLength(1)
+})
+
+test("Save as draft with no card says so by the bar", async () => {
+	const { drafts } = await show({ cards: [] })
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
+	await click(root.querySelector('[data-action="save-draft"]'))
+	expect(drafts).toEqual([])
+	expect(flat(root.querySelector('.list-layout__side [data-problem="error"]'))).toBe(
+		"No cards on this list yet. Pick one to see its last 12 statements and enter the amount.",
+	)
+	expect((root.querySelector('[data-action="save-draft"]') as HTMLButtonElement).disabled).toBe(true)
+})
+
+test("with warnings showing, Mark as sent reads 'anyway' and sends on the press; Save as draft just saves", async () => {
+	const { sends, drafts } = await show()
+	await type("A", "60000")
+	expect(row("A").getAttribute("data-problem")).toBe("warning")
+	expect(row("A").hasAttribute("aria-invalid")).toBe(false)
+	expect(flat(root.querySelector(`#${CSS.escape(row("A").getAttribute("aria-describedby") ?? "")}`))).toBe("1 warning")
+	expect(flat(sendButton())).toBe("Mark as sent anyway")
+	expect(flat(root.querySelector('[data-action="save-draft"]'))).toBe("Save as draft")
+	await click(root.querySelector('[data-action="save-draft"]'))
+	expect(drafts).toHaveLength(1)
+	await click(sendButton())
+	expect(sends).toHaveLength(1)
+	// Lowered under the room, the warning and the 'anyway' go.
+	await type("A", "100")
+	expect(row("A").hasAttribute("data-problem")).toBe(false)
+	expect(flat(sendButton())).toBe("Mark as sent")
+})
+
+test("a passed date is a warning on the date: Mark as sent reads 'anyway'", async () => {
+	await show({ entries: { A: ["100"] } })
+	await setDate("2026-10-30")
+	expect(dateInput().getAttribute("data-problem")).toBe("warning")
+	expect(flat(root.querySelector(`#${CSS.escape(dateInput().getAttribute("aria-describedby") ?? "")}`))).toMatch(
+		/^This date has passed\./,
+	)
+	expect(flat(sendButton())).toBe("Mark as sent anyway")
+	await setDate("2026-10-31")
+	expect(dateInput().hasAttribute("data-problem")).toBe(false)
+	expect(flat(sendButton())).toBe("Mark as sent")
 })
 
 test("Mark as sent sends the date", async () => {
@@ -755,9 +852,8 @@ test("a card's orders are warned as one, with no Lower to", async () => {
 	expect(step("A").querySelectorAll('[data-warning="over-room"]')).toHaveLength(1)
 })
 
-test("an order that is not money stops Mark as sent and says so under it", async () => {
+test("an order that is not money says so under it", async () => {
 	await show({ entries: { A: ["100", "1.234"] } })
-	expect(sendButton().disabled).toBe(true)
 	const orders = (await opened("A")).querySelectorAll(".order")
 	expect(orders[0]?.querySelector(".error")).toBeNull()
 	expect(flat(orders[1]?.querySelector(".error"))).toBe("Enter the amount in baht, like 1234.56.")

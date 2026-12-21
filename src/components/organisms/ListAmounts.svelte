@@ -10,6 +10,7 @@
 	import { onMount, tick, untrack } from "svelte"
 
 	import CardIdLabel from "#components/atoms/CardIdLabel.svelte"
+	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import Sheet from "#components/molecules/Sheet.svelte"
 	import UsageChart from "#components/molecules/UsageChart.svelte"
@@ -23,6 +24,7 @@
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { cardName, groupColor } from "#lib/ui/card-label"
 	import { tileTone } from "#lib/ui/card-tile"
+	import { FormCheck, type Problem, problemError, problemWarning } from "#lib/ui/form-check.svelte"
 	import { countWords } from "#lib/ui/list-share"
 	import { withRecord } from "#lib/ui/record-panel.svelte"
 
@@ -36,12 +38,18 @@
 	 * what was typed for it. A row opens its card's sheet again, to change it or take it off.
 	 * The sheet lives in the page's address, so the page moves it: every change asks `onsheet`.
 	 *
-	 * The warnings inform and never block; only text that is not money does. Every change calls
-	 * `onentrychange` with the date and what was typed. There is no review step (DD-221): the side
-	 * panel holds the page's `share` block (Copy text, Save image, told whether the list can be
+	 * The warnings inform and never block (RD-10); only text that is not money does. Every change
+	 * calls `onentrychange` with the date and what was typed. There is no review step (DD-221): the
+	 * side panel holds the page's `share` block (Copy text, Save image, told whether the list can be
 	 * shared yet) above the bar, whose *Mark as sent* calls `onsend`; *Save as draft* calls
-	 * `ondraft`, which needs no amount at all, only no text that is not money (DD-187). The `side`
-	 * snippet takes the page's own actions, after them (the question before a merge).
+	 * `ondraft`, which needs no amount at all, only a card and no text that is not money (DD-187).
+	 * The `side` snippet takes the page's own actions, after them (the question before a merge).
+	 *
+	 * Both saves start enabled (UI-23, `FormCheck`). A card whose text is not money marks its row
+	 * (`card:<id>`) as it is typed and holds both saves until fixed; a list with nothing to send, or
+	 * no card to keep, says so by the bar (`list`) on the press and holds that save until fixed. A row's warnings and a passed
+	 * date (`date`) show as they arise, so *Mark as sent* already reads "anyway" and sends on the
+	 * press; *Save as draft* never asks about warnings.
 	 */
 	interface Props {
 		/** The list's cards, in order. */
@@ -367,8 +375,91 @@
 
 	const all = $derived(cards.flatMap((card) => amounts[card.id] ?? [0]))
 	const total = $derived(sum(all))
-	const canSend = $derived(all.some((a) => a !== null && a > 0) && all.every((a) => a !== null))
-	const canDraft = $derived(cards.length > 0 && all.every((a) => a !== null))
+	const hasAmount = $derived(all.some((a) => a !== null && a > 0))
+	/** Whether the list can be shared as it is: Copy text and Save image wait for it. */
+	const canSend = $derived(hasAmount && all.every((a) => a !== null))
+
+	/** A row is `card:<id>`, the list date `date`, and the message by the bar `list`. */
+	type Field = `card:${string}` | "date" | "list"
+	const uid = $props.id()
+	let layoutRoot = $state<HTMLElement | undefined>()
+	const check = new FormCheck<Field>(uid, () => layoutRoot)
+
+	/** The warnings, which show as they arise: each warned row, and a passed date. */
+	const warnings = $derived.by(() => {
+		const out: Partial<Record<Field, Problem>> = {}
+		for (const view of views) {
+			const count = view.warnings.length
+			if (count > 0) {
+				out[`card:${view.card.id}`] =
+					count === 1
+						? problemWarning("purchaseList.row.warn.one")
+						: problemWarning("purchaseList.row.warn.many", { count })
+			}
+		}
+		if (passed) out.date = problemWarning("purchaseList.warn.datePassed")
+		return out
+	})
+
+	/** Each row with text that is not money: an error the moment it is typed, as in its sheet. */
+	const rowErrors = $derived.by(() => {
+		const out: Partial<Record<Field, Problem>> = {}
+		for (const view of views) if (view.bad) out[`card:${view.card.id}`] = problemError("quickAdd.error.badAmount")
+		return out
+	})
+
+	/** What the list as a whole lacks for a save, checked only on the press. */
+	const listProblem = (send: boolean): Problem | undefined => {
+		if (send && !hasAmount) return problemError("purchaseList.error.noAmount")
+		if (!send && cards.length === 0) return problemError("purchaseList.noCards")
+		return undefined
+	}
+
+	/** Every problem a save finds: the live ones, then the list's own. */
+	const found = (send: boolean) => {
+		const list = listProblem(send)
+		return { ...live, ...(list ? { list } : {}) }
+	}
+
+	const sameProblem = (a: Problem | undefined, b: Problem | undefined) =>
+		a?.level === b?.level && a?.key === b?.key && JSON.stringify(a?.params) === JSON.stringify(b?.params)
+
+	/** What shows as it is typed: a row's error over its warnings, and a passed date. */
+	const live = $derived({ ...warnings, ...rowErrors })
+
+	// The live check follows what is typed; the list's own message, shown by a press, stays until
+	// it is fixed.
+	$effect(() => {
+		const now = live
+		const shownList = check.problems.list
+		const listStays = shownList ? listProblem(shownList.key === "purchaseList.error.noAmount") : undefined
+		untrack(() => {
+			const fields = new Set([...Object.keys(check.problems), ...Object.keys(now)] as Field[])
+			for (const field of fields) {
+				const shown = check.problems[field]
+				const next = field === "list" ? (listStays ? shown : undefined) : now[field]
+				if (!sameProblem(shown, next)) check.set(field, next ?? null)
+			}
+		})
+	})
+
+	/** Whether *Save as draft* is held: a row's error, or no card; a list with no amount is not. */
+	const draftBlocked = $derived(
+		Object.values(check.problems).some(
+			(problem) => problem?.level === "error" && problem.key !== "purchaseList.error.noAmount",
+		),
+	)
+
+	const send = () => {
+		if (check.submit(found(true))) onsend({ date: effectiveDate })
+	}
+
+	/** A draft is work in progress: it saves with warnings, only an error holds it. */
+	const draft = () => {
+		const all = found(false)
+		if (Object.values(all).some((problem) => problem.level === "error")) check.submit(all)
+		else ondraft?.({ date: effectiveDate })
+	}
 
 	const warned = $derived(views.filter((v) => v.warn).length)
 	const summary = $derived.by(() => {
@@ -664,7 +755,7 @@
 	</div>
 {/snippet}
 
-<div class="list-layout">
+<div class="list-layout" bind:this={layoutRoot}>
 	<div class="list-layout__main">
 		<div class="row-panel lines receipt">
 			<div class="when">
@@ -679,12 +770,13 @@
 							aria-label={tr("purchaseList.date")}
 							value={dateText}
 							oninput={(e) => setDate(e.currentTarget.value)}
-							onclick={(e) => openPicker(e.currentTarget)}>
+							onclick={(e) => openPicker(e.currentTarget)}
+							{...check.attrs("date")}>
 					</span>
 				</label>
 				{#if passed}
 					<div class="note" data-warning="date-passed">
-						<span>{tr("purchaseList.warn.datePassed")}</span>
+						<span id={check.id("date")}>{tr("purchaseList.warn.datePassed")}</span>
 						<button type="button" data-variant="quiet" data-action="to-today" onclick={() => setDate(today)}>
 							{tr("purchaseList.warn.toToday")}
 						</button>
@@ -693,23 +785,36 @@
 			</div>
 			{#each views as view (view.card.id)}
 				{@const card = view.card}
+				{@const field = `card:${card.id}` as const}
+				{@const problem = check.problems[field]}
 				<button
 					type="button"
 					class="line"
 					data-card={card.id}
 					data-warn={view.warn ? "" : undefined}
 					data-action="open-card"
-					onclick={() => onsheet({ kind: "card", cardId: card.id })}>
+					onclick={() => onsheet({ kind: "card", cardId: card.id })}
+					{...check.attrs(field, { invalid: false })}>
 					{@render chip(card)}
 					<span class="what">
 						<CardIdLabel id={card.id} {card} {groups} {owners} />
-						<small data-tone={view.warn ? "warn" : undefined}>{detail(view)}</small>
+						<!-- A warning's words are the row's own line; an error's go under the row. -->
+						<small
+							id={problem?.level === "warning" ? check.id(field) : undefined}
+							data-tone={view.warn ? "warn" : undefined}
+							>{detail(view)}</small
+						>
 					</span>
 					<b class="sum" data-blank={view.total > 0 ? undefined : ""}>
 						{view.total > 0 ? formatAmount(view.total) : tr("purchaseList.row.noAmount")}
 					</b>
 					<SvgIcon name="chevron" />
 				</button>
+				{#if problem?.level === "error"}
+					<div class="row-problem">
+						<FieldProblem id={check.id(field)} level="error" text={tr(problem.key, problem.params)} inLabel={false} />
+					</div>
+				{/if}
 			{/each}
 			<button type="button" class="add-row add-card" data-action="add-card" onclick={() => onsheet({ kind: "pick" })}>
 				<span class="add-mark"><SvgIcon name="plus" /></span>
@@ -728,19 +833,35 @@
 	</div>
 	<div class="list-layout__side">
 		{@render share?.(canSend)}
+		{#if check.problems.list}
+			<!-- What the list as a whole lacks, by the bar; scrolled to when no row is wrong. -->
+			<div class="list-problem" data-problem="error">
+				<FieldProblem
+					id={check.id("list")}
+					level="error"
+					text={tr(check.problems.list.key, check.problems.list.params)}
+					inLabel={false} />
+			</div>
+		{/if}
 		<div class="action-bar" data-bar="saves" row>
 			{#if ondraft}
 				<button
 					type="button"
 					data-variant="quiet"
 					data-action="save-draft"
-					disabled={!canDraft}
-					onclick={() => ondraft({ date: effectiveDate })}>
+					disabled={draftBlocked}
+					aria-describedby={check.problems.list ? check.id("list") : undefined}
+					onclick={draft}>
 					{tr("purchaseList.saveDraft")}
 				</button>
 			{/if}
-			<button type="button" data-action="mark-sent" disabled={!canSend} onclick={() => onsend({ date: effectiveDate })}>
-				<SvgIcon name="send" />{tr("purchaseList.markSent")}
+			<button
+				type="button"
+				data-action="mark-sent"
+				disabled={check.mode === "blocked"}
+				aria-describedby={check.problems.list ? check.id("list") : undefined}
+				onclick={send}>
+				<SvgIcon name="send" />{tr(check.mode === "confirm" ? "purchaseList.markSentAnyway" : "purchaseList.markSent")}
 			</button>
 		</div>
 		{@render side?.()}
@@ -922,6 +1043,18 @@
 	.lines > button.line[data-warn] {
 		--line-bar: inset var(--cc-rule-width) 0 0 var(--cc-warning);
 		padding-inline-start: var(--cc-space-2);
+	}
+
+	/* A row a save refused: the bar in the danger colour, its message right under it. */
+	.lines > button.line[data-problem="error"] {
+		--line-bar: inset var(--cc-rule-width) 0 0 var(--cc-danger);
+	}
+
+	/* No line between a row and its message. */
+	.lines > .row-problem {
+		padding-block-end: var(--cc-space-3);
+		padding-inline-start: var(--cc-space-2);
+		border-top: 0;
 	}
 
 	.what {

@@ -820,7 +820,7 @@ describe("backup version 8", () => {
 		waive: { rules: [{ goal: "times", target: 1, shopId }], match: "all" },
 	})
 
-	test("shops, shop ids and a logged fee survive export and import (DD-238, DD-242)", async () => {
+	test("shops, shop ids and a logged fee survive export and import (DD-238, DD-243)", async () => {
 		const repo = new InMemoryRepository()
 		const card = { ...base(), shops: SHOPS, annualFee: fee("s1") }
 		const purchase = samplePurchase({ shopId: "s1", annualFee: true })

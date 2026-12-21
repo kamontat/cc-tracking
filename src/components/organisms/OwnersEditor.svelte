@@ -2,15 +2,16 @@
 	import type { Card, LimitGroup, OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
-	import type { NameProblem } from "#lib/ui/location-names"
 	import type { Opened } from "#lib/ui/startup"
 
 	import { onMount, tick } from "svelte"
 
+	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import { canDeleteOwner, ownerId, ownerOf, renameOwner, sortOwners } from "#lib/domain/owner"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { ownerNameProblem, ownerProblemText } from "#lib/ui/owner-names"
+	import { FormCheck, type Problem } from "#lib/ui/form-check.svelte"
+	import { ownerNameProblem, ownerProblem } from "#lib/ui/owner-names"
 	import { createPageState } from "#lib/ui/page-state"
 	import { openRepository } from "#lib/ui/startup"
 
@@ -18,7 +19,9 @@
 	 * The Owners panel's body (`/settings?panel=owners`, RD-30): one block per owner record, A to Z by
 	 * name, with how many limit groups and supplementary cards (archived too) it holds, *Rename*,
 	 * and *Delete* while nothing names it and it is not the last record. Then *Add an owner*,
-	 * whose id comes from `ownerId`. The markup is the Locations panel's (`.record-row`), so
+	 * whose id comes from `ownerId`. Each name field is checked through `FormCheck` (UI-23): an empty
+	 * name or one another owner has is named under the field as it is typed, its button held until it
+	 * is fixed; *Add* pressed on the untouched, empty field names it too. The markup is the Locations panel's (`.record-row`), so
 	 * app.css draws both alike.
 	 */
 	interface Props {
@@ -41,12 +44,20 @@
 	let owners = $state<OwnerRecord[]>([])
 	let groups = $state<LimitGroup[]>([])
 	let cards = $state<Card[]>([])
-	/** The record whose name is being edited, what is typed, and why a save was refused. */
-	let renaming = $state<{ id: string; text: string; problem: NameProblem | null } | null>(null)
+	/** The record whose name is being edited, and what is typed. */
+	let renaming = $state<{ id: string; text: string } | null>(null)
 	/** The record whose *Delete* asks for a second click. */
 	let deleting = $state<string | null>(null)
 	let addText = $state("")
-	let addProblem = $state<NameProblem | null>(null)
+
+	const uid = $props.id()
+	let records: HTMLElement | undefined = $state()
+	let addForm: HTMLFormElement | undefined = $state()
+	/** The add field's check, and the open rename's: one per field, so each holds only its own button. */
+	const addCheck = new FormCheck<"name">(`${uid}-add`, () => addForm)
+	const renameCheck = new FormCheck<"name">(`${uid}-rename`, () =>
+		renaming ? records?.querySelector<HTMLElement>(`.record-row[data-owner="${CSS.escape(renaming.id)}"]`) : null,
+	)
 	/** Why the store would not open, re-read in the reader's language. */
 	let startupFailure = $state<(() => string) | null>(null)
 	/** Bumped after every load, so the banner re-reads the page state's error. */
@@ -97,29 +108,28 @@
 		return parts.join(" · ")
 	}
 
-	/** Why a name was refused, following a language switch. */
-	const why = (problem: NameProblem) => {
-		void lang
-		return ownerProblemText(problem)
+	/** What is wrong with a typed name, `self` being the owner renamed; null when it is fine. */
+	const nameCheck = (typed: string, self?: string): Problem | null => {
+		const problem = ownerNameProblem(typed, owners, self)
+		return problem ? ownerProblem(problem) : null
 	}
 
 	const onRename = (record: OwnerRecord) => {
-		renaming = { id: record.id, text: record.name, problem: null }
+		renaming = { id: record.id, text: record.name }
+		renameCheck.reset()
 		deleting = null
 	}
 
 	const onCancelName = () => {
 		renaming = null
+		renameCheck.reset()
 	}
 
 	const onSaveName = async () => {
 		if (!renaming) return
 		const { id, text } = renaming
-		const problem = ownerNameProblem(text, owners, id)
-		if (problem) {
-			renaming = { ...renaming, problem }
-			return
-		}
+		const problem = nameCheck(text, id)
+		if (!renameCheck.submit(problem ? { name: problem } : {})) return
 		const current = owners.find((record) => record.id === id)
 		const next = renameOwner(owners, id, text.trim()).find((record) => record.id === id)
 		const unchanged = !current || !next || next.name === current.name
@@ -146,6 +156,7 @@
 	const onDelete = (id: string) => {
 		deleting = id
 		renaming = null
+		renameCheck.reset()
 		void focusOn(id, "confirm-delete")
 	}
 
@@ -161,12 +172,15 @@
 
 	const onAdd = async (event: Event) => {
 		event.preventDefault()
-		addProblem = ownerNameProblem(addText, owners)
-		if (addProblem) return
+		const problem = nameCheck(addText)
+		if (!addCheck.submit(problem ? { name: problem } : {})) return
 		const name = addText.trim()
 		const record: OwnerRecord = { id: ownerId(name, owners), name }
 		// The typed name stays in the field until the write goes through.
-		if (await write((store) => store.saveOwner(record), "owners.error.save")) addText = ""
+		if (await write((store) => store.saveOwner(record), "owners.error.save")) {
+			addText = ""
+			addCheck.reset()
+		}
 	}
 
 	const onRetry = () => {
@@ -191,34 +205,46 @@
 	})
 </script>
 
+<!-- The message under a name field with a problem; it sits outside the field's label. -->
+{#snippet problem(check: FormCheck<"name">)}
+	{@const found = check.problems.name}
+	{#if found}
+		<FieldProblem id={check.id("name")} level={found.level} text={tr(found.key, found.params)} inLabel={false} />
+	{/if}
+{/snippet}
+
 <ErrorBanner message={bannerMessage} retryLabel={tr("common.reload")} onretry={onRetry} />
 {#if !startupFailure}
-	<div class="records">
+	<div class="records" bind:this={records}>
 		{#if sorted.length > 0}
 			<div class="set">
 				{#each sorted as record (record.id)}
 					<div class="record-row" data-owner={record.id}>
 						{#if renaming?.id === record.id}
-							{@const errorId = `owner-error-${record.id}`}
 							<div class="record-row__line">
 								<input
 									class="record-row__field"
 									value={renaming.text}
 									oninput={(event) => {
-										if (renaming) renaming.text = event.currentTarget.value
+										if (!renaming) return
+										renaming.text = event.currentTarget.value
+										renameCheck.set("name", nameCheck(renaming.text, renaming.id))
 									}}
 									aria-label={tr("owners.renameLabel", { name: record.name })}
-									aria-invalid={renaming.problem ? "true" : "false"}
-									aria-describedby={renaming.problem ? errorId : undefined}
-									onkeydown={onNameKey}>
-								<button type="button" data-action="save-name" onclick={onSaveName}>{tr("owners.save")}</button>
+									onkeydown={onNameKey}
+									{...renameCheck.attrs("name")}>
+								<button
+									type="button"
+									data-action="save-name"
+									disabled={renameCheck.mode === "blocked"}
+									onclick={onSaveName}>
+									{tr("owners.save")}
+								</button>
 								<button type="button" data-variant="quiet" data-action="cancel-name" onclick={onCancelName}>
 									{tr("common.cancel")}
 								</button>
 							</div>
-							{#if renaming.problem}
-								<p class="record-error" id={errorId} role="alert">{why(renaming.problem)}</p>
-							{/if}
+							{@render problem(renameCheck)}
 						{:else}
 							<div class="record-row__line">
 								<span class="record-row__text">
@@ -262,7 +288,7 @@
 			</div>
 		{/if}
 		<p class="set-note">{tr("owners.deleteNote")}</p>
-		<form class="record-add" data-action="add-owner" onsubmit={onAdd}>
+		<form class="record-add" data-action="add-owner" bind:this={addForm} onsubmit={onAdd} novalidate>
 			<label>
 				{tr("owners.add")}
 				<span class="record-add__control">
@@ -270,14 +296,19 @@
 						name="name"
 						bind:value={addText}
 						placeholder={tr("owners.addPlaceholder")}
-						aria-invalid={addProblem ? "true" : "false"}
-						aria-describedby={addProblem ? "owner-add-error" : undefined}>
-					<button type="submit">{tr("owners.addAction")}</button>
+						oninput={() => addCheck.set("name", nameCheck(addText))}
+						{...addCheck.attrs("name")}>
+					<button type="submit" disabled={addCheck.mode === "blocked"}>{tr("owners.addAction")}</button>
 				</span>
 			</label>
-			{#if addProblem}
-				<p class="record-error" id="owner-add-error" role="alert">{why(addProblem)}</p>
-			{/if}
+			{@render problem(addCheck)}
 		</form>
 	</div>
 {/if}
+
+<style>
+	/* A name with an error: its border in the danger colour. */
+	input[data-problem="error"] {
+		border-color: var(--cc-danger);
+	}
+</style>

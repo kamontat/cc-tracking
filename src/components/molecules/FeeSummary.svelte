@@ -17,7 +17,7 @@
 	 * not waived); the fee year, with the days left while a waiver is still to meet; and while it can be
 	 * waived, one row per rule (`ruleWords`), each tagged met or not in words and colour (UI-07),
 	 * with a thin bar of how far along. In the bill month a fee not waived offers *Log the fee*
-	 * (`onlog`, DD-242); once logged, it says on which day.
+	 * (`onlog`, DD-243); once logged, it says on which day.
 	 */
 	interface Props {
 		progress: FeeProgress

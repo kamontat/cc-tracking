@@ -6,6 +6,7 @@
 	import { onMount, tick, untrack } from "svelte"
 
 	import CardIdLabel from "#components/atoms/CardIdLabel.svelte"
+	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import Sheet from "#components/molecules/Sheet.svelte"
 	import { shopName } from "#lib/domain/annual-fee"
@@ -14,14 +15,18 @@
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { cardHolder, cardLine, cardName, groupColor } from "#lib/ui/card-label"
+	import { FormCheck, type Problem, problemError } from "#lib/ui/form-check.svelte"
 
 	/**
 	 * The spender's reply to a sent list, drawn as the builder is (DD-195): a row per card in one
 	 * row panel, each saying what was answered and what was made, opening its card's sheet. The
 	 * sheet is headed by the card and steps ‹ › to the card before or after; each of the card's
 	 * orders is a Made / Not made toggle, then what was planned beside the real amount (the box to
-	 * type in once made, with *Use planned* when it is off the plan), and a note. Saving waits until every line is
-	 * answered and every real amount is money; a not-made line can move to tomorrow's draft. The
+	 * type in once made, with *Use planned* when it is off the plan), and a note. Checked through
+	 * `FormCheck` (UI-23): *Save* starts open; a press with a line unanswered or a real amount that
+	 * is not money names each on its card's row (and in its sheet), scrolls to the topmost and holds
+	 * until every one is fixed. Answering a line clears its own, and an amount is judged as it is
+	 * typed. A not-made line can move to tomorrow's draft. The
 	 * sheet is the page's to keep in history: every change asks `onsheet`. `side` takes the page's
 	 * own actions, after Save (Cancel list).
 	 */
@@ -66,6 +71,19 @@
 	// different list starts afresh.
 	let answers = $state<Answer[]>(untrack(() => startAnswers(list)))
 	let moveUnmade = $state(true)
+
+	/**
+	 * A field the reply can name as wrong, keyed by the line's place on the list (stable: a list's
+	 * lines never change while it is answered, and another list resets the check): whether line
+	 * `i` is answered, and whether its real amount is money.
+	 */
+	type Field = `answer-${number}` | `amount-${number}`
+	const answerField = (index: number): Field => `answer-${index}`
+	const amountField = (index: number): Field => `amount-${index}`
+	const uid = $props.id()
+	let layout = $state<HTMLElement | undefined>()
+	const check = new FormCheck<Field>(uid, () => layout)
+
 	let seenId = untrack(() => list.id)
 	$effect.pre(() => {
 		const next = list
@@ -74,21 +92,49 @@
 		untrack(() => {
 			answers = startAnswers(next)
 			moveUnmade = true
+			check.reset()
 		})
 	})
 
 	let sheetRef = $state<ReturnType<typeof Sheet> | undefined>()
 	let stepRoot = $state<HTMLElement | undefined>()
 
-	const setAnswer = (index: number, change: Partial<Answer>) => {
-		answers = answers.map((answer, i) => (i === index ? { ...answer, ...change } : answer))
-	}
-
 	/** The real amount in satang; null when it is blank or not money. */
 	const real = (index: number): number | null => {
 		const amount = lineAmount(answers[index]?.text ?? "")
 		return amount === null || amount === 0 ? null : amount
 	}
+
+	/** What is wrong with line `index`'s answer, or null. */
+	const answerProblem = (index: number): Problem | null =>
+		answers[index]?.made === undefined ? problemError("reply.error.answerLine") : null
+
+	/** What is wrong with line `index`'s real amount, or null: only a made line has one. */
+	const amountProblem = (index: number): Problem | null =>
+		answers[index]?.made === true && real(index) === null ? problemError("quickAdd.error.badAmount") : null
+
+	/**
+	 * A line's live check after it changed: an answer clears its own message, and the amount is
+	 * judged as it stands (Not made puts it aside).
+	 */
+	const recheck = (index: number) => {
+		check.set(answerField(index), null)
+		check.set(amountField(index), amountProblem(index))
+	}
+
+	const setAnswer = (index: number, change: Partial<Answer>) => {
+		answers = answers.map((answer, i) => (i === index ? { ...answer, ...change } : answer))
+		if ("made" in change || "text" in change) recheck(index)
+	}
+
+	/** A card row's own marks while one of its lines has a problem: the unanswered line, and whether an amount is wrong. */
+	const rowProblems = (indexes: number[]) => ({
+		unanswered: indexes.find((i) => check.problems[answerField(i)] !== undefined),
+		bad: indexes.some((i) => check.problems[amountField(i)] !== undefined),
+	})
+
+	/** The id of the message on a card's row, apart from its sheet's (both can be on the page at once). */
+	const rowProblemId = (index: number) => `${check.id(answerField(index))}-row`
 
 	const byId = $derived(new Map(cards.map((card) => [card.id, card])))
 
@@ -97,7 +143,6 @@
 	const answered = $derived(answers.filter((a) => a.made !== undefined).length)
 	const allAnswered = $derived(answered === list.lines.length)
 	const madeIndexes = $derived(list.lines.flatMap((_, i) => (answers[i]?.made === true ? [i] : [])))
-	const allMoney = $derived(madeIndexes.every((i) => real(i) !== null))
 	const total = $derived(madeIndexes.reduce((sum, i) => sum + (real(i) ?? 0), 0))
 	const unmade = $derived(list.lines.filter((_, i) => answers[i]?.made === false))
 
@@ -214,6 +259,7 @@
 	/** A row's own Made or Not made: every order of its card answered at once, the sheet left shut. */
 	const answerCard = (indexes: number[], made: boolean) => {
 		answers = answers.map((answer, i) => (indexes.includes(i) ? { ...answer, made } : answer))
+		for (const index of indexes) recheck(index)
 	}
 
 	/** Plays the sheet's exit, then closes it; at once with no sheet. */
@@ -230,6 +276,14 @@
 	}
 
 	const save = () => {
+		const found: Partial<Record<Field, Problem>> = {}
+		list.lines.forEach((_, i) => {
+			const unanswered = answerProblem(i)
+			if (unanswered) found[answerField(i)] = unanswered
+			const bad = amountProblem(i)
+			if (bad) found[amountField(i)] = bad
+		})
+		if (!check.submit(found)) return
 		const lines = list.lines.map((line, i): ListLine => {
 			const made = answers[i]?.made === true
 			const amount = real(i)
@@ -254,6 +308,14 @@
 	<span class="mini" data-g={groupColor(card, groups) ?? undefined} aria-hidden={card ? undefined : "true"}
 		>{card?.last4 ?? ""}</span
 	>
+{/snippet}
+
+<!-- The message under a field with a problem; none sits in its control's label. -->
+{#snippet problem(field: Field, id = check.id(field))}
+	{@const found = check.problems[field]}
+	{#if found}
+		<FieldProblem {id} level={found.level} text={tr(found.key, found.params)} inLabel={false} />
+	{/if}
 {/snippet}
 
 {#snippet cardStep(view: ReturnType<typeof viewOf>)}
@@ -303,11 +365,16 @@
 					{:else}
 						<span class="amount-label">{tr("reply.actual")}</span>
 					{/if}
-					<fieldset class="pair toggle small" aria-label={tr("reply.wasMade")}>
+					<fieldset
+						class="pair toggle small"
+						aria-label={tr("reply.wasMade")}
+						{...check.attrs(answerField(index), { invalid: false })}>
+						<!-- tabindex: the tab stop a named line hands focus to (showFirstError) -->
 						<button
 							type="button"
 							data-variant="quiet"
 							data-answer="made"
+							tabindex="0"
 							aria-pressed={answer.made === true ? "true" : "false"}
 							onclick={() => answerMade(index)}>
 							<SvgIcon name="check" />{tr("reply.made")}
@@ -322,6 +389,7 @@
 						</button>
 					</fieldset>
 				</div>
+				{@render problem(answerField(index))}
 				{#if answer.made === true}
 					<label class="amount-box amount-in" data-figure="real" data-bad={amount === null ? "" : undefined}>
 						<span aria-hidden="true">฿</span>
@@ -332,7 +400,8 @@
 							aria-label={tr("reply.actual")}
 							value={answer.text}
 							{@attach typed(index, "text")}
-							onkeydown={onEnter}>
+							onkeydown={onEnter}
+							{...check.attrs(amountField(index))}>
 					</label>
 				{:else}
 					<div class="amount-big" data-figure="real" data-unmade={answer.made === false ? "" : undefined}>
@@ -356,8 +425,10 @@
 							</button>
 						{/if}
 					</span>
-					{#if answer.made === true && amount === null}
-						<p class="error">{tr("quickAdd.error.badAmount")}</p>
+					{#if check.problems[amountField(index)]}
+						{@render problem(amountField(index))}
+					{:else if answer.made === true && amount === null}
+						<!-- Not money, and not yet named: nothing to compare. -->
 					{:else if answer.made === true && diff !== 0}
 						<p class="badge diff">{diffText(diff)}</p>
 					{:else if answer.made === true}
@@ -390,7 +461,7 @@
 	</div>
 {/snippet}
 
-<div class="list-layout list-reply">
+<div class="list-layout list-reply" bind:this={layout}>
 	<div class="list-layout__main">
 		<div class="row-panel lines">
 			<div class="reply-head">
@@ -408,8 +479,15 @@
 			</div>
 			{#each views as view (view.cardId)}
 				{@const name = cardName(view.cardId, view.card)}
+				{@const named = rowProblems(view.indexes)}
 				<div class="line" data-card={view.cardId} data-warn={view.bad ? "" : undefined}>
-					<button type="button" class="open" data-action="open-card" onclick={() => onsheet(view.cardId)}>
+					<!-- A wrong amount is fixed in the sheet this opens, so it is the row's mark for one. -->
+					<button
+						type="button"
+						class="open"
+						data-action="open-card"
+						data-problem={named.bad ? "error" : undefined}
+						onclick={() => onsheet(view.cardId)}>
 						{@render chip(view.cardId, view.card)}
 						<span class="what">
 							<CardIdLabel id={view.cardId} card={view.card} {groups} {owners} />
@@ -417,11 +495,16 @@
 						</span>
 					</button>
 					<span class="answer">
-						<fieldset class="toggle quick" aria-label={tr("reply.wasMade")}>
+						<fieldset
+							class="toggle quick"
+							aria-label={tr("reply.wasMade")}
+							aria-describedby={named.unanswered === undefined ? undefined : rowProblemId(named.unanswered)}
+							data-problem={named.unanswered === undefined ? undefined : "error"}>
 							<button
 								type="button"
 								data-variant="quiet"
 								data-answer="made"
+								tabindex="0"
 								aria-label={tr("reply.madeFor", { card: name })}
 								aria-pressed={view.state === "made" ? "true" : "false"}
 								onclick={() => answerCard(view.indexes, true)}>
@@ -441,6 +524,11 @@
 							{formatAmount(view.sum)}
 						</b>
 					</span>
+					{#if named.unanswered !== undefined}
+						<div class="row-problem">
+							{@render problem(answerField(named.unanswered), rowProblemId(named.unanswered))}
+						</div>
+					{/if}
 				</div>
 			{/each}
 			{#if unmade.length > 0}
@@ -461,7 +549,7 @@
 		<div class="action-bar" row>
 			<span class="summary" class:warned={!allAnswered}>{summary}</span>
 			<b class="total">{formatAmount(total)}</b>
-			<button type="button" data-action="save-reply" disabled={!allAnswered || !allMoney} onclick={save}>
+			<button type="button" data-action="save-reply" disabled={check.mode === "blocked"} onclick={save}>
 				{label}
 			</button>
 		</div>
@@ -818,9 +906,15 @@
 		background: var(--cc-warning-surface);
 	}
 
-	.error {
-		font-size: var(--cc-text-sm);
-		color: var(--cc-danger);
+	/* A row's message spans it, under the card's words and its toggle. */
+	.row-problem {
+		grid-column: 1 / -1;
+		padding-block-start: var(--cc-space-1);
+	}
+
+	/* An unanswered line: its toggle's edge in the danger colour. */
+	.toggle[data-problem="error"] {
+		border-color: var(--cc-danger);
 	}
 
 	/* Where to buy, read only: a muted line above the note. */

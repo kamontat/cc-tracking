@@ -21,7 +21,7 @@ export const lastFour = (card: Card): string => (card.last4 ? `•••• ${ca
 /**
  * The tile's fee tag (DD-237): `Fee · 45 days left` while a waiver still to meet ends within
  * `FEE_SOON_DAYS`, `Fee · Charged this month` in the bill month of a fee not waived, until it is
- * logged (DD-242); else nothing.
+ * logged (DD-243); else nothing.
  */
 export function feeTag(progress: FeeProgress | null): string | undefined {
 	if (!progress || !feeNeedsAttention(progress)) return undefined

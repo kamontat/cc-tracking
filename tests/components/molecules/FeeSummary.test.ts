@@ -140,7 +140,7 @@ test("an unmet waiver in its bill month says the fee is charged", () => {
 	expect(flat($('[data-rule="0"] .fee-summary__what'))).toBe("Used 0 of 10 times · at Lazada")
 })
 
-test("in its bill month an unwaived fee offers Log the fee; once logged it says when (DD-242)", () => {
+test("in its bill month an unwaived fee offers Log the fee; once logged it says when (DD-243)", () => {
 	let logs = 0
 	const fixed = { amount: 100_000, month: 12 }
 	show(progressOf(fixed, [], "2026-12-20"), "2026-12-20", () => logs++)

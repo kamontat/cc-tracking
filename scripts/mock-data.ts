@@ -307,7 +307,7 @@ export function buildMockBackup(today: PlainDate, seed: string = today): Backup 
 
 	// Annual fees (DD-237): the main card waives by times or spend or a shop, bought at one lately
 	// (DD-238); a card that is due soon waives only by spend, within weeks of its fee month; and
-	// the card in credit has a fee that can't be waived, billed this month and still to log (DD-242).
+	// the card in credit has a fee that can't be waived, billed this month and still to log (DD-243).
 	const monthIn = (months: number): number => ((parseDate(today).month - 1 + months + 12) % 12) + 1
 	main.annualFee = {
 		amount: baht(500, 3_000),

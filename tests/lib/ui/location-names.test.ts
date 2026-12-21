@@ -3,7 +3,7 @@ import type { LocationRecord } from "#lib/domain/types"
 import { afterEach, describe, expect, test } from "vitest"
 
 import { setLocale } from "#lib/i18n/index"
-import { nameProblem, problemText } from "#lib/ui/location-names"
+import { locationProblem, nameProblem } from "#lib/ui/location-names"
 
 /** The seeded three: two under their English defaults, Krabi too. */
 const records: LocationRecord[] = [
@@ -46,9 +46,13 @@ describe("nameProblem", () => {
 	})
 })
 
-describe("problemText", () => {
-	test("says why, in the reader's language", () => {
-		expect(problemText({ kind: "empty" })).toBe("Give the location a name.")
-		expect(problemText({ kind: "duplicate", name: "Krabi" })).toBe("There is already a location called Krabi.")
+describe("locationProblem", () => {
+	test("a refused name is a field error, kept as a catalog key so a language switch re-reads it", () => {
+		expect(locationProblem({ kind: "empty" })).toEqual({ level: "error", key: "locations.error.empty" })
+		expect(locationProblem({ kind: "duplicate", name: "Krabi" })).toEqual({
+			level: "error",
+			key: "locations.error.duplicate",
+			params: { name: "Krabi" },
+		})
 	})
 })

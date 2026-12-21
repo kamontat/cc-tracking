@@ -1,7 +1,7 @@
 import type { Card, LimitGroup } from "#lib/domain/types"
 
 import { flushSync, mount, unmount } from "svelte"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 
 import OwnersEditor from "#components/organisms/OwnersEditor.svelte"
 import { DEFAULT_OWNERS } from "#lib/domain/owner"
@@ -16,6 +16,7 @@ import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 let mounted: ReturnType<typeof mount> | undefined
 
 afterEach(() => {
+	vi.restoreAllMocks()
 	if (mounted) unmount(mounted)
 	mounted = undefined
 	document.body.innerHTML = ""
@@ -104,6 +105,10 @@ const rename = async (root: HTMLElement, id: string, name: string) => {
 	await click(row(root, id), "save-name")
 }
 
+const addField = (root: HTMLElement) => action<HTMLFormElement>(root, "add-owner")?.querySelector("input") ?? null
+const addButton = (root: HTMLElement) =>
+	action<HTMLFormElement>(root, "add-owner")?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null
+
 const add = async (root: HTMLElement, name: string) => {
 	const form = action<HTMLFormElement>(root, "add-owner")
 	type(form?.querySelector("input") ?? null, name)
@@ -182,33 +187,103 @@ test("Cancel leaves the name as it was", async () => {
 	expect(flat(row(root, "KC"))).toContain("KC")
 })
 
-test("rename to nothing or to another owner's name is refused, with a field message", async () => {
+test("rename to nothing or to another owner's name is named under the field as it is typed, Save held", async () => {
 	const { repo, root } = await setup()
-	await rename(root, "KC", "  ")
-	expect(flat(row(root, "KC"))).toContain("Give the owner a name.")
+	await click(row(root, "KC"), "rename")
+	// Opened on its own name: nothing to say yet.
+	expect(field(root, "KC")?.hasAttribute("data-problem")).toBe(false)
+	expect(action(row(root, "KC"), "save-name")?.disabled).toBe(false)
+	type(field(root, "KC"), "  ")
+	await settle()
+	const message = row(root, "KC").querySelector(".field-problem")
+	expect(flat(message)).toBe("Give the owner a name.")
+	expect(message?.getAttribute("role")).toBeNull()
 	expect(field(root, "KC")?.getAttribute("aria-invalid")).toBe("true")
+	expect(field(root, "KC")?.getAttribute("data-problem")).toBe("error")
+	expect(field(root, "KC")?.getAttribute("aria-describedby")).toBe(message?.id)
+	expect(action(row(root, "KC"), "save-name")?.disabled).toBe(true)
 	type(field(root, "KC"), "nt")
-	await click(row(root, "KC"), "save-name")
-	expect(flat(row(root, "KC"))).toContain("There is already an owner called nt.")
+	await settle()
+	expect(flat(row(root, "KC").querySelector(".field-problem"))).toBe("There is already an owner called nt.")
+	// Enter does not save past it.
+	field(root, "KC")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+	await settle()
 	expect(await stored(repo, "KC")).toEqual({ id: "KC", name: "KC" })
 	// Its own name in another case is fine.
 	type(field(root, "KC"), "kc")
+	await settle()
+	expect(row(root, "KC").querySelector(".field-problem")).toBeNull()
+	expect(field(root, "KC")?.hasAttribute("aria-invalid")).toBe(false)
+	expect(action(row(root, "KC"), "save-name")?.disabled).toBe(false)
 	await click(row(root, "KC"), "save-name")
 	expect(await stored(repo, "KC")).toEqual({ id: "KC", name: "kc" })
 })
 
-test("add Pim: id pim, listed A to Z; an empty or taken name is refused", async () => {
+test("a rename's message goes with Cancel or Escape", async () => {
+	const { root } = await setup()
+	await click(row(root, "KC"), "rename")
+	type(field(root, "KC"), "")
+	await settle()
+	expect(row(root, "KC").querySelector(".field-problem")).not.toBeNull()
+	await click(row(root, "KC"), "cancel-name")
+	await click(row(root, "KC"), "rename")
+	expect(row(root, "KC").querySelector(".field-problem")).toBeNull()
+	expect(action(row(root, "KC"), "save-name")?.disabled).toBe(false)
+	type(field(root, "KC"), "")
+	await settle()
+	field(root, "KC")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+	await settle()
+	await click(row(root, "KC"), "rename")
+	expect(row(root, "KC").querySelector(".field-problem")).toBeNull()
+})
+
+test("add Pim: id pim, listed A to Z, the field emptied without a message", async () => {
 	const { repo, root } = await setup()
 	await add(root, "Pim")
 	expect(await stored(repo, "pim")).toEqual({ id: "pim", name: "Pim" })
 	expect(ids(root)).toEqual(["KC", "NT", "pim", "RI"])
-	expect(action<HTMLFormElement>(root, "add-owner")?.querySelector("input")?.value).toBe("")
+	expect(addField(root)?.value).toBe("")
+	expect(action(root, "add-owner")?.querySelector(".field-problem")).toBeNull()
+	expect(addButton(root)?.disabled).toBe(false)
+})
 
-	await add(root, "")
-	expect(flat(action(root, "add-owner"))).toContain("Give the owner a name.")
-	await add(root, " ri ")
-	expect(flat(action(root, "add-owner"))).toContain("There is already an owner called ri.")
-	expect(await repo.listOwners()).toHaveLength(4)
+test("the add field is quiet until touched; Add with it empty names it and holds", async () => {
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
+	const { repo, root } = await setup()
+	expect(addField(root)?.hasAttribute("data-problem")).toBe(false)
+	expect(action(root, "add-owner")?.querySelector(".field-problem")).toBeNull()
+	expect(addButton(root)?.disabled).toBe(false)
+	addButton(root)?.click()
+	await settle()
+	expect(flat(action(root, "add-owner")?.querySelector(".field-problem"))).toBe("Give the owner a name.")
+	expect(addField(root)?.getAttribute("data-problem")).toBe("error")
+	expect(addButton(root)?.disabled).toBe(true)
+	expect(document.activeElement).toBe(addField(root))
+	expect(await repo.listOwners()).toHaveLength(3)
+	type(addField(root), "Pim")
+	await settle()
+	expect(action(root, "add-owner")?.querySelector(".field-problem")).toBeNull()
+	expect(addButton(root)?.disabled).toBe(false)
+})
+
+test("a taken name is named as it is typed, Add held until it is free", async () => {
+	const { repo, root } = await setup()
+	type(addField(root), " ri ")
+	await settle()
+	expect(flat(action(root, "add-owner")?.querySelector(".field-problem"))).toBe("There is already an owner called ri.")
+	expect(addButton(root)?.disabled).toBe(true)
+	// A submit past the held button still refuses.
+	action<HTMLFormElement>(root, "add-owner")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+	await settle()
+	expect(await repo.listOwners()).toHaveLength(3)
+	type(addField(root), "rin")
+	await settle()
+	expect(action(root, "add-owner")?.querySelector(".field-problem")).toBeNull()
+	expect(addButton(root)?.disabled).toBe(false)
+	// Emptied again after typing: touched, so named at once.
+	type(addField(root), "")
+	await settle()
+	expect(flat(action(root, "add-owner")?.querySelector(".field-problem"))).toBe("Give the owner a name.")
 })
 
 test("Thai: the page reads in Thai, and a Thai-only name gets id owner", async () => {

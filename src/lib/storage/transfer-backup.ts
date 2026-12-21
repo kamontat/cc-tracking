@@ -38,7 +38,7 @@ import {
  * (DD-225); 6 added a card's `annualFee` and a purchase's and line's `merchant` (DD-237,
  * DD-238); 7 added each record's `updatedAt` and the tombstones (DD-239, DD-240); 8 gives
  * shops ids: a card's `shops`, a rule's, purchase's and line's `shopId`, and a purchase's
- * `annualFee` mark (DD-238, DD-242).
+ * `annualFee` mark (DD-238, DD-243).
  */
 export const BACKUP_VERSION = 8
 /** The version before shop ids, read with its shop names moved onto ids (`adoptShopNames`). */

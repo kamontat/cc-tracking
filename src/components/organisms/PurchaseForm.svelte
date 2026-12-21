@@ -1,9 +1,10 @@
 <script lang="ts">
 	import type { Card, LimitGroup, PlainDate, Purchase } from "#lib/domain/types"
-	import type { MessageKey } from "#lib/i18n/index"
+	import type { MessageKey, Params } from "#lib/i18n/index"
 
 	import { onMount, untrack } from "svelte"
 
+	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import { shopsOf } from "#lib/domain/annual-fee"
 	import { isCloseDate } from "#lib/domain/cycle"
@@ -11,6 +12,7 @@
 	import { amountOf, formatAmountInput } from "#lib/domain/money"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { cardLine, groupColor } from "#lib/ui/card-label"
+	import { FormCheck, type Problem, problemError, problemWarning } from "#lib/ui/form-check.svelte"
 
 	/**
 	 * A purchase's form, the card fixed and named (FR-21), then its date, amount and note, in place
@@ -18,12 +20,15 @@
 	 * saved `purchase` it edits it, with *Save changes*, keeping its id, card and `addedAt`. With
 	 * none it adds one, with *Save purchase*: dated today, blank otherwise, its id made once when
 	 * the form opens -- so a failed save retried writes the same record -- and stamped `addedAt`
-	 * now (DR-15). A date ahead of today or on the close day is warned about, not refused (FR-20).
+	 * now (DR-15). Checked through `FormCheck` (UI-23): a date that does not exist or an amount
+	 * that is not money is an error under its field, which holds *Save*; a date on the close day
+	 * or ahead of today is a warning under the date, never a refusal (FR-20, UI-08), and turns
+	 * *Save* into *Save anyway*, which saves. Each field checks itself as it is typed in.
 	 * *Save* calls `onsave` with the purchase at once; with `oncancel`, a quiet *Cancel* beside it
 	 * calls that. `error` says why a save failed; what was typed stays (UI-11). When the card has
 	 * waiver shops, or the purchase already names one, a *Shop* picker offers *No shop* then those
 	 * shops by name; the saved purchase carries the shop's id (`shopId`) only when one is picked. A
-	 * logged annual fee (DD-242) keeps its mark through an edit.
+	 * logged annual fee (DD-243) keeps its mark through an edit.
 	 */
 	interface Props {
 		/** The card the purchase is on; it is shown, never picked. */
@@ -48,9 +53,9 @@
 
 	/** The reader's language; reading it makes a translation follow a switch. */
 	let lang = $state(getLocale())
-	const tr = (key: MessageKey) => {
+	const tr = (key: MessageKey, params?: Params) => {
 		void lang
-		return t(key)
+		return t(key, params)
 	}
 
 	let date = $state<PlainDate>("")
@@ -58,8 +63,11 @@
 	let note = $state("")
 	/** The id of the card's shop it was bought at; "" is none. */
 	let shopId = $state("")
-	/** The catalog key, so a language switch re-renders the message in place. */
-	let errorKey = $state<MessageKey | "">("")
+	let form: HTMLFormElement | undefined = $state()
+	/** A field the form can name as wrong, top to bottom. */
+	type CheckField = "date" | "amount"
+	const uid = $props.id()
+	const check = new FormCheck<CheckField>(uid, () => form)
 	/** The purchase id (or `new:<card>`) the fields were last filled from; unset before the first fill. */
 	let filledFor: string | undefined
 	/** A new purchase's id, made when the add sheet opens on a card. */
@@ -80,7 +88,8 @@
 			amount = ""
 			note = ""
 			shopId = ""
-			errorKey = ""
+			check.reset()
+			warnFilled()
 			return
 		}
 		if (next.id === filledFor) return
@@ -89,7 +98,14 @@
 		amount = formatAmountInput(next.amount)
 		note = next.note
 		shopId = next.shopId ?? ""
-		errorKey = ""
+		check.reset()
+		warnFilled()
+	}
+
+	/** A filled date's warning (close day, ahead of today) shows as soon as the form opens (FR-20). */
+	function warnFilled() {
+		const problem = fieldProblem("date")
+		if (problem?.level === "warning") check.set("date", problem)
 	}
 
 	untrack(() => fill(purchase, card))
@@ -99,8 +115,6 @@
 		untrack(() => fill(next, on))
 	})
 
-	const inFuture = $derived(isValidDate(date) && compareDates(date, today) > 0)
-	const onCloseDate = $derived(card !== null && isValidDate(date) && isCloseDate(card.cycle, date))
 	const color = $derived(card ? groupColor(card, groups) : null)
 	/** The card's shops while it has a fee, then the purchase's own shop when that is not among them. */
 	const shops = $derived.by(() => {
@@ -113,17 +127,14 @@
 		event.preventDefault()
 		if (busy) return
 		if (!purchase && !card) return
+		const found: Partial<Record<CheckField, Problem>> = {}
+		for (const field of ["date", "amount"] as const) {
+			const problem = fieldProblem(field)
+			if (problem) found[field] = problem
+		}
 		const day = date.trim()
-		if (!isValidDate(day)) {
-			errorKey = "quickAdd.error.badDate"
-			return
-		}
 		const satang = amountOf(amount.trim())
-		if (satang === null) {
-			errorKey = "quickAdd.error.badAmount"
-			return
-		}
-		errorKey = ""
+		if (!check.submit(found) || satang === null) return
 		const text = note.trim()
 		const at = shopId ? { shopId } : {}
 		const detail: Purchase = purchase
@@ -149,6 +160,24 @@
 		onsave(detail)
 	}
 
+	/**
+	 * What is wrong with one field, or null: run on that field as it changes, and on both at *Save*.
+	 * A date on the card's close day and ahead of today shows the close day's warning alone: which
+	 * statement it lands on is the one worth checking.
+	 */
+	// A function declaration, so the first fill (above, while the script runs) can call it.
+	function fieldProblem(field: CheckField): Problem | null {
+		if (field === "amount") return amountOf(amount.trim()) === null ? problemError("quickAdd.error.badAmount") : null
+		const day = date.trim()
+		if (!isValidDate(day)) return problemError("quickAdd.error.badDate")
+		if (card && isCloseDate(card.cycle, day)) return problemWarning("quickAdd.closeDateWarning")
+		if (compareDates(day, today) > 0) return problemWarning("quickAdd.futureDateWarning")
+		return null
+	}
+
+	/** A field's live check: its own error or warning shows, or clears, at once. */
+	const recheck = (field: CheckField) => check.set(field, fieldProblem(field))
+
 	onMount(() =>
 		subscribe(() => {
 			lang = getLocale()
@@ -156,12 +185,17 @@
 	)
 </script>
 
+<!-- The message under a field with a problem; inside its label it is the field's description. -->
+{#snippet problem(field: CheckField)}
+	{@const found = check.problems[field]}
+	{#if found}
+		<FieldProblem id={check.id(field)} level={found.level} text={tr(found.key, found.params)} />
+	{/if}
+{/snippet}
+
 <div class="purchase-form">
 	<ErrorBanner message={error} />
-	<form onsubmit={onSubmit} novalidate>
-		{#if errorKey}
-			<p role="alert">{tr(errorKey)}</p>
-		{/if}
+	<form bind:this={form} onsubmit={onSubmit} novalidate>
 		{#if card}
 			<div class="fixed" data-field="card">
 				<span class="fixed__label">{tr("quickAdd.card")}</span>
@@ -174,11 +208,18 @@
 		<div class="fields">
 			<label>
 				{tr("quickAdd.date")}
-				<input name="date" type="date" autocomplete="off" bind:value={date}>
+				<input
+					name="date"
+					type="date"
+					autocomplete="off"
+					bind:value={date}
+					oninput={() => recheck("date")}
+					{...check.attrs("date")}>
+				{@render problem("date")}
 			</label>
 			<label>
 				{tr("quickAdd.amount")}
-				<span class="amount-box amount-in">
+				<span class="amount-box amount-in" data-bad={check.problems.amount ? "" : undefined}>
 					<span aria-hidden="true">฿</span>
 					<input
 						name="amount"
@@ -186,8 +227,11 @@
 						inputmode="decimal"
 						placeholder={tr("quickAdd.amountPlaceholder")}
 						autocomplete="off"
-						bind:value={amount}>
+						bind:value={amount}
+						oninput={() => recheck("amount")}
+						{...check.attrs("amount")}>
 				</span>
+				{@render problem("amount")}
 			</label>
 			<label class="wide">
 				{tr("quickAdd.note")}
@@ -216,19 +260,17 @@
 				</label>
 			{/if}
 		</div>
-		{#if inFuture}
-			<p class="warning" data-testid="future-date-warning">{tr("quickAdd.futureDateWarning")}</p>
-		{/if}
-		{#if onCloseDate}
-			<p class="warning" data-testid="close-date-warning">{tr("quickAdd.closeDateWarning")}</p>
-		{/if}
 		<div class="actions">
 			{#if oncancel}
 				<button type="button" data-variant="quiet" data-action="cancel" onclick={oncancel}>
 					{tr("common.cancel")}
 				</button>
 			{/if}
-			<button type="submit" disabled={busy}>{tr(purchase === null ? "card.purchase.saveNew" : "quickAdd.save")}</button>
+			<button type="submit" disabled={busy || check.mode === "blocked"}>
+				{tr(
+					check.mode === "confirm" ? "form.saveAnyway" : purchase === null ? "card.purchase.saveNew" : "quickAdd.save",
+				)}
+			</button>
 		</div>
 	</form>
 </div>
@@ -309,23 +351,14 @@
 		background-size: var(--cc-select-chevron-size);
 	}
 
-	form p[role="alert"] {
-		margin: 0;
-		padding: var(--cc-space-2) var(--cc-space-3);
-		font-size: var(--cc-text-sm);
-		color: var(--cc-danger);
-		background: var(--cc-danger-surface);
-		border-radius: var(--cc-radius-sm);
+	/* A field with a problem: its border in the danger colour, or amber for a caution (the
+	   amount's box is app.css's `data-bad`). */
+	.fields [data-problem="error"] {
+		border-color: var(--cc-danger);
 	}
 
-	/* A caution, not a refusal. */
-	.warning {
-		margin: 0;
-		padding: var(--cc-space-2) var(--cc-space-3);
-		font-size: var(--cc-text-sm);
-		color: var(--cc-warning);
-		background: var(--cc-warning-surface);
-		border-radius: var(--cc-radius-sm);
+	.fields [data-problem="warning"] {
+		border-color: var(--cc-warning);
 	}
 
 	.actions {

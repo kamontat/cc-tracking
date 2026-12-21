@@ -130,7 +130,7 @@ export type NeedsItem =
 	| { kind: "draft"; list: PurchaseList; total: number }
 	/**
 	 * An annual fee whose waiver is still to meet and ends soon (DD-237), or one in its bill month,
-	 * not waived, still to log (DD-242).
+	 * not waived, still to log (DD-243).
 	 */
 	| { kind: "fee"; card: Card; progress: FeeProgress }
 

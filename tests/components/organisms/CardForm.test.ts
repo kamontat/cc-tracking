@@ -417,6 +417,52 @@ test("typing in a field clears only that field's error", async () => {
 	expect(errorOf("name")).toBe("Give the card a name.")
 })
 
+const submitButton = () => $<HTMLButtonElement>('button[type="submit"]')
+
+test("the submit starts enabled, is disabled by a refused save, and comes back once every error is fixed", async () => {
+	await show()
+	expect(submitButton()?.disabled).toBe(false)
+	await fillCard()
+	await fill("last4", "48")
+	await submit()
+	expect(submitButton()?.disabled).toBe(true)
+	await fill("last4", "4821")
+	// The limit group is still wrong.
+	expect(submitButton()?.disabled).toBe(true)
+	await fill("limitGroupId", "pool")
+	expect(submitButton()?.disabled).toBe(false)
+})
+
+test("a field's own error shows while it is typed in, and holds the submit", async () => {
+	await show()
+	await fill("last4", "48")
+	expect(errorOf("last4")).toBe("Last 4 must be exactly four digits.")
+	expect(submitButton()?.disabled).toBe(true)
+	// Fields not touched yet say nothing until a save.
+	expect(errorOf("name")).toBe("")
+	await fill("last4", "4821")
+	expect(errorOf("last4")).toBe("")
+	expect(submitButton()?.disabled).toBe(false)
+})
+
+test("choosing a supplementary card leaves its untouched holder quiet until a save", async () => {
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
+	await show(stored())
+	await fill("holder", "supplementary")
+	expect(errorOf("owner")).toBe("")
+	expect(submitButton()?.disabled).toBe(false)
+	await submit()
+	expect(errorOf("owner")).toBe("Choose who holds this supplementary card.")
+})
+
+test("switching the cycle kind clears the due field it leaves", async () => {
+	await show()
+	await fill("dueOffsetDays", "99")
+	expect(errorOf("dueOffsetDays")).not.toBe("")
+	await press('[data-kind="fixed"]')
+	expect(submitButton()?.disabled).toBe(false)
+})
+
 test("with no group stored, the group's error shows on the note", async () => {
 	await show(null, [])
 	await fillCard()
@@ -873,6 +919,24 @@ describe("the annual fee section (DD-237)", () => {
 		await typeIn(0, "ruleTarget", "5")
 		expect($('[data-rule="0"] [name="ruleTarget"]')?.getAttribute("aria-invalid")).toBeNull()
 		expect($('[data-rule="0"] [name="ruleMinEach"]')?.getAttribute("aria-invalid")).toBe("true")
+	})
+
+	test("a fee field checks itself as it is typed in and holds Save; switching the fee off lets go", async () => {
+		await ready()
+		await addRule()
+		expect($('[data-rule="0"] [name="ruleTarget"]')?.hasAttribute("aria-invalid")).toBe(false)
+		expect(submitButton()?.disabled).toBe(false)
+		await fill("feeAmount", "abc")
+		expect(errorOf("feeAmount")).toBe("The annual fee must be an amount above zero.")
+		expect(submitButton()?.disabled).toBe(true)
+		await fill("feeAmount", "2000")
+		expect(submitButton()?.disabled).toBe(false)
+		await typeIn(0, "ruleTarget", "0")
+		expect($('[data-rule="0"] [name="ruleTarget"]')?.getAttribute("aria-invalid")).toBe("true")
+		expect(submitButton()?.disabled).toBe(true)
+		await tick("feeOn", false)
+		expect($("[data-problem]")).toBeNull()
+		expect(submitButton()?.disabled).toBe(false)
 	})
 
 	test("removing a rule takes it out of the list and the card; the rest renumber", async () => {

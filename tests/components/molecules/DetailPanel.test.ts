@@ -244,3 +244,9 @@ test("a form keeps the phone's sheet at one height", async () => {
 	expect(style).toMatch(/\.detail-panel__body\[data-slide="in"\]\s*\{[^}]*animation:/)
 	expect(style).toMatch(/\.detail-panel__body\[data-slide="out"\]\s*\{[^}]*animation:/)
 })
+
+// A form's action held by an error (UI-23) must look held, as it does in a sheet.
+test("a disabled button in the panel is dimmed, as in a sheet", async () => {
+	const style = (await readFile("src/components/molecules/DetailPanel.svelte", "utf8")).split("<style>")[1] ?? ""
+	expect(style).toMatch(/:global\(button:disabled\)\s*\{[^}]*opacity:\s*0\.55/)
+})

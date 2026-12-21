@@ -49,7 +49,7 @@ export const shopName = (card: Card | null | undefined, id: string | undefined):
 
 /**
  * How many of `purchases` a rule counts (at its shop, of at least its minimum), and their total.
- * A logged fee (DD-242) never counts: the fee can't help waive itself.
+ * A logged fee (DD-243) never counts: the fee can't help waive itself.
  */
 export function ruleCounts(rule: FeeRule, purchases: readonly Purchase[]): { count: number; total: number } {
 	let count = 0
@@ -82,7 +82,7 @@ export type FeeProgress = {
 	waivable: boolean
 	/** Whether the waiver's rules are met (all or any, by its `match`); false when not waivable. */
 	met: boolean
-	/** The fee logged as a purchase on the card in its bill month (DD-242), if it was. */
+	/** The fee logged as a purchase on the card in its bill month (DD-243), if it was. */
 	logged?: Purchase
 }
 
@@ -131,7 +131,7 @@ export function feeState(progress: FeeProgress | null): FeeState | null {
 export const FEE_SOON_DAYS = 60
 
 /**
- * Whether the fee can be logged as a purchase now (DD-242): in its bill month, not waived, and
+ * Whether the fee can be logged as a purchase now (DD-243): in its bill month, not waived, and
  * not logged yet.
  */
 export const canLogFee = (progress: FeeProgress | null): boolean =>
