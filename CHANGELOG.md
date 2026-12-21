@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-21: Card form mistakes show on the field that is wrong, the limit group form does too, cards track their annual fee, restoring a copy shows what Merge changes, and every form checks what you type as you type it, and a card's shops keep their purchases when renamed and its annual fee can be logged as a purchase, and the filter opens as the same side panel as a card, and the ⋯ menu is a tidy list that holds _Edit card_
+## 2026-12-21: Card form mistakes show on the field that is wrong, the limit group form does too, cards track their annual fee, restoring a copy shows what Merge changes, and every form checks what you type as you type it, and a card's shops keep their purchases when renamed and its annual fee can be logged as a purchase, and the filter opens as the same side panel as a card, and the ⋯ menu is a tidy list that holds _Edit card_, and the side panel is docked to the edge, can be resized and widened, and lists are written in it
 
 ### BREAKING CHANGES
 
@@ -12,6 +12,9 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   stays. To make the copy win everywhere, use _Replace_ instead.
 - A copy saved from now on can't be restored by an older version of the app. Copies saved
   before still restore.
+- The pages `/transactions/lists/new` and `/transactions/lists/edit` are gone, so a bookmark to
+  either no longer opens the list. Open the list from the _Lists_ tab instead, or press _Add
+  list_ for a new one.
 
 ### Features
 
@@ -96,6 +99,29 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   ![Card panel with its annual fee charged this month and the Log the fee button](docs/changelog/2026-12-21/fee-log-en.png)
 
   </details>
+- The side panel can be resized: drag the line between the list and the panel (or focus it and
+  use the arrow keys); double-click it to put the panel back to its own width. The panel can
+  grow until the list beside it is a narrow column. _Full width_, next to ×, spreads it across
+  the screen; press it again to bring it back.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![A card open in the side panel, docked to the right edge, with the line to drag between the list and the panel](docs/changelog/2026-12-21/side-panel-en.png)
+
+  </details>
+
+- A purchase list is written, edited and answered in its side panel, next to the _Lists_ tab,
+  instead of on a page of its own: _Add list_ opens a new list there, and a draft's _Edit_ and a
+  waiting list's _Record reply_ open in the list's panel, on _Lists_ and on _Home_. A card's
+  _Use on a list_ starts a new list with that card on it.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![A new purchase list in the side panel beside the Lists tab, with two cards, Copy text, Save image, Save as draft and Mark as sent](docs/changelog/2026-12-21/list-panel-en.png)
+
+  </details>
 
 ### Improvements
 
@@ -173,6 +199,20 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
 - A card's _Edit_ button moved into its ⋯ menu as _Edit card_, the first row, so the top of the
   card panel holds just the card's name, ⋯ and ×.
+- The side panel now sits against the right edge of the screen, from under the header to the
+  bottom, and the list moves over to make room. Each kind opens at its own width: _Filter_
+  narrow, a card or a day medium, a purchase list wide.
+- The side panel slides away when it closes, as it slides in when it opens, and both are quicker.
+  _Full width_ grows and shrinks smoothly, and the buttons at the top of the panel stay where
+  they are.
+- Pressing what opened a side panel again closes it: the open card or row, _Filter_, _Add list_,
+  _Add card_ or _Add group_. A changed form asks first, as × does.
+- A narrow list beside a wide panel stays readable: _At a glance_ shows two figures to a row,
+  the search box gets its own line with the buttons under it, and a row puts its amount under
+  its name.
+- The page's tabs move under its title when they don't fit beside it, so the tab you are on is
+  always in sight, in Thai too.
+- An empty new list now just says _No cards on this list yet._
 
 ### Decisions
 
@@ -218,6 +258,12 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - The ⋯ menu became a plain list after three mock-ups were compared. The other two were turned
   down: a line under each choice saying what it does (a wider, taller menu), and a sheet that
   rises from the bottom on phones (two layouts to keep in step).
+- The side panel's look was picked from three mockups: docked to the edge, with the list moving
+  aside, over a panel floating above the list or the list shrinking to a narrow strip. It can
+  still grow as far as the strip would have let it.
+- The panel's width and _Full width_ are not remembered: every panel opens at its own width, so
+  a filter is never as wide as a list was.
+- The page's tabs wrap under the title rather than scroll sideways, so none is ever hidden.
 
 ### Technical
 
@@ -299,6 +345,20 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   `--cc-menu-max` (20rem) is new.
 - `CardPanel` drops its head _Edit_ button; `edit` is the first `MoreItem` and `onMenu` opens
   the card form for it. PRD FR-05, DD-196 and DD-244 updated.
+- The detail panel is docked (`DetailPanel` `size` `sm`/`md`/`lg`, `--cc-detail-panel-sm`,
+  `-md`, `-lg`, 22, 28 and 40rem); the open width is stamped on `<html>` as `--cc-detail-panel`
+  and the page keeps `--cc-detail-list-min` (20rem) beside it (DD-245). Its motion is
+  `--cc-panel-motion` (160ms), the exit in `#lib/ui/panel-motion`; nothing is kept in
+  `localStorage`.
+- A new list is `/transactions/lists?list=new&cards=…` (`new` a reserved list id); edit and
+  reply are panel forms (`openForm({ name: "edit" | "reply" })`), not in the address. The two
+  list pages, `ListNewPage` and `ListEditPage` are removed; `ListEntryPage` became `ListBuilder`
+  and `ListReplyPage` became `ListReplyForm` (DD-246, ENDPOINTS.md).
+- `RecordPanel` gains `layer()` (a sheet inside a form pushes its own entry), `toggle(ref)`,
+  `toggleBlank(kind)`, `setKey` and `values`; `SidePanels` gains `toggleFilter(same)`.
+- The glance (`@container glance`, 36rem), the search row (`@container tx-controls`, 20rem)
+  and `ActionRow` (`@container action-row`, 18rem) follow their own width; `PageTabs` wraps,
+  its divider drawn at the start of the tabs (DD-197).
 
 ## 2026-12-20: Dependencies and tools upgraded
 
