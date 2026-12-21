@@ -8,8 +8,8 @@
 
 	import { onMount, untrack } from "svelte"
 
-	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
+	import SidePanel from "#components/molecules/SidePanel.svelte"
 	import GroupForm from "#components/organisms/GroupForm.svelte"
 	import { groupPanels } from "#lib/domain/cards-view"
 	import { today } from "#lib/domain/date"
@@ -247,7 +247,7 @@
 
 {#if view && (ready || startupFailure)}
 	{@const current = view}
-	<DetailPanel
+	<SidePanel
 		title={head.title}
 		detail={head.detail}
 		lead={group && !form ? lead : undefined}
@@ -288,7 +288,7 @@
 				{/if}
 			{/key}
 		{/if}
-	</DetailPanel>
+	</SidePanel>
 {/if}
 
 {#snippet lead()}

@@ -6,7 +6,7 @@ import { t } from "#lib/i18n/index"
 
 /*
  * The detail panel's address and history (PRD RD-23, RD-24, DD-196), shared by every page that
- * opens a record beside its list. The panel itself is the `DetailPanel` molecule; what it holds
+ * opens a record beside its list. The panel itself is the `SidePanel` molecule; what it holds
  * is an organism per kind (`CardPanel`, `LimitPanel`, `ListPanel`, ...). This module only
  * knows which record is open, what is being done in it, and how each step moves through history:
  *

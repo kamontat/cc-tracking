@@ -6,7 +6,7 @@
 
 	import { onMount } from "svelte"
 
-	import DetailPanel from "#components/molecules/DetailPanel.svelte"
+	import SidePanel from "#components/molecules/SidePanel.svelte"
 	import OwedLines from "#components/organisms/OwedLines.svelte"
 	import { displayDate } from "#lib/domain/date"
 	import { formatAmount, sumAmounts } from "#lib/domain/money"
@@ -66,7 +66,7 @@
 </script>
 
 {#if id}
-	<DetailPanel title={head.title} detail={head.detail} onclose={() => panel.close()}>
+	<SidePanel title={head.title} detail={head.detail} onclose={() => panel.close()}>
 		<div class="owed-day">
 			{#if isLate}
 				<p class="total"><span>{tr("owed.plan.toPay")}</span><b data-numeric>{formatAmount(lateTotal)}</b></p>
@@ -96,7 +96,7 @@
 				<p class="none">{tr("owed.plan.nothingThatDay")}</p>
 			{/if}
 		</div>
-	</DetailPanel>
+	</SidePanel>
 {/if}
 
 <style>

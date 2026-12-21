@@ -1639,9 +1639,9 @@ a:any-link:hover {
 }
 
 /*
- * A page with a detail panel (RD-23, `DetailPanel`): the list alone, and from 900px, while a
+ * A page with a detail panel (RD-23, `SidePanel`): the list alone, and from 900px, while a
  * record is open, the page (its tabs and its list) narrowed beside the panel's column, which is
- * fixed to the screen (DetailPanel). Below 900px the panel is a sheet over the list, so the list
+ * fixed to the screen (SidePanel, SideBarPanel). Below 900px the panel is a sheet over the list, so the list
  * keeps the width.
  */
 .panel-layout {
@@ -1659,7 +1659,7 @@ a:any-link:hover {
 }
 
 @media (min-width: 900px) {
-	/* The panel is docked to the screen's end edge (DetailPanel), so the page ends where it starts.
+	/* The panel is docked to the screen's end edge (SidePanel, SideBarPanel), so the page ends where it starts.
 	   Its start stays under the header's while there is room, and gives way as the panel grows,
 	   down to the list's least (--cc-detail-list-min). */
 	.page:has(.panel-layout[data-panel]) {

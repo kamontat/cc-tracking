@@ -14,9 +14,9 @@
 	import CardIdLabel from "#components/atoms/CardIdLabel.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import ActionRow from "#components/molecules/ActionRow.svelte"
-	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
+	import SidePanel from "#components/molecules/SidePanel.svelte"
 	import TwoStepButtons from "#components/molecules/TwoStepButtons.svelte"
 	import ListBuilder from "#components/organisms/ListBuilder.svelte"
 	import ListReplyForm from "#components/organisms/ListReplyForm.svelte"
@@ -649,7 +649,7 @@
 			bind:expanded />
 	{/key}
 {:else if view && (ready || startupFailure)}
-	<DetailPanel
+	<SidePanel
 		title={head.title}
 		detail={head.detail}
 		onclose={() => panel.close()}
@@ -888,7 +888,7 @@
 				{/if}
 			</div>
 		{/if}
-	</DetailPanel>
+	</SidePanel>
 {/if}
 
 <style>

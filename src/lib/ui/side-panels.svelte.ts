@@ -2,7 +2,7 @@ import type { RecordPanel } from "#lib/ui/record-panel.svelte"
 
 /*
  * One side panel at a time (PRD DD-194): a list page's record panel (`RecordPanel`) and its filter
- * panel (`FilterSheet`) are both `DetailPanel`s in the same column, so only one shows.
+ * panel (`FilterSheet`) are both `SidePanel`s in the same column, so only one shows.
  *
  * - Opening the filter closes an open record first (`RecordPanel.close`, which asks about a changed
  *   form); when the reader keeps the form, the filter does not open. The record leaves through

@@ -5,6 +5,7 @@ import { MIGRATION_KEY } from "#lib/storage/migrate-locations"
 import { SEED_KEY } from "#lib/storage/seed-locations"
 import { setDeveloperMode } from "#lib/ui/developer-mode.svelte"
 import { applyExperiments } from "#lib/ui/experiments.svelte"
+import { desktop } from "./viewport"
 
 /**
  * Runs before every test in the suite, in every file: the locale singleton and
@@ -24,6 +25,8 @@ beforeEach(() => {
 	}
 	// Experiments is read from the store into module memory; read it again from the empty store.
 	applyExperiments()
+	// A test that drew a phone's panels (`phone()`) leaves the next one the wide screen.
+	desktop()
 })
 
 /**

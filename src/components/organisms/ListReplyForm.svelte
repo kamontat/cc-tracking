@@ -10,9 +10,9 @@
 
 	import { onMount, untrack } from "svelte"
 
-	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
+	import SidePanel from "#components/molecules/SidePanel.svelte"
 	import ListElsewhere from "#components/organisms/ListElsewhere.svelte"
 	import ListReply from "#components/organisms/ListReply.svelte"
 	import { headerDate, today } from "#lib/domain/date"
@@ -272,7 +272,7 @@
 	<MoreMenu items={menuItems} />
 {/snippet}
 
-<DetailPanel
+<SidePanel
 	title={tr("reply.title")}
 	{detail}
 	actions={shown && list?.status === "sent" ? menu : undefined}
@@ -298,4 +298,4 @@
 	{:else}
 		<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 	{/if}
-</DetailPanel>
+</SidePanel>
