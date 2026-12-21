@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 
-import { repositoryContract, sampleCard, samplePurchase } from "#lib/storage/contract"
+import { repositoryClockContract, repositoryContract, sampleCard, samplePurchase } from "#lib/storage/contract"
 import { LocalStorageRepository } from "#lib/storage/local"
 import { StorageError } from "#lib/storage/repository"
 import { SEED_KEY, seedLocations } from "#lib/storage/seed-locations"
@@ -11,6 +11,7 @@ const freshStorage = (): Storage => {
 }
 
 repositoryContract("localStorage", () => new LocalStorageRepository(freshStorage()))
+repositoryClockContract("localStorage", (now) => new LocalStorageRepository(freshStorage(), { now }))
 
 describe("LocalStorageRepository key layout", () => {
 	test("writes the documented key shapes", async () => {

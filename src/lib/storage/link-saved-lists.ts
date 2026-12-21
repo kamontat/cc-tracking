@@ -36,10 +36,10 @@ export async function linkSavedLists(repo: Repository): Promise<void> {
 				for (const p of byId.get(line.purchaseId) ?? []) {
 					if (p.listId) continue
 					p.listId = list.id
-					await repo.savePurchase(p)
+					await repo.savePurchase(p, { raw: true })
 				}
 			}
-			if (changed) await repo.savePurchaseList({ ...list, lines })
+			if (changed) await repo.savePurchaseList({ ...list, lines }, { raw: true })
 		} catch (failure) {
 			// One list that will not write must not hold back the rest, nor the page behind it.
 			console.error(failure)

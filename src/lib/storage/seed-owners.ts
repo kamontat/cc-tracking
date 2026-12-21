@@ -11,7 +11,7 @@ export const OWNERS_SEED_KEY = "cc:migration:owner-records"
 export async function seedOwners(repo: Repository, storage: Pick<Storage, "getItem" | "setItem">): Promise<void> {
 	if (storage.getItem(OWNERS_SEED_KEY) !== null) return
 	if ((await repo.listOwners()).length === 0) {
-		for (const record of DEFAULT_OWNERS) await repo.saveOwner({ ...record })
+		for (const record of DEFAULT_OWNERS) await repo.saveOwner({ ...record }, { raw: true })
 	}
 	storage.setItem(OWNERS_SEED_KEY, "done")
 }

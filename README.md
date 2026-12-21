@@ -219,9 +219,12 @@ file, a link (fetched by the browser, so the site must allow cross-site reads, a
 a [GitHub Gist](https://gist.github.com/) or [PasteFox](https://pastefox.com/create)
 link does; their share links are read from the raw file, and a link without
 `https://` gets it) or text pasted by hand. If this browser already holds records, it shows what
-is here next to what is in the copy and asks: _Merge_ keeps what is here and adds
-the copy's records, updating any it shares, while _Replace_ deletes everything
-here first. An empty browser restores straight away.
+_Merge_ would do with each kind of record (how many are added, updated, deleted, newer here or
+only here, each record named with the fields that change) and asks: _Merge_ adds the copy's
+records and, for a record on both sides, keeps the one changed last, deletes included, while
+_Replace_ deletes everything here first. Every save stamps a record's `updatedAt` and every
+delete leaves a small tombstone, which travel in the backup so Merge can tell a newer edit or a
+delete from an older copy. An empty browser restores straight away.
 
 The _Reset_ section has two actions. _Delete old purchases_ removes purchases
 older than 6 months, 1 year, 3 years or all of them, but only those on statements
@@ -230,9 +233,10 @@ the same time, so what each card owes, its credit and its room stay the same.
 _Delete all data_ deletes every record after showing how many of each will go;
 language and theme stay.
 
-Backups are version 4 and carry limit groups (with their colours), cards,
-purchases, card payments, statement dates, purchase lists, locations and owners. A
-version 3 file restores too, with the starting owners KC, NT and RI. A file that is
+Backups are version 6 and carry limit groups (with their colours), cards,
+purchases, card payments, statement dates, purchase lists, locations, owners and the
+tombstones of deleted records. Version 4 and 5 files restore too, as does a
+version 3 file, with the starting owners KC, NT and RI. A file that is
 not valid JSON, is missing its expected lists, has a record with the wrong shape, or
 was written by any other backup version is rejected with a message naming what was
 wrong, and nothing is imported. Each card must name one of the file's own locations, and in a

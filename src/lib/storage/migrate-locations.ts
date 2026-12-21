@@ -25,7 +25,7 @@ export async function migrateLocations(repo: Repository, storage: Storage): Prom
 
 	/** Saves a default record back, and counts it as stored from here on. */
 	const restore = async (record: LocationRecord) => {
-		await repo.saveLocation(record)
+		await repo.saveLocation(record, { raw: true })
 		records.push(record)
 	}
 
@@ -44,7 +44,7 @@ export async function migrateLocations(repo: Repository, storage: Storage): Prom
 				records.find((record) => record.id === DEFAULT_LOCATION) ??
 				records.toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0]
 			if (!target) continue
-			await repo.saveCard({ ...card, location: target.id })
+			await repo.saveCard({ ...card, location: target.id }, { raw: true })
 			reset.push(card.name)
 		} catch (failure) {
 			// One card that will not write must not hold back the rest, nor the page behind it.

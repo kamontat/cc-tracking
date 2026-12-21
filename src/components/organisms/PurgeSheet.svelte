@@ -103,7 +103,7 @@
 		busy = true
 		failure = null
 		try {
-			await applyPurge(repo, plan.plan)
+			await applyPurge(repo, plan.plan, plan.cutoff)
 		} catch (caught) {
 			// Some purchases may have gone before the failure: count again, so a retry offers what
 			// is there now, and only then let the buttons go.

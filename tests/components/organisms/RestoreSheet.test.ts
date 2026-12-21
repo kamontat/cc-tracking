@@ -209,7 +209,8 @@ test("on the question Merge stays primary, with no icons", async () => {
 		await sheet.click("paste-clipboard")
 		expect(sheet.step()).toBe("question")
 		expect(sheet.action("merge-import")?.hasAttribute("data-variant")).toBe(false)
-		expect(sheet.root.querySelector('[data-step="question"] svg.icon')).toBeNull()
+		// The answers carry no icons; the preview's rows keep their chevrons.
+		expect(sheet.root.querySelector('[data-step="question"] > button svg.icon')).toBeNull()
 	})
 })
 
@@ -271,7 +272,7 @@ test("with no cards but a renamed location here, the sheet asks merge or replace
 	})
 })
 
-test("with data here, the clipboard asks first, counting here and in the copy", async () => {
+test("with data here, the clipboard asks first, showing what Merge does with each kind", async () => {
 	const text = await oneCardBackup()
 	await withClipboard({ readText: async () => text }, async () => {
 		const repo = await populated()
@@ -279,18 +280,55 @@ test("with data here, the clipboard asks first, counting here and in the copy", 
 		await sheet.click("paste-clipboard")
 
 		expect(sheet.step()).toBe("question")
-		const rows = [...sheet.root.querySelectorAll(".compare > div")].map((row) => [
-			row.querySelector("dt")?.textContent?.trim(),
-			row.querySelector("dd")?.textContent?.trim(),
+		const rows = [...sheet.root.querySelectorAll<HTMLElement>("[data-preview-kind]")].map((row) => [
+			row.getAttribute("data-preview-kind"),
+			row.querySelector(".a-title")?.textContent?.trim(),
+			row.querySelector(".a-sub")?.textContent?.trim(),
 		])
-		expect(rows).toEqual([
-			["Here", "1 card, 2 purchases, 0 payments, 1 limit group, 0 lists"],
-			["In the copy", "1 card, 1 purchase, 0 payments, 1 limit group, 0 lists"],
-		])
+		expect(rows).toEqual(
+			expect.arrayContaining([
+				["card", "Cards", "1 added · 1 only here"],
+				["purchase", "Purchases", "1 added · 2 only here"],
+				["limitGroup", "Limit groups", "1 added · 1 only here"],
+			]),
+		)
+		expect(sheet.root.querySelector(".m-total")?.textContent).toMatch(/^\d+ added · \d+ only here$/)
 		expect(sheet.action("merge-import")?.hasAttribute("data-variant")).toBe(false)
 		expect(sheet.action("replace-import")?.getAttribute("data-variant")).toBe("danger")
 		expect(sheet.restored).toEqual([])
 		expect(await repo.listPurchases("s1")).toEqual([])
+	})
+})
+
+test("a kind's row opens on its records, named, under what Merge does with them", async () => {
+	const text = await oneCardBackup()
+	await withClipboard({ readText: async () => text }, async () => {
+		const sheet = await show(await populated())
+		await sheet.click("paste-clipboard")
+		const row = sheet.root.querySelector<HTMLElement>('[data-preview-kind="card"]')
+		const head = row?.querySelector<HTMLButtonElement>("button.a-hit")
+		expect(head?.getAttribute("aria-expanded")).toBe("false")
+		head?.click()
+		await settle()
+		expect(head?.getAttribute("aria-expanded")).toBe("true")
+		const groups = [...(row?.querySelectorAll<HTMLElement>("[data-outcome]") ?? [])].map((group) => [
+			group.getAttribute("data-outcome"),
+			group.querySelector(".m-head")?.textContent?.trim(),
+			[...group.querySelectorAll(".m-label")].map((label) => label.textContent?.trim()),
+		])
+		expect(groups).toEqual([
+			["added", "Added from the copy", [`SCB ·${sampleCard.last4}`]],
+			["onlyHere", "Kept: only here", [`${sampleCard.name} ·${sampleCard.last4}`]],
+		])
+	})
+})
+
+test("Replace says how many records here it would lose", async () => {
+	const text = await oneCardBackup()
+	await withClipboard({ readText: async () => text }, async () => {
+		const sheet = await show(await populated())
+		await sheet.click("paste-clipboard")
+		expect(sheet.action("replace-import")?.textContent).toMatch(/\d+ records only here or newer here will be lost/)
 	})
 })
 
@@ -418,12 +456,13 @@ test("a language switch on the question keeps the question", async () => {
 	await withClipboard({ readText: async () => text }, async () => {
 		const sheet = await show(await populated())
 		await sheet.click("paste-clipboard")
-		expect(sheet.text()).toContain("In the copy")
+		expect(sheet.text()).toContain("What Merge does")
 
 		setLocale("th")
 		await settle()
 		expect(sheet.step()).toBe("question")
-		expect(sheet.text()).not.toContain("In the copy")
+		expect(sheet.text()).not.toContain("What Merge does")
+		expect(sheet.text()).toContain("สิ่งที่การรวมจะทำ")
 		expect(sheet.action("merge-import")).not.toBeNull()
 	})
 })

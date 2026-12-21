@@ -6,13 +6,24 @@ import type {
 	OwnerRecord,
 	Purchase,
 	PurchaseList,
+	RecordKind,
 	StatementDates,
+	Tombstone,
 } from "#lib/domain/types"
 
 import { canDeleteOwner } from "#lib/domain/owner"
+import { pairKey, recordKey } from "#lib/domain/record-key"
 import { type Settings, toSettings } from "#lib/domain/settings"
 import { MessageError } from "#lib/i18n/error"
-import { type Repository, StorageError } from "#lib/storage/repository"
+import {
+	leavesTombstone,
+	type Repository,
+	type RepositoryOptions,
+	StorageError,
+	stamped,
+	tombstoneOrder,
+	type WriteOptions,
+} from "#lib/storage/repository"
 
 const PREFIX = "cc:"
 const CARD = `${PREFIX}card:`
@@ -30,6 +41,8 @@ const OLD_PAYMENT = `${PREFIX}payment:`
 const BATCH_START = `${PREFIX}batch-start`
 /** One-off notices a data migration leaves for the next page load; see `migrate-locations`. */
 const MIGRATION = `${PREFIX}migration:`
+/** What a delete leaves (DD-240): `cc:deleted:<kind>:<record key>`. */
+const DELETED = `${PREFIX}deleted:`
 
 export const cardKey = (cardId: string): string => `${CARD}${encodeURIComponent(cardId)}`
 export const purchaseKey = (p: Purchase): string =>
@@ -43,13 +56,38 @@ export const statementDatesKey = (cardId: string, period: string): string =>
 export const listKey = (id: string): string => `${LIST}${encodeURIComponent(id)}`
 export const locationKey = (id: string): string => `${LOCATION}${encodeURIComponent(id)}`
 export const ownerKey = (id: string): string => `${OWNER}${encodeURIComponent(id)}`
+export const deletedKey = (kind: RecordKind, key: string): string => `${DELETED}${kind}:${key}`
 
 /** The store, in the browser's `localStorage` (DD-03). */
 export class LocalStorageRepository implements Repository {
 	private readonly storage: Storage
+	private readonly now: (() => Date) | undefined
 
-	constructor(storage: Storage) {
+	constructor(storage: Storage, options: RepositoryOptions = {}) {
 		this.storage = storage
+		this.now = options.now
+	}
+
+	/** Writes a record at `storageKey`, stamped, and forgets its tombstone. */
+	private put<T extends { updatedAt?: string }>(
+		storageKey: string,
+		kind: RecordKind,
+		key: string,
+		record: T,
+		options?: WriteOptions,
+	): void {
+		this.write(storageKey, stamped(record, this.now, options))
+		this.storage.removeItem(deletedKey(kind, key))
+	}
+
+	/** Removes `storageKey`, leaving a tombstone when it was stored and the write is not raw. */
+	private remove(storageKey: string, kind: RecordKind, key: string, options?: WriteOptions): void {
+		if (this.storage.getItem(storageKey) === null) return
+		this.storage.removeItem(storageKey)
+		if (leavesTombstone(this.now, options)) {
+			const tombstone: Tombstone = { kind, key, deletedAt: this.now().toISOString() }
+			this.write(deletedKey(kind, key), tombstone)
+		}
 	}
 
 	private read<T>(key: string): T | null {
@@ -96,11 +134,11 @@ export class LocalStorageRepository implements Repository {
 		return this.read<Card>(cardKey(id))
 	}
 
-	async saveCard(card: Card): Promise<void> {
-		this.write(cardKey(card.id), card)
+	async saveCard(card: Card, options?: WriteOptions): Promise<void> {
+		this.put(cardKey(card.id), "card", recordKey("card", card), card, options)
 	}
 
-	async deleteCard(id: string): Promise<void> {
+	async deleteCard(id: string, options?: WriteOptions): Promise<void> {
 		const encodedCardId = encodeURIComponent(id)
 		if (this.keysWithPrefix(`${PURCHASE}${encodedCardId}:`).length > 0) {
 			throw new MessageError("guard.cardHasPurchases")
@@ -110,13 +148,14 @@ export class LocalStorageRepository implements Repository {
 				throw new MessageError("guard.cardOnList")
 			}
 		}
-		this.storage.removeItem(cardKey(id))
+		this.remove(cardKey(id), "card", encodedCardId, options)
 		// Cascade: delete the card's card payments and statement dates.
 		// The trailing colon keeps a card whose id merely starts the same untouched.
-		for (const kind of [CARD_PAYMENT, STATEMENT_DATES]) {
-			for (const key of this.keysWithPrefix(`${kind}${encodedCardId}:`)) {
-				this.storage.removeItem(key)
-			}
+		for (const payment of await this.listCardPayments(id)) {
+			this.remove(cardPaymentKey(id, payment.id), "payment", pairKey(id, payment.id), options)
+		}
+		for (const dates of await this.listStatementDates(id)) {
+			this.remove(statementDatesKey(id, dates.period), "statementDates", pairKey(id, dates.period), options)
 		}
 	}
 
@@ -127,33 +166,38 @@ export class LocalStorageRepository implements Repository {
 			.filter((p) => (to ? p.date <= to : true))
 	}
 
-	async savePurchase(purchase: Purchase): Promise<void> {
-		// Delete any existing entry with the same cardId:id, regardless of date.
-		await this.deletePurchase(purchase.cardId, purchase.id)
-		this.write(purchaseKey(purchase), purchase)
+	async savePurchase(purchase: Purchase, options?: WriteOptions): Promise<void> {
+		// Drop any existing entry with the same cardId:id, regardless of date: a move, not a delete.
+		for (const key of this.purchaseKeys(purchase.cardId, purchase.id)) this.storage.removeItem(key)
+		this.put(purchaseKey(purchase), "purchase", recordKey("purchase", purchase), purchase, options)
 	}
 
-	async deletePurchase(cardId: string, id: string): Promise<void> {
+	/** The stored keys of purchase `id` on `cardId`: one, or none. */
+	private purchaseKeys(cardId: string, id: string): string[] {
 		const encodedId = encodeURIComponent(id)
-		for (const key of this.keysWithPrefix(`${PURCHASE}${encodeURIComponent(cardId)}:`)) {
+		return this.keysWithPrefix(`${PURCHASE}${encodeURIComponent(cardId)}:`).filter((key) => {
 			const segments = key.split(":")
-			if (segments[segments.length - 1] === encodedId) this.storage.removeItem(key)
-		}
+			return segments[segments.length - 1] === encodedId
+		})
+	}
+
+	async deletePurchase(cardId: string, id: string, options?: WriteOptions): Promise<void> {
+		for (const key of this.purchaseKeys(cardId, id)) this.remove(key, "purchase", pairKey(cardId, id), options)
 	}
 
 	async listLimitGroups(): Promise<LimitGroup[]> {
 		return this.readAll<LimitGroup>(LIMIT_GROUP)
 	}
 
-	async saveLimitGroup(group: LimitGroup): Promise<void> {
-		this.write(limitGroupKey(group.id), group)
+	async saveLimitGroup(group: LimitGroup, options?: WriteOptions): Promise<void> {
+		this.put(limitGroupKey(group.id), "limitGroup", recordKey("limitGroup", group), group, options)
 	}
 
-	async deleteLimitGroup(id: string): Promise<void> {
+	async deleteLimitGroup(id: string, options?: WriteOptions): Promise<void> {
 		if ((await this.listCards()).some((card) => card.limitGroupId === id)) {
 			throw new MessageError("guard.groupInUse")
 		}
-		this.storage.removeItem(limitGroupKey(id))
+		this.remove(limitGroupKey(id), "limitGroup", encodeURIComponent(id), options)
 	}
 
 	async listCardPayments(cardId: string): Promise<CardPayment[]> {
@@ -162,24 +206,25 @@ export class LocalStorageRepository implements Repository {
 		)
 	}
 
-	async saveCardPayment(payment: CardPayment): Promise<void> {
-		this.write(cardPaymentKey(payment.cardId, payment.id), payment)
+	async saveCardPayment(payment: CardPayment, options?: WriteOptions): Promise<void> {
+		this.put(cardPaymentKey(payment.cardId, payment.id), "payment", recordKey("payment", payment), payment, options)
 	}
 
-	async deleteCardPayment(cardId: string, id: string): Promise<void> {
-		this.storage.removeItem(cardPaymentKey(cardId, id))
+	async deleteCardPayment(cardId: string, id: string, options?: WriteOptions): Promise<void> {
+		this.remove(cardPaymentKey(cardId, id), "payment", pairKey(cardId, id), options)
 	}
 
 	async listStatementDates(cardId: string): Promise<StatementDates[]> {
 		return this.readAll<StatementDates>(`${STATEMENT_DATES}${encodeURIComponent(cardId)}:`)
 	}
 
-	async saveStatementDates(dates: StatementDates): Promise<void> {
-		this.write(statementDatesKey(dates.cardId, dates.period), dates)
+	async saveStatementDates(dates: StatementDates, options?: WriteOptions): Promise<void> {
+		const key = statementDatesKey(dates.cardId, dates.period)
+		this.put(key, "statementDates", recordKey("statementDates", dates), dates, options)
 	}
 
-	async deleteStatementDates(cardId: string, period: string): Promise<void> {
-		this.storage.removeItem(statementDatesKey(cardId, period))
+	async deleteStatementDates(cardId: string, period: string, options?: WriteOptions): Promise<void> {
+		this.remove(statementDatesKey(cardId, period), "statementDates", pairKey(cardId, period), options)
 	}
 
 	async listPurchaseLists(): Promise<PurchaseList[]> {
@@ -188,42 +233,61 @@ export class LocalStorageRepository implements Repository {
 		)
 	}
 
-	async savePurchaseList(list: PurchaseList): Promise<void> {
-		this.write(listKey(list.id), list)
+	async savePurchaseList(list: PurchaseList, options?: WriteOptions): Promise<void> {
+		this.put(listKey(list.id), "list", recordKey("list", list), list, options)
 	}
 
-	async deletePurchaseList(id: string): Promise<void> {
-		this.storage.removeItem(listKey(id))
+	async deletePurchaseList(id: string, options?: WriteOptions): Promise<void> {
+		this.remove(listKey(id), "list", encodeURIComponent(id), options)
 	}
 
 	async listLocations(): Promise<LocationRecord[]> {
 		return this.readAll<LocationRecord>(LOCATION)
 	}
 
-	async saveLocation(location: LocationRecord): Promise<void> {
-		this.write(locationKey(location.id), location)
+	async saveLocation(location: LocationRecord, options?: WriteOptions): Promise<void> {
+		this.put(locationKey(location.id), "location", recordKey("location", location), location, options)
 	}
 
-	async deleteLocation(id: string): Promise<void> {
+	async deleteLocation(id: string, options?: WriteOptions): Promise<void> {
 		if ((await this.listCards()).some((card) => card.location === id)) {
 			throw new MessageError("guard.locationInUse")
 		}
-		this.storage.removeItem(locationKey(id))
+		this.remove(locationKey(id), "location", encodeURIComponent(id), options)
 	}
 
 	async listOwners(): Promise<OwnerRecord[]> {
 		return this.readAll<OwnerRecord>(OWNER)
 	}
 
-	async saveOwner(owner: OwnerRecord): Promise<void> {
-		this.write(ownerKey(owner.id), owner)
+	async saveOwner(owner: OwnerRecord, options?: WriteOptions): Promise<void> {
+		this.put(ownerKey(owner.id), "owner", recordKey("owner", owner), owner, options)
 	}
 
-	async deleteOwner(id: string): Promise<void> {
+	async deleteOwner(id: string, options?: WriteOptions): Promise<void> {
 		if (!canDeleteOwner(id, await this.listLimitGroups(), await this.listCards())) {
 			throw new MessageError("guard.ownerInUse")
 		}
-		this.storage.removeItem(ownerKey(id))
+		this.remove(ownerKey(id), "owner", encodeURIComponent(id), options)
+	}
+
+	async listDeleted(): Promise<Tombstone[]> {
+		return this.readAll<Tombstone>(DELETED).sort(tombstoneOrder)
+	}
+
+	async saveDeleted(tombstone: Tombstone): Promise<void> {
+		const key = deletedKey(tombstone.kind, tombstone.key)
+		const stored = this.read<Tombstone>(key)
+		if (stored && Date.parse(stored.deletedAt) >= Date.parse(tombstone.deletedAt)) return
+		this.write(key, tombstone)
+	}
+
+	async pruneDeleted(before: string): Promise<void> {
+		const cutoff = Date.parse(before)
+		for (const key of this.keysWithPrefix(DELETED)) {
+			const tombstone = this.read<Tombstone>(key)
+			if (tombstone && Date.parse(tombstone.deletedAt) < cutoff) this.storage.removeItem(key)
+		}
 	}
 
 	async getSettings(): Promise<Settings> {
@@ -255,6 +319,7 @@ export class LocalStorageRepository implements Repository {
 			LOCATION,
 			OWNER,
 			MIGRATION,
+			DELETED,
 		]) {
 			for (const key of this.keysWithPrefix(prefix)) {
 				this.storage.removeItem(key)

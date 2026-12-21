@@ -1,15 +1,18 @@
 <script lang="ts">
 	import type { MessageKey, Params } from "#lib/i18n/index"
+	import type { MergePlan } from "#lib/storage/merge-plan"
 	import type { Repository } from "#lib/storage/repository"
-	import type { Backup, BackupCounts } from "#lib/storage/transfer-backup"
+	import type { Backup } from "#lib/storage/transfer-backup"
 	import type { RestoredDetail, RestoreStep } from "#lib/ui/restore"
 
 	import { onMount } from "svelte"
 
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import Sheet from "#components/molecules/Sheet.svelte"
+	import MergePreview from "#components/organisms/MergePreview.svelte"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { linkSavedLists } from "#lib/storage/link-saved-lists"
+	import { planMerge, snapshotOf } from "#lib/storage/merge-plan"
 	import { migrateLocations } from "#lib/storage/migrate-locations"
 	import { migrateOwners } from "#lib/storage/migrate-owners"
 	import { seedLocations } from "#lib/storage/seed-locations"
@@ -23,7 +26,7 @@
 		parseAnyBackup,
 		replaceWithBackup,
 	} from "#lib/storage/transfer-backup"
-	import { countsText } from "#lib/ui/record-counts"
+	import { mergePreview } from "#lib/ui/merge-preview"
 	import {
 		canReadClipboard,
 		fetchBackupText,
@@ -41,8 +44,9 @@
 	 * the address typed in and names the copy by the link's file. The clipboard and a file are
 	 * parsed at once. Into an empty
 	 * browser (no records, and locations only the untouched starting places) the copy goes in
-	 * straight away, its locations over the seeded ones; otherwise the sheet shows both counts
-	 * and asks *Merge* or *Replace*. After any write the starting locations are seeded and every
+	 * straight away, its locations over the seeded ones; otherwise the sheet shows what Merge
+	 * would do with each kind of record (`MergePreview`, DD-241) and asks *Merge* or *Replace*,
+	 * Replace saying how many records here it would lose. After any write the starting locations are seeded and every
 	 * card is pointed at a stored location, then the sheet slides away and `onrestored` runs.
 	 * Close, Escape, the backdrop and *Cancel* call `onclose`; the page takes the sheet away, so
 	 * a reopened one starts fresh.
@@ -60,17 +64,13 @@
 	const { repo, storage = globalThis.localStorage, onrestored, onclose }: Props = $props()
 
 	/** A parsed copy waiting on the merge-or-replace answer. No `file` means it was pasted. */
-	type Pending = { file: string | undefined; backup: Backup; existing: BackupCounts; incoming: BackupCounts }
+	type Pending = { file: string | undefined; backup: Backup; plan: MergePlan }
 
 	/** The reader's language; reading it makes a translation follow a switch. */
 	let lang = $state(getLocale())
 	const tr = (key: MessageKey, params?: Params) => {
 		void lang
 		return t(key, params)
-	}
-	const counts = (value: BackupCounts) => {
-		void lang
-		return countsText(value)
 	}
 
 	let sheet: { leave: (then: () => void) => void } | undefined = $state()
@@ -95,6 +95,12 @@
 	const hintParts = $derived.by(() => {
 		void lang
 		return linkHintParts()
+	})
+
+	/** What Merge would do, in the reader's language. */
+	const preview = $derived.by(() => {
+		void lang
+		return pending ? mergePreview(pending.plan) : null
 	})
 
 	const failureText = $derived.by(() => {
@@ -150,7 +156,7 @@
 		if (empty) {
 			await finish(file, backup, (store, copy) => importBackup(store, copy, { overSeeded: true }))
 		} else {
-			pending = { file, backup, existing, incoming: backupCounts(backup) }
+			pending = { file, backup, plan: planMerge(await snapshotOf(repo), backup) }
 			step = "question"
 		}
 	}
@@ -225,16 +231,13 @@
 			<p class="ask">
 				{pending.file === undefined ? tr("backup.question.pasted") : tr("backup.question.file", { file: pending.file })}
 			</p>
-			<dl class="compare">
-				<div>
-					<dt>{tr("backup.here")}</dt>
-					<dd>{counts(pending.existing)}</dd>
-				</div>
-				<div>
-					<dt>{tr("backup.incoming")}</dt>
-					<dd>{counts(pending.incoming)}</dd>
-				</div>
-			</dl>
+			{#if preview}
+				<MergePreview
+					{preview}
+					heading={tr("backup.preview.title")}
+					nothingText={tr("backup.preview.nothing")}
+					moreText={(count) => tr("backup.preview.more", { count })} />
+			{/if}
 			<button type="button" class="choice" data-action="merge-import" disabled={busy} onclick={() => answer(false)}>
 				<strong>{tr("backup.merge")}</strong>
 				<span>{tr("backup.mergeHint")}</span>
@@ -248,6 +251,13 @@
 				onclick={() => answer(true)}>
 				<strong>{tr("backup.replace")}</strong>
 				<span>{tr("backup.replaceHint")}</span>
+				{#if preview && preview.replaceLoses > 0}
+					<span class="loses">
+						{preview.replaceLoses === 1
+							? tr("backup.replaceLoses.one")
+							: tr("backup.replaceLoses.many", { count: preview.replaceLoses })}
+					</span>
+				{/if}
 			</button>
 			<button type="button" data-variant="quiet" data-action="cancel" disabled={busy} onclick={onCancel}>
 				{tr("common.cancel")}
@@ -502,27 +512,6 @@
 		font-weight: 600;
 	}
 
-	/* What is here against what is coming in, so the choice is an informed one. */
-	.compare {
-		display: flex;
-		flex-direction: column;
-		gap: var(--cc-space-2);
-		margin: 0;
-		padding: var(--cc-space-2) var(--cc-space-3);
-		background: var(--cc-surface);
-		border-radius: var(--cc-radius-sm);
-	}
-
-	.compare dt {
-		font-size: var(--cc-text-xs);
-		color: var(--cc-text-muted);
-	}
-
-	.compare dd {
-		margin: 0;
-		font-size: var(--cc-text-sm);
-	}
-
 	/* Each answer is a whole button carrying its consequence, so nobody picks Replace without
 	   reading what it does. */
 	.step > .choice {
@@ -536,5 +525,9 @@
 	.choice span {
 		font-size: var(--cc-text-sm);
 		font-weight: 400;
+	}
+
+	.choice .loses {
+		font-weight: 600;
 	}
 </style>

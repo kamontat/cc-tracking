@@ -12,7 +12,8 @@
 	 * Lists view. The whole head (the kind's icon or a `lead`, a bold title, a muted subtitle, the
 	 * figure and a chevron) is one button with `aria-expanded` and `aria-controls`, and nothing
 	 * interactive sits inside it. It toggles the drawer under it: an optional billing cycle line
-	 * (`cycle`) or parts (`parts`), then a foot of one sentence (`say`) and the buttons (`actions`).
+	 * (`cycle`) or parts (`parts`), then a foot of one sentence (`say`) and the buttons (`actions`);
+	 * a `body` goes before all of it.
 	 * The owner keeps one row open (`OpenRows`) and passes words already in the reader's language.
 	 *
 	 * With `onopen` the row opens its record in the detail panel instead (a list on the Lists tab,
@@ -43,6 +44,8 @@
 		say?: string | Say
 		/** The buttons, at the end of the opened row's foot (DD-164). */
 		actions?: Snippet
+		/** Anything else the drawer shows, first in it (the restore preview's records, DD-241). */
+		body?: Snippet
 	}
 
 	const {
@@ -61,6 +64,7 @@
 		parts,
 		say = "",
 		actions,
+		body,
 	}: Props = $props()
 
 	const ICONS: Record<ActionKind, IconName> = {
@@ -118,6 +122,9 @@
 	</div>
 	{#if !onopen}
 		<section class="a-details" id={detailsId} aria-labelledby={`${detailsId}-head`} hidden={!expanded}>
+			{#if body}
+				{@render body()}
+			{/if}
 			{#if cycle}
 				<CycleLine input={cycle} />
 			{/if}

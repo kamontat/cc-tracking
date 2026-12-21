@@ -12,7 +12,7 @@ export const GROUP_COLORS_MIGRATION_KEY = "cc:migration:group-colors"
  */
 export async function assignGroupColors(repo: Repository, random?: () => number): Promise<number> {
 	const changed = assignColors(await repo.listLimitGroups(), random)
-	for (const group of changed) await repo.saveLimitGroup(group)
+	for (const group of changed) await repo.saveLimitGroup(group, { raw: true })
 	return changed.length
 }
 
