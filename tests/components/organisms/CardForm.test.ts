@@ -445,6 +445,16 @@ test("a field's own error shows while it is typed in, and holds the submit", asy
 	expect(submitButton()?.disabled).toBe(false)
 })
 
+test("choosing a supplementary card leaves its untouched holder quiet until a save", async () => {
+	vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {})
+	await show(stored())
+	await fill("holder", "supplementary")
+	expect(errorOf("owner")).toBe("")
+	expect(submitButton()?.disabled).toBe(false)
+	await submit()
+	expect(errorOf("owner")).toBe("Choose who holds this supplementary card.")
+})
+
 test("switching the cycle kind clears the due field it leaves", async () => {
 	await show()
 	await fill("dueOffsetDays", "99")

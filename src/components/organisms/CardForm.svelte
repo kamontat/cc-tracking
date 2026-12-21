@@ -282,7 +282,8 @@
 						value={draft.supplementary ? "supplementary" : "account"}
 						onchange={(event) => {
 							draft.supplementary = picked(event) === "supplementary"
-							recheck("owner")
+							// The holder select just shown is untouched: quiet until picked or saved.
+							check.set("owner", null)
 						}}>
 						<option value="account">{tr("form.holderAccount", { owner: ownerName(holder, owners) })}</option>
 						<option value="supplementary">{tr("form.supplementary")}</option>

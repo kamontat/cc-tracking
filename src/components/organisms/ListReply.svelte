@@ -356,7 +356,10 @@
 					{:else}
 						<span class="amount-label">{tr("reply.actual")}</span>
 					{/if}
-					<fieldset class="pair toggle small" aria-label={tr("reply.wasMade")} {...check.attrs(answerField(index))}>
+					<fieldset
+						class="pair toggle small"
+						aria-label={tr("reply.wasMade")}
+						{...check.attrs(answerField(index), { invalid: false })}>
 						<!-- tabindex: the tab stop a named line hands focus to (showFirstError) -->
 						<button
 							type="button"

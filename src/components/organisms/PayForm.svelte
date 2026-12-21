@@ -86,6 +86,7 @@
 		seenAmount = next
 		untrack(() => {
 			text = next
+			refreshed("amount")
 		})
 	})
 	$effect.pre(() => {
@@ -95,6 +96,7 @@
 		if (next)
 			untrack(() => {
 				date = next
+				refreshed("date")
 			})
 	})
 	$effect.pre(() => {
@@ -108,7 +110,10 @@
 	$effect.pre(() => {
 		const next = today
 		untrack(() => {
-			if (date === "") date = next
+			if (date === "") {
+				date = next
+				refreshed("date")
+			}
 		})
 	})
 
@@ -137,6 +142,11 @@
 
 	/** A field's live check: its own error shows, or clears, at once. */
 	const recheck = (field: PayField) => check.set(field, fieldProblem(field))
+
+	/** A field the page refilled: a problem it showed is judged again, so a good value frees the button. */
+	function refreshed(field: PayField) {
+		if (check.problems[field]) recheck(field)
+	}
 
 	const onSubmit = (event: Event) => {
 		event.preventDefault()

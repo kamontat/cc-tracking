@@ -251,6 +251,7 @@ test("save starts enabled; pressing it names every unanswered line and waits", a
 	// The sheet marks the line too.
 	const order = await orderOf("B")
 	expect(order.querySelector("fieldset.pair")?.getAttribute("data-problem")).toBe("error")
+	expect(order.querySelector("fieldset.pair")?.hasAttribute("aria-invalid")).toBe(false)
 	expect(flat(order.querySelector(".field-problem"))).toBe("Choose Made or Not made.")
 	// Answering a line clears its own message at once; Save waits for the last.
 	await answer("B", "not-made")

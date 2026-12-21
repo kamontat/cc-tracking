@@ -86,12 +86,16 @@ export class FormCheck<F extends string> {
 		return false
 	}
 
-	/** A field's `aria-invalid` (errors only), `aria-describedby` and `data-problem`, while it has a problem. */
-	attrs(field: F): Record<string, string> {
+	/**
+	 * A field's `aria-invalid` (errors only), `aria-describedby` and `data-problem`, while it has a
+	 * problem. `invalid: false` leaves out `aria-invalid`, for a control ARIA gives none (a button
+	 * or a group): its message still names the problem through `aria-describedby`.
+	 */
+	attrs(field: F, { invalid = true }: { invalid?: boolean } = {}): Record<string, string> {
 		const problem = this.problems[field]
 		if (!problem) return {}
-		return problem.level === "error"
+		return problem.level === "error" && invalid
 			? { "aria-invalid": "true", "aria-describedby": this.id(field), "data-problem": "error" }
-			: { "aria-describedby": this.id(field), "data-problem": "warning" }
+			: { "aria-describedby": this.id(field), "data-problem": problem.level }
 	}
 }

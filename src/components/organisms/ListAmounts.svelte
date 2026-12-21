@@ -733,7 +733,7 @@
 					data-warn={view.warn ? "" : undefined}
 					data-action="open-card"
 					onclick={() => onsheet({ kind: "card", cardId: card.id })}
-					{...check.attrs(field)}>
+					{...check.attrs(field, { invalid: false })}>
 					{@render chip(card)}
 					<span class="what">
 						<CardIdLabel id={card.id} {card} {groups} {owners} />

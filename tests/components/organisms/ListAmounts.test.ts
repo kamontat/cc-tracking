@@ -378,7 +378,8 @@ test("an amount that is not money marks its row at once and holds both saves unt
 	expect(flat(footer())).not.toContain("NaN")
 	// The same moment, the row says so under it and both saves wait.
 	expect(row("A").getAttribute("data-problem")).toBe("error")
-	expect(row("A").getAttribute("aria-invalid")).toBe("true")
+	// A button takes no aria-invalid (ARIA 1.2): the row says it in words through aria-describedby.
+	expect(row("A").hasAttribute("aria-invalid")).toBe(false)
 	const message = root.querySelector(`#${CSS.escape(row("A").getAttribute("aria-describedby") ?? "")}`)
 	expect(flat(message)).toBe("Enter the amount in baht, like 1234.56.")
 	expect(message?.hasAttribute("aria-hidden")).toBe(false)

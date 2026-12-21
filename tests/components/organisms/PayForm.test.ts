@@ -301,6 +301,17 @@ test("a new amount from the page replaces what was typed", async () => {
 	expect(q<HTMLInputElement>('[name="amount"]')?.value).toBe("300")
 })
 
+test("a good amount or date from the page clears the error typed before, freeing the button", async () => {
+	const { set } = await show(usual, "100", { startDate: "2026-10-31" })
+	await type("amount", "abc")
+	await type("date", "2026-02-31")
+	expect(submitButton()?.disabled).toBe(true)
+	await set({ amount: "300", startDate: "2026-10-30" })
+	expect(problemOf("amount")).toBeNull()
+	expect(problemOf("date")).toBeNull()
+	expect(submitButton()?.disabled).toBe(false)
+})
+
 // The page hands its values again after every reload, a failed save's included.
 test("the same values handed again keep what was typed", async () => {
 	const { set } = await show(usual, "", { startNote: "" })

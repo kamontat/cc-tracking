@@ -89,6 +89,15 @@ test("a field's attributes name its message and mark an error invalid, a warning
 	expect(check.id("name")).not.toBe(check.id("date"))
 })
 
+test("a control that takes no aria-invalid (a button, a group) gets the rest without it", () => {
+	const check = make()
+	check.set("name", NAME)
+	expect(check.attrs("name", { invalid: false })).toEqual({
+		"aria-describedby": check.id("name"),
+		"data-problem": "error",
+	})
+})
+
 test("reset clears everything", () => {
 	const check = make()
 	check.submit({ name: NAME })

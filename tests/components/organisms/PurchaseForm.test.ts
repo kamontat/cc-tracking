@@ -149,6 +149,12 @@ test("a refused save names every wrong field under it and holds the button until
 
 test("a field checks itself as it is typed in; one nobody touched stays quiet", async () => {
 	show()
+	// The blank amount is wrong, but nobody has typed in it: no message, the button free.
+	expect(problemOf("amount")).toBeNull()
+	await type("date", "2026-02-31")
+	expect(problemOf("amount")).toBeNull()
+	await type("date", "2026-10-20")
+	expect(submitButton()?.disabled).toBe(false)
 	await type("amount", "abc")
 	expect(flat(problemOf("amount"))).toBe(BAD_AMOUNT)
 	expect(problemOf("date")).toBeNull()
