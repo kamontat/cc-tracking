@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-21: Card form mistakes show on the field that is wrong, the limit group form does too, cards track their annual fee, restoring a copy shows what Merge changes, and every form checks what you type as you type it, and a card's shops keep their purchases when renamed and its annual fee can be logged as a purchase
+## 2026-12-21: Card form mistakes show on the field that is wrong, the limit group form does too, cards track their annual fee, restoring a copy shows what Merge changes, and every form checks what you type as you type it, and a card's shops keep their purchases when renamed and its annual fee can be logged as a purchase, and the filter opens as the same side panel as a card
 
 ### BREAKING CHANGES
 
@@ -147,6 +147,18 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   card's shops on their own.
 - The purchase form asks for the _Shop_ before the _Note_, as a purchase list order does.
 
+- _Filter_, the sort chip and the group chip now open the same side panel as a card or a list:
+  a column beside the list on a wide screen, with the list still usable, and a sheet that rises
+  from the bottom on a phone. The tabs, the choices and _Clear all_ / _Show N_ are the same;
+  _Clear all_ and _Show N_ stay in view at the panel's foot, and × closes it.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  <img src="docs/changelog/2026-12-21/filter-panel-en.png" width="640" alt="Cards with the Filter cards panel open beside the list, its Filter, Sort and Group tabs over the choices, Clear all and Show 3 cards at its foot">
+
+  </details>
+
 ### Decisions
 
 - A save that fails for another reason, not because of a field, still shows above the form,
@@ -182,6 +194,11 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   can't drop earlier purchases from the count. Not chosen: one shop list shared by every card.
 - The fee is logged only when you press the button, never added on its own, so the app still
   just tracks it.
+
+- One side panel shows at a time. Opening _Filter_ closes an open card or list first, asking
+  before it drops changes in a form, and opening a card or list closes the filter and forgets the
+  choices you had not applied. We chose one look for both panels over a separate filter panel,
+  so the screen never shows two sidebars that look different.
 
 ### Technical
 
@@ -249,6 +266,13 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   a submit has a `shopName.<n>` problem), one `.shop-panel` of rows checked live through
   `FormCheck` (`form.error.shopName`, `form.error.shopSame`). New keys `form.fee.shopsNone`,
   `fee.log.ask`, `fee.log`, `fee.logged`, `fee.purchase`, `home.fee.log`.
+- `FilterSheet` renders `DetailPanel` (RD-23) instead of `Sheet`; the filter footer joins the
+  detail panel's sticky-save rule in `app.css` (DD-194). `Sheet` and `tokens.css` are as before:
+  the interim `placement="side"` and `--cc-sheet-side` were removed before landing.
+- New `SidePanels` (`#lib/ui/side-panels.svelte`) on the Cards, Transactions, Lists, Limits,
+  _Owed_ and _Trends_ pages: one side panel at a time, and `.panel-layout[data-panel]` set while
+  the filter is open, so the page narrows beside it. PRD DD-107 and DD-194 updated.
+
 
 ## 2026-12-20: Dependencies and tools upgraded
 
