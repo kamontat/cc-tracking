@@ -167,10 +167,13 @@
 
 	/** Where a drag started: the pointer's x and the column's width then. */
 	let dragFrom: { x: number; width: number } | null = null
+	/** A drag is under way: the width follows the pointer, with no motion of its own. */
+	let dragging = $state(false)
 
 	const onResizeDown = (event: PointerEvent) => {
 		event.preventDefault()
 		dragFrom = { x: event.clientX, width: shown }
+		dragging = true
 		;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
 	}
 
@@ -181,6 +184,7 @@
 
 	const onResizeUp = () => {
 		dragFrom = null
+		dragging = false
 	}
 
 	const onResizeReset = () => {
@@ -279,6 +283,7 @@
 	aria-labelledby={titleId}
 	tabindex="-1"
 	data-expanded={expanded || undefined}
+	data-dragging={dragging || undefined}
 	out:leaveAside|global
 	{@attach listen({ input: onTouch, change: onTouch, click: onTouch })}>
 	<!-- The window-splitter pattern: a focusable separator (an `<hr>`) whose arrows are its keyboard
@@ -544,6 +549,7 @@
 			border-inline-start: var(--cc-border-width) solid var(--cc-border);
 			border-radius: 0;
 			box-shadow: none;
+			transition: inline-size var(--cc-sheet-motion) var(--cc-sheet-ease);
 			animation-name: detail-slide;
 		}
 
@@ -565,10 +571,15 @@
 		}
 
 		/* Full width: the column spans the screen, and its head and body keep a readable measure. */
+		/* Grows to the screen's width (a fixed box's 100% leaves out the scrollbar) and back with
+		   the panel's own motion; a drag sets the width with none. */
 		.detail-panel[data-expanded] {
-			inset-inline-start: 0;
-			inline-size: auto;
-			border-inline-start: 0;
+			inline-size: 100%;
+			border-inline-start-color: transparent;
+		}
+
+		.detail-panel[data-dragging] {
+			transition: none;
 		}
 
 		.detail-panel[data-expanded] .detail-panel__bar,
@@ -680,6 +691,10 @@
 		.detail-panel__backdrop,
 		.detail-panel__body[data-slide] {
 			animation: none;
+		}
+
+		.detail-panel {
+			transition: none;
 		}
 	}
 </style>

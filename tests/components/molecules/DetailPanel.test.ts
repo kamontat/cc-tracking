@@ -293,9 +293,13 @@ test("dragging the handle to the left widens the column; a double click puts it 
 	const handle = $(".detail-panel__resize") as HTMLElement
 	const before = Number(handle.getAttribute("aria-valuenow"))
 	handle.dispatchEvent(new PointerEvent("pointerdown", { clientX: 900, pointerId: 1, bubbles: true }))
+	flushSync()
+	// While held, the width follows the pointer with no motion of its own.
+	expect($("aside.detail-panel")?.hasAttribute("data-dragging")).toBe(true)
 	handle.dispatchEvent(new PointerEvent("pointermove", { clientX: 800, pointerId: 1, bubbles: true }))
 	handle.dispatchEvent(new PointerEvent("pointerup", { clientX: 800, pointerId: 1, bubbles: true }))
 	flushSync()
+	expect($("aside.detail-panel")?.hasAttribute("data-dragging")).toBe(false)
 	expect(Number(handle.getAttribute("aria-valuenow"))).toBe(before + 100)
 	handle.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
 	flushSync()

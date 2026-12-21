@@ -94,8 +94,12 @@ test("from 900px the panel is docked to the screen's end edge, from under the he
 	expect(column.get("border-radius")).toBe("0")
 	expect(column.get("border-inline-start")).toBe("var(--cc-border-width) solid var(--cc-border)")
 	expect(column.has("max-block-size")).toBe(false)
-	// Full width: from the screen's start edge.
-	expect(rule(wide(panel), ".detail-panel[data-expanded]").get("inset-inline-start")).toBe("0")
+	// Full width: the screen's width (a fixed box's 100% leaves out the scrollbar), grown to and
+	// shrunk back from with the panel's own motion, never while a drag sets the width.
+	expect(rule(wide(panel), ".detail-panel[data-expanded]").get("inline-size")).toBe("100%")
+	expect(column.get("transition")).toBe("inline-size var(--cc-sheet-motion) var(--cc-sheet-ease)")
+	expect(rule(wide(panel), ".detail-panel[data-dragging]").get("transition")).toBe("none")
+	expect(panel).toMatch(/prefers-reduced-motion: reduce\)\s*\{[^@]*\.detail-panel\s*\{[^}]*transition:\s*none/)
 })
 
 test("from 900px the page ends where the open panel starts, and keeps the header's start while it can", () => {
