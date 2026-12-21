@@ -33,6 +33,41 @@ export type Card = {
 	archived: boolean
 	/** Absent only on cards stored before limits existed; the card form requires one. */
 	limitGroupId?: string
+	/** The card's yearly fee and how the bank waives it; absent when the card has none. */
+	annualFee?: AnnualFee
+}
+
+/** How a waiver's conditions combine: every one met, or any one. */
+export type FeeMatch = "all" | "any"
+
+/**
+ * One way to earn the waiver in a fee year: purchases counted (`times`) or summed (`spend`) up to
+ * `target`, counting only those at `shop` when set, and only those of at least `minEach` satang
+ * when set.
+ */
+export type FeeRule = {
+	goal: "times" | "spend"
+	/** A whole number of purchases, or satang, above zero. */
+	target: number
+	/** A shop name as typed, trimmed; absent means any shop. */
+	shop?: string
+	/** Satang a purchase must reach to count; absent means any amount. */
+	minEach?: number
+}
+
+/** What the bank asks for to waive the annual fee: at least one rule, all or any of them met. */
+export type FeeWaiver = {
+	rules: FeeRule[]
+	match: FeeMatch
+}
+
+export type AnnualFee = {
+	/** Satang, a positive integer. */
+	amount: number
+	/** The month the bank bills the fee, 1 to 12. */
+	month: number
+	/** Absent when the fee can't be waived. */
+	waive?: FeeWaiver
 }
 
 /** Someone an account or a supplementary card can belong to (RD-30). */
@@ -72,6 +107,11 @@ export type Purchase = {
 	 * hand. Set once, when the reply is saved, and kept through an edit.
 	 */
 	listId?: string
+	/**
+	 * Where it was bought: one of its card's waiver merchants when picked (DD-238), kept as typed
+	 * even after the card's list changes. Absent when not picked.
+	 */
+	merchant?: string
 }
 
 export type PaymentStatus = "planned" | "paid"
@@ -132,6 +172,8 @@ export type ListLine = {
 	actual?: number
 	/** What the purchase is for, trimmed; absent when blank. Becomes the purchase's note. */
 	note?: string
+	/** Where to buy: one of the card's waiver merchants (DD-238); absent when not picked. Becomes the purchase's merchant. */
+	merchant?: string
 	/** On a saved list's made line: the id of the purchase it made (DD-225). */
 	purchaseId?: string
 	/**

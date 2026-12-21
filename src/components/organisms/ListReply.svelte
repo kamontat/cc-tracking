@@ -169,6 +169,9 @@
 		else parts.push(tr("reply.row.mixed", { made: made.length, notMade: indexes.length - made.length }))
 		if (bad) parts.push(tr("purchaseList.row.bad"))
 		else if (diff !== 0) parts.push(diffText(diff))
+		// Where to buy (DD-238): the spender reads it, never changes it.
+		const shops = [...new Set(indexes.map((i) => list.lines[i]?.merchant ?? ""))].filter(Boolean)
+		if (shops.length > 0) parts.push(tr("merchant.at", { name: shops.join(", ") }))
 		const noted = indexes.map((i) => answers[i]?.note.trim() ?? "").filter(Boolean)
 		if (noted.length > 0) parts.push(noted.join(", "))
 		const pending = done < indexes.length
@@ -283,7 +286,8 @@
 				made && amount !== null && amount !== line.amount
 					? { cardId: line.cardId, amount: line.amount, made, actual: amount }
 					: { cardId: line.cardId, amount: line.amount, made }
-			return withNote(reply, answers[i]?.note)
+			const answered = withNote(reply, answers[i]?.note)
+			return line.merchant ? { ...answered, merchant: line.merchant } : answered
 		})
 		onsavereply({ lines, moveUnmade })
 	}
@@ -430,6 +434,9 @@
 						<span class="state">{tr("reply.row.unanswered")}</span>
 					{/if}
 				</div>
+				{#if line?.merchant}
+					<p class="line-shop" data-field="merchant">{tr("merchant.at", { name: line.merchant })}</p>
+				{/if}
 				<label class="line-note">
 					{tr("purchaseList.noteLabel")}
 					<input
@@ -903,6 +910,13 @@
 	/* An unanswered line: its toggle's edge in the danger colour. */
 	.toggle[data-problem="error"] {
 		border-color: var(--cc-danger);
+	}
+
+	/* Where to buy, read only: a muted line above the note. */
+	.line-shop {
+		font-size: var(--cc-text-sm);
+		font-weight: 600;
+		color: var(--cc-text-muted);
 	}
 
 	.line-note {

@@ -6,6 +6,7 @@
 
 	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
+	import { merchantsOf, sameMerchant } from "#lib/domain/annual-fee"
 	import { isCloseDate } from "#lib/domain/cycle"
 	import { compareDates, isValidDate } from "#lib/domain/date"
 	import { amountOf, formatAmountInput } from "#lib/domain/money"
@@ -24,7 +25,9 @@
 	 * or ahead of today is a warning under the date, never a refusal (FR-20, UI-08), and turns
 	 * *Save* into *Save anyway*, which saves. Each field checks itself as it is typed in.
 	 * *Save* calls `onsave` with the purchase at once; with `oncancel`, a quiet *Cancel* beside it
-	 * calls that. `error` says why a save failed; what was typed stays (UI-11).
+	 * calls that. `error` says why a save failed; what was typed stays (UI-11). When the card has
+	 * waiver shops, or the purchase already names one, a *Shop* picker offers *No shop* then those
+	 * shops; the saved purchase carries `merchant` only when one is picked.
 	 */
 	interface Props {
 		/** The card the purchase is on; it is shown, never picked. */
@@ -57,6 +60,8 @@
 	let date = $state<PlainDate>("")
 	let amount = $state("")
 	let note = $state("")
+	/** The shop it was bought at; "" is none. */
+	let merchant = $state("")
 	let form: HTMLFormElement | undefined = $state()
 	/** A field the form can name as wrong, top to bottom. */
 	type CheckField = "date" | "amount"
@@ -81,6 +86,7 @@
 			date = today
 			amount = ""
 			note = ""
+			merchant = ""
 			check.reset()
 			warnFilled()
 			return
@@ -90,6 +96,7 @@
 		date = next.date
 		amount = formatAmountInput(next.amount)
 		note = next.note
+		merchant = next.merchant ?? ""
 		check.reset()
 		warnFilled()
 	}
@@ -108,6 +115,12 @@
 	})
 
 	const color = $derived(card ? groupColor(card, groups) : null)
+	/** The card's waiver shops, then the purchase's own shop when the card no longer lists it. */
+	const shops = $derived.by(() => {
+		const names = merchantsOf(card)
+		const own = purchase?.merchant
+		return own && !names.some((name) => sameMerchant(name, own)) ? [...names, own] : names
+	})
 
 	const onSubmit = (event: SubmitEvent | Event) => {
 		event.preventDefault()
@@ -122,6 +135,8 @@
 		const satang = amountOf(amount.trim())
 		if (!check.submit(found) || satang === null) return
 		const text = note.trim()
+		const shop = merchant.trim()
+		const at = shop ? { merchant: shop } : {}
 		const detail: Purchase = purchase
 			? {
 					id: purchase.id,
@@ -129,6 +144,7 @@
 					date: day,
 					amount: satang,
 					note: text,
+					...at,
 					...(purchase.addedAt ? { addedAt: purchase.addedAt } : {}),
 				}
 			: {
@@ -137,6 +153,7 @@
 					date: day,
 					amount: satang,
 					note: text,
+					...at,
 					addedAt: now().toISOString(),
 				}
 		onsave(detail)
@@ -224,6 +241,23 @@
 					autocomplete="off"
 					bind:value={note}>
 			</label>
+			{#if shops.length > 0}
+				<label class="wide">
+					{tr("merchant.label")}
+					<select
+						name="merchant"
+						data-field="merchant"
+						value={merchant}
+						onchange={(event) => {
+							merchant = event.currentTarget.value
+						}}>
+						<option value="">{tr("merchant.none")}</option>
+						{#each shops as shop (shop)}
+							<option value={shop}>{shop}</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
 		</div>
 		<div class="actions">
 			{#if oncancel}
@@ -293,7 +327,8 @@
 	}
 
 	/* The plain fields; the amount is app.css's amount field. */
-	.fields > label > input {
+	.fields > label > input,
+	.fields > label > select {
 		min-inline-size: 0;
 		padding: var(--cc-space-3);
 		font: inherit;
@@ -302,6 +337,17 @@
 		background: var(--cc-surface);
 		border: var(--cc-border-width) solid var(--cc-border);
 		border-radius: var(--cc-radius-sm);
+	}
+
+	/* The shop picker paints the token chevron instead of the browser's arrow, like the card form. */
+	.fields > label > select {
+		appearance: none;
+		-webkit-appearance: none;
+		padding-right: calc(var(--cc-space-3) * 2 + var(--cc-select-chevron-size));
+		background-image: var(--cc-select-chevron);
+		background-repeat: no-repeat;
+		background-position: right var(--cc-space-3) center;
+		background-size: var(--cc-select-chevron-size);
 	}
 
 	/* A field with a problem: its border in the danger colour, or amber for a caution (the

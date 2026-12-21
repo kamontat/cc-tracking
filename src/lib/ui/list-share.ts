@@ -19,6 +19,8 @@ export type ShareTable = {
 	 * card no longer stored is `10)` alone, since the line's own ` — ` follows it.
 	 */
 	labels: string[]
+	/** Each row's shop as words (`at Central`, DD-238), or "" for a line with none. */
+	shops: string[]
 	total: [label: string, amount: string]
 }
 
@@ -52,9 +54,12 @@ export function shareTable(
 		const card = byId.get(line.cardId)
 		return card ? cardLine(line.cardId, card) : `${line.cardId})`
 	})
-	const rows = list.lines.map((line): Cells => {
+	const shops = list.lines.map((line) => (line.merchant ? t("merchant.at", { name: line.merchant }) : ""))
+	const rows = list.lines.map((line, i): Cells => {
 		const card = byId.get(line.cardId)
-		const name = card ? `${card.name} (${card.last4})` : t("common.none")
+		const named = card ? `${card.name} (${card.last4})` : t("common.none")
+		// The image has no column of its own for the shop: it follows the card's name.
+		const name = shops[i] ? `${named} · ${shops[i]}` : named
 		const amount = !saved
 			? formatAmount(line.amount)
 			: line.gone
@@ -72,20 +77,21 @@ export function shareTable(
 		headers: [t("purchaseList.column.card"), t("purchaseList.column.name"), t("purchaseList.column.amount")],
 		rows,
 		labels,
+		shops,
 		total: [countWords("purchaseList.total", counted), formatAmount(total)],
 	}
 }
 
 /**
  * The list as it reads pasted into a chat (LINE, WhatsApp, iMessage): no table, so nothing to
- * line up in a proportional font. The heading, one line per card with its amount at the end,
- * then the total, each part a blank line apart.
+ * line up in a proportional font. The heading, one line per card with its amount at the end
+ * (then its shop, when it has one), then the total, each part a blank line apart.
  */
 export function shareText(table: ShareTable): string {
 	return [
 		`${table.title} · ${table.date}`,
 		"",
-		...table.rows.map((row, i) => `${table.labels[i]} — ${row[2]}`),
+		...table.rows.map((row, i) => `${table.labels[i]} — ${row[2]}${table.shops[i] ? ` · ${table.shops[i]}` : ""}`),
 		"",
 		table.total.join(" — "),
 	].join("\n")

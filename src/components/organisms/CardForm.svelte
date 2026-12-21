@@ -1,12 +1,14 @@
 <script lang="ts">
-	import type { Card, CycleRule, LimitGroup, LocationRecord, OwnerRecord } from "#lib/domain/types"
+	import type { Card, CycleRule, FeeMatch, FeeRule, LimitGroup, LocationRecord, OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { CardDraft, ErrorField, TextField } from "#lib/ui/card-form"
 
 	import { onMount, untrack } from "svelte"
 
 	import FieldProblem from "#components/atoms/FieldProblem.svelte"
+	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
+	import { monthName } from "#lib/domain/date"
 	import { byGroupName } from "#lib/domain/list-view"
 	import { formatAmount } from "#lib/domain/money"
 	import {
@@ -20,7 +22,7 @@
 	} from "#lib/domain/owner"
 	import { locationName, sortLocations } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardFieldError, draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
+	import { blankRule, cardFieldError, draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
 	import { LIMITS_ADDRESS } from "#lib/ui/cards-query"
 	import { FormCheck, problemError } from "#lib/ui/form-check.svelte"
 
@@ -30,7 +32,9 @@
 	 * segmented control of every stored location, A to Z by shown name; the limit group,
 	 * `name (holder) · limit`, required, or with none stored a note to add one from Limits; the cardholder, the group's account holder or a supplementary card
 	 * with its own holder), *Billing cycle* (the kind, then the close day beside *due days after
-	 * close* or *due on day*) and *Comment*; then the submit. Archive and Delete live on the card
+	 * close* or *due on day*), *Annual fee* (DD-237: a switch, then the fee beside its bill month and
+	 * the conditions that waive it, each with its own switch, *Needs* all or any once two are on)
+	 * and *Comment*; then the submit. Archive and Delete live on the card
 	 * panel's More menu, not here.
 	 *
 	 * Calls `onsave` with the card; with `oncancel`, a quiet *Cancel* beside the submit calls that
@@ -72,6 +76,8 @@
 	const headingId = (section: string) => `${uid}-section-${section}`
 
 	const KINDS: readonly CycleRule["kind"][] = ["offset", "fixed"]
+	const MATCHES: readonly FeeMatch[] = ["all", "any"]
+	const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1)
 
 	/** The reader's language; reading it makes a translation follow a switch. */
 	let lang = $state(getLocale())
@@ -145,7 +151,20 @@
 		if (name !== "comment") recheck(name)
 	}
 
+	/** Drops every rule's messages: removing a rule renumbers the rest. */
+	const clearRules = () => {
+		for (const field of Object.keys(check.problems) as ErrorField[])
+			if (field.startsWith("rule")) check.set(field, null)
+	}
+
 	const picked = (event: Event) => (event.currentTarget as HTMLSelectElement).value
+
+	const ticked = (event: Event) => (event.currentTarget as HTMLInputElement).checked
+
+	/** A month's name in the reader's language, for the bill month's options. */
+	const monthLabel = (month: number) => monthName(`2000-${String(month).padStart(2, "0")}-01`, lang)
+
+	const GOALS: readonly FeeRule["goal"][] = ["times", "spend"]
 
 	const onSubmit = (event: Event) => {
 		event.preventDefault()
@@ -386,6 +405,182 @@
 		</article>
 	</section>
 
+	<section aria-labelledby={headingId("fee")}>
+		<h2 id={headingId("fee")}>{tr("form.section.fee")}</h2>
+		<article>
+			<label class="check">
+				<input
+					name="feeOn"
+					type="checkbox"
+					checked={draft.fee.on}
+					onchange={(event) => {
+						draft.fee.on = ticked(event)
+						check.set("feeAmount", null)
+						check.set("feeMonth", null)
+						clearRules()
+					}}>
+				<span>{tr("form.fee.has")}</span>
+			</label>
+			{#if draft.fee.on}
+				<div class="pair">
+					<label>
+						{tr("form.fee.amount")}
+						<input
+							name="feeAmount"
+							type="text"
+							inputmode="decimal"
+							value={draft.fee.amount}
+							autocomplete="off"
+							oninput={(event) => {
+								draft.fee.amount = (event.currentTarget as HTMLInputElement).value
+								recheck("feeAmount")
+							}}
+							{...check.attrs("feeAmount")}>
+						{@render problem("feeAmount")}
+					</label>
+					<label>
+						{tr("form.fee.month")}
+						<select
+							name="feeMonth"
+							value={draft.fee.month}
+							onchange={(event) => {
+								draft.fee.month = picked(event)
+								recheck("feeMonth")
+							}}
+							{...check.attrs("feeMonth")}>
+							<option value="" disabled>{tr("form.fee.monthNone")}</option>
+							{#each MONTHS as month (month)}
+								<option value={String(month)}>{monthLabel(month)}</option>
+							{/each}
+						</select>
+						{@render problem("feeMonth")}
+					</label>
+				</div>
+
+				<fieldset class="waive">
+					<legend>{tr("form.fee.waive")}</legend>
+					{#if draft.fee.rules.length === 0}
+						<p class="hint">{tr("form.fee.waiveNone")}</p>
+					{:else}
+						<ol class="conds">
+							{#each draft.fee.rules as rule, index (index)}
+								{@const n = index + 1}
+								<li class="cond" data-rule={index}>
+									<div row class="cond-head">
+										<span>{tr("form.fee.rule", { n })}</span>
+										<button
+											type="button"
+											data-variant="quiet"
+											data-action="remove-rule"
+											aria-label={tr("form.fee.ruleRemove", { n })}
+											onclick={() => {
+												draft.fee.rules = draft.fee.rules.filter((_, at) => at !== index)
+												clearRules()
+											}}>
+											<SvgIcon name="close" />
+										</button>
+									</div>
+									<fieldset class="kinds" aria-label={tr("form.fee.goal", { n })}>
+										<div class="seg">
+											{#each GOALS as goal (goal)}
+												<button
+													type="button"
+													data-goal={goal}
+													aria-pressed={goal === rule.goal ? "true" : "false"}
+													onclick={() => {
+														rule.goal = goal
+														if (rule.target.trim()) recheck(`ruleTarget.${index}`)
+														else check.set(`ruleTarget.${index}`, null)
+													}}>
+													{tr(goal === "times" ? "form.fee.goalTimes" : "form.fee.goalSpend")}
+												</button>
+											{/each}
+										</div>
+									</fieldset>
+									<label>
+										{tr(rule.goal === "times" ? "form.fee.times" : "form.fee.spend")}
+										<input
+											name="ruleTarget"
+											type="text"
+											inputmode={rule.goal === "times" ? "numeric" : "decimal"}
+											value={rule.target}
+											autocomplete="off"
+											oninput={(event) => {
+												rule.target = (event.currentTarget as HTMLInputElement).value
+												recheck(`ruleTarget.${index}`)
+											}}
+											{...check.attrs(`ruleTarget.${index}`)}>
+										{@render problem(`ruleTarget.${index}`)}
+									</label>
+									<div class="pair">
+										<label>
+											{tr("form.fee.shop")}
+											<input
+												name="ruleShop"
+												type="text"
+												placeholder={tr("form.fee.shopAny")}
+												value={rule.shop}
+												autocomplete="off"
+												oninput={(event) => {
+													rule.shop = (event.currentTarget as HTMLInputElement).value
+												}}>
+										</label>
+										<label>
+											{tr("form.fee.minEach")}
+											<input
+												name="ruleMinEach"
+												type="text"
+												placeholder={tr("form.fee.minEachAny")}
+												inputmode="decimal"
+												value={rule.minEach}
+												autocomplete="off"
+												oninput={(event) => {
+													rule.minEach = (event.currentTarget as HTMLInputElement).value
+													recheck(`ruleMinEach.${index}`)
+												}}
+												{...check.attrs(`ruleMinEach.${index}`)}>
+											{@render problem(`ruleMinEach.${index}`)}
+										</label>
+									</div>
+								</li>
+							{/each}
+						</ol>
+					{/if}
+					<button
+						type="button"
+						class="add-rule"
+						data-variant="quiet"
+						data-action="add-rule"
+						onclick={() => {
+							draft.fee.rules = [...draft.fee.rules, blankRule()]
+						}}>
+						<SvgIcon name="plus" />
+						{tr("form.fee.add")}
+					</button>
+				</fieldset>
+
+				{#if draft.fee.rules.length >= 2}
+					<fieldset>
+						<legend>{tr("form.fee.match")}</legend>
+						<div class="seg">
+							{#each MATCHES as match (match)}
+								<button
+									type="button"
+									data-match={match}
+									aria-pressed={match === draft.fee.match ? "true" : "false"}
+									onclick={() => {
+										draft.fee.match = match
+									}}>
+									{tr(match === "all" ? "form.fee.matchAll" : "form.fee.matchAny")}
+								</button>
+							{/each}
+						</div>
+					</fieldset>
+				{/if}
+			{/if}
+		</article>
+	</section>
+
 	<section aria-labelledby={headingId("comment")}>
 		<h2 id={headingId("comment")}>{tr("form.comment")}</h2>
 		<article>
@@ -623,13 +818,88 @@
 		flex: 1;
 	}
 
-	.card-form .actions > button[data-variant="quiet"] {
+	.card-form button[data-variant="quiet"] {
 		color: var(--cc-text);
 		background: var(--cc-surface-sunken);
 		border-color: var(--cc-border);
 	}
 
-	.card-form .actions > button[data-variant="quiet"]:hover {
+	.card-form button[data-variant="quiet"]:hover {
 		background: var(--cc-border);
+	}
+
+	/* A switch: the box at the start of its row, the words beside it in the body's colour. */
+	.card-form label.check {
+		flex-direction: row;
+		align-items: center;
+		gap: var(--cc-space-2);
+		font-size: var(--cc-text-md);
+		line-height: var(--cc-leading);
+		color: var(--cc-text);
+		cursor: pointer;
+	}
+
+	.card-form input[type="checkbox"] {
+		flex: none;
+		inline-size: var(--cc-icon-size-sm);
+		block-size: var(--cc-icon-size-sm);
+		padding: 0;
+		margin: 0;
+		accent-color: var(--cc-accent);
+		cursor: pointer;
+	}
+
+	.card-form .hint {
+		margin: 0;
+		font-size: var(--cc-text-sm);
+		line-height: var(--cc-leading);
+		color: var(--cc-text-muted);
+	}
+
+	/* The waive conditions: one bordered row each, its name and remove at the top, its field under. */
+	.card-form .conds {
+		display: flex;
+		flex-direction: column;
+		padding: 0;
+		margin: 0;
+		list-style: none;
+		border: var(--cc-border-width) solid var(--cc-border);
+		border-radius: var(--cc-radius-sm);
+	}
+
+	.card-form .cond {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cc-space-2);
+		padding: var(--cc-space-3);
+	}
+
+	.card-form .cond + .cond {
+		border-top: var(--cc-border-width) solid var(--cc-border);
+	}
+
+	.card-form .cond-head {
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cc-space-2);
+		font-weight: 600;
+		color: var(--cc-text);
+	}
+
+	.card-form .cond-head > button,
+	.card-form .cond-head > button {
+		padding-block: var(--cc-space-1);
+	}
+
+	.card-form .add-rule {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--cc-space-1);
+	}
+
+	.card-form .add-rule :global(.icon),
+	.card-form .cond-head :global(.icon) {
+		inline-size: var(--cc-icon-size-sm);
+		block-size: var(--cc-icon-size-sm);
 	}
 </style>

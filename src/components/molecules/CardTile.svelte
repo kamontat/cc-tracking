@@ -50,6 +50,8 @@
 		asideTone?: "bad" | "warn" | undefined
 		/** Line 3, muted: `closes … · due …`. Left out on Home. */
 		facts?: string | undefined
+		/** A small amber tag across the tile, under the facts: the fee waiver to meet soon (`feeTag`). */
+		feeTag?: string | undefined
 		/** A last line across the tile, under the facts: the new-list sheet's 12-statement use. */
 		foot?: Snippet | undefined
 		/** Home: past the limit the amount turns red and has no word under it. */
@@ -73,6 +75,7 @@
 		aside,
 		asideTone,
 		facts,
+		feeTag,
 		foot,
 		quietOver = false,
 	}: Props = $props()
@@ -118,6 +121,9 @@
 	{/if}
 	{#if facts !== undefined}
 		<span class="facts">{facts}</span>
+	{/if}
+	{#if feeTag !== undefined}
+		<span class="tag" data-field="fee">{feeTag}</span>
 	{/if}
 	{#if foot}
 		<span class="foot">{@render foot()}</span>
@@ -308,6 +314,19 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* The fee tag: a small amber pill on its own line, as the fee summary's pending tag. */
+	.tag {
+		grid-column: 1 / -1;
+		justify-self: start;
+		padding: 0 var(--cc-space-2);
+		font-size: var(--cc-text-xs);
+		font-weight: 650;
+		color: var(--cc-warning);
+		white-space: nowrap;
+		background: var(--cc-warning-surface);
+		border-radius: var(--cc-radius-pill);
+	}
+
 	.foot {
 		display: flex;
 		grid-column: 1 / -1;
@@ -374,6 +393,10 @@
 
 		.rail > span {
 			background: CanvasText;
+		}
+
+		.tag {
+			border: var(--cc-border-width) solid CanvasText;
 		}
 	}
 </style>

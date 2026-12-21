@@ -1,9 +1,10 @@
 import type { Owner } from "#lib/domain/owner"
-import type { Card, CycleRule, LimitGroup, LocationRecord } from "#lib/domain/types"
+import type { AnnualFee, Card, CycleRule, FeeMatch, FeeRule, LimitGroup, LocationRecord } from "#lib/domain/types"
 import type { MessageKey } from "#lib/i18n/catalog"
 
 import { isCardId } from "#lib/domain/card"
 import { DEFAULT_LOCATION } from "#lib/domain/location"
+import { amountOf, formatAmountInput } from "#lib/domain/money"
 import { sortLocations } from "#lib/i18n/format"
 
 /** The card form's typed fields, by input name. */
@@ -23,6 +24,8 @@ export type CardDraft = {
 	 * lose the choice; written into the saved card only for a supplementary one.
 	 */
 	owner: Owner | ""
+	/** The annual fee section (DD-237). */
+	fee: FeeDraft
 }
 
 /** The form's fields filled from `card`, or blank for a new one. */
@@ -43,6 +46,7 @@ export function draftOf(card: Card | null): CardDraft {
 		kind: rule?.kind ?? "offset",
 		supplementary: card?.supplementary ?? false,
 		owner: card?.owner ?? "",
+		fee: feeDraftOf(card?.annualFee),
 	}
 }
 
@@ -73,8 +77,17 @@ export const ERROR_FIELDS = [
 	"closeDay",
 	"dueOffsetDays",
 	"dueDay",
+	"feeAmount",
+	"feeMonth",
 ] as const
-export type ErrorField = (typeof ERROR_FIELDS)[number]
+
+/** The card's own fields, before the annual fee's. */
+const CARD_FIELDS = ERROR_FIELDS.slice(0, ERROR_FIELDS.indexOf("feeAmount"))
+
+/** A waiver rule's field that can be wrong, by input name and the rule's place (DD-237). */
+export type RuleErrorField = `ruleTarget.${number}` | `ruleMinEach.${number}`
+
+export type ErrorField = (typeof ERROR_FIELDS)[number] | RuleErrorField
 
 /** What is wrong with each field, as a catalog key; a field that is fine is left out. */
 export type CardErrors = Partial<Record<ErrorField, MessageKey>>
@@ -112,11 +125,91 @@ export function cardFieldError(
 			return draft.kind !== "offset" || inRange(numberOf(text.dueOffsetDays), 1, 60) ? null : "form.error.dueOffsetDays"
 		case "dueDay":
 			return draft.kind !== "fixed" || inRange(numberOf(text.dueDay), 1, 31) ? null : "form.error.dueDay"
+		default: {
+			// The annual fee's fields: the section's own check, for this one field.
+			const fee = readFeeDraft(draft.fee)
+			return fee.ok ? null : (fee.errors[field] ?? null)
+		}
 	}
 }
 
 /** The card the form describes, or every field wrong with it, in the form's order. */
 export type CardRead = { ok: true; card: Card } | { ok: false; errors: CardErrors }
+
+/** One waiver rule as typed: its goal, target, and optional shop and minimum (DD-237). */
+export type RuleDraft = {
+	goal: FeeRule["goal"]
+	target: string
+	shop: string
+	minEach: string
+}
+
+/** The annual fee as typed: whether the card has one, its amount (baht), bill month and rules. */
+export type FeeDraft = {
+	on: boolean
+	amount: string
+	/** "1" to "12", or "" until picked. */
+	month: string
+	rules: RuleDraft[]
+	match: FeeMatch
+}
+
+/** A new rule: count times, at any shop, of any amount. */
+export const blankRule = (): RuleDraft => ({ goal: "times", target: "", shop: "", minEach: "" })
+
+/** The fee section filled from `fee`, or off and blank for none. */
+export function feeDraftOf(fee: AnnualFee | undefined): FeeDraft {
+	return {
+		on: fee !== undefined,
+		amount: fee ? formatAmountInput(fee.amount) : "",
+		month: fee ? String(fee.month) : "",
+		rules: (fee?.waive?.rules ?? []).map((rule) => ({
+			goal: rule.goal,
+			target: rule.goal === "times" ? String(rule.target) : formatAmountInput(rule.target),
+			shop: rule.shop ?? "",
+			minEach: rule.minEach !== undefined ? formatAmountInput(rule.minEach) : "",
+		})),
+		match: fee?.waive?.match ?? "all",
+	}
+}
+
+/**
+ * The fee the section describes (`undefined` when off), or every field wrong with it, in the
+ * form's order: the amount, the bill month, then each rule's target and minimum a purchase.
+ */
+export function readFeeDraft(
+	draft: FeeDraft,
+): { ok: true; fee: AnnualFee | undefined } | { ok: false; errors: CardErrors } {
+	if (!draft.on) return { ok: true, fee: undefined }
+	const errors: CardErrors = {}
+	const amount = amountOf(draft.amount)
+	if (amount === null) errors.feeAmount = "form.error.feeAmount"
+	const month = numberOf(draft.month)
+	if (!inRange(month, 1, 12)) errors.feeMonth = "form.error.feeMonth"
+	const rules: FeeRule[] = []
+	draft.rules.forEach((typed, index) => {
+		let target: number | null
+		if (typed.goal === "times") {
+			const times = numberOf(typed.target)
+			target = Number.isInteger(times) && times >= 1 ? times : null
+			if (target === null) errors[`ruleTarget.${index}`] = "form.error.feeTimes"
+		} else {
+			target = amountOf(typed.target)
+			if (target === null) errors[`ruleTarget.${index}`] = "form.error.feeSpend"
+		}
+		let minEach: number | null = null
+		if (typed.minEach.trim() !== "") {
+			minEach = amountOf(typed.minEach)
+			if (minEach === null) errors[`ruleMinEach.${index}`] = "form.error.feeMinEach"
+		}
+		const shop = typed.shop.trim()
+		if (target !== null) {
+			rules.push({ goal: typed.goal, target, ...(shop ? { shop } : {}), ...(minEach !== null ? { minEach } : {}) })
+		}
+	})
+	if (amount === null || Object.keys(errors).length > 0) return { ok: false, errors }
+	return { ok: true, fee: { amount, month, ...(rules.length > 0 ? { waive: { rules, match: draft.match } } : {}) } }
+}
 
 /**
  * Reads the draft into a card: the id (kept from `card` when editing, else in the card id form,
@@ -142,11 +235,14 @@ export function readCardDraft(
 
 	// Checked top to bottom, so the errors' keys come in the form's order (ERROR_FIELDS).
 	const errors: CardErrors = {}
-	for (const field of ERROR_FIELDS) {
+	for (const field of CARD_FIELDS) {
 		const key = cardFieldError(field, draft, card, groups)
 		if (key) errors[field] = key
 	}
-	if (Object.keys(errors).length > 0) return { ok: false, errors }
+	// The fee's fields, the amount and month then each rule's, come last, as the form shows them.
+	const fee = readFeeDraft(draft.fee)
+	if (!fee.ok) Object.assign(errors, fee.errors)
+	if (!fee.ok || Object.keys(errors).length > 0) return { ok: false, errors }
 
 	const cycle: CycleRule =
 		draft.kind === "offset" ? { kind: "offset", closeDay, dueOffsetDays } : { kind: "fixed", closeDay, dueDay }
@@ -164,6 +260,7 @@ export function readCardDraft(
 			comment: text.comment.trim(),
 			archived: card?.archived ?? false,
 			limitGroupId: draft.groupId,
+			...(fee.fee ? { annualFee: fee.fee } : {}),
 		},
 	}
 }

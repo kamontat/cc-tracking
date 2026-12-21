@@ -90,6 +90,7 @@ interface EntryChange {
 	date: string
 	entries: Record<string, string[]>
 	notes: Record<string, string[]>
+	merchants: Record<string, string[]>
 }
 
 const side = createRawSnippet(() => ({
@@ -142,6 +143,7 @@ const show = async (props: Record<string, unknown> = {}, opts: { heldA?: number;
 			date: "2026-10-31",
 			entries: {},
 			notes: {},
+			merchants: {},
 			sheet: null,
 			...props,
 		}),
@@ -189,6 +191,9 @@ const show = async (props: Record<string, unknown> = {}, opts: { heldA?: number;
 			},
 			get notes() {
 				return get<Record<string, string[]>>("notes")
+			},
+			get merchants() {
+				return get<Record<string, string[]>>("merchants")
 			},
 			get sheet() {
 				return get<ListSheet>("sheet")
@@ -750,7 +755,12 @@ test("each card has an optional Note beside its amount, sent with the entries an
 	await type("A", "100")
 	await type("B", "50")
 	await typeNote("A", " fuel ")
-	expect(changes.at(-1)).toEqual({ date: "2026-10-31", entries: { A: ["100"], B: ["50"] }, notes: { A: [" fuel "] } })
+	expect(changes.at(-1)).toEqual({
+		date: "2026-10-31",
+		entries: { A: ["100"], B: ["50"] },
+		notes: { A: [" fuel "] },
+		merchants: {},
+	})
 	expect(flat(row("A").querySelector(".what small"))).toBe("room after ฿49,850.00 · fuel")
 })
 
@@ -887,4 +897,83 @@ test("in the side panel Mark as sent centres its icon and words, as Save as draf
 	const source = await readFile(`${import.meta.dirname}/../../../src/styles/app.css`, "utf8")
 	// The button is a flex box (icon, then words), so text-align alone leaves them at its start.
 	expect(source).toMatch(/\.list-layout__side \.action-bar button\s*\{[^}]*justify-content: center/)
+})
+
+/** A card whose annual fee is waived by buying at one of its shops (DD-238). */
+const S: Card = {
+	...card("S", "g1"),
+	annualFee: {
+		amount: 500_00,
+		month: 3,
+		waive: {
+			rules: [
+				{ goal: "times" as const, target: 1, shop: "Central" },
+				{ goal: "times" as const, target: 1, shop: "Lotus" },
+			],
+			match: "any",
+		},
+	},
+}
+const shopsReady = (c: Card) => readyRow(c, room(g1, 50_000_00))
+const shopSelect = async (id: string, order = 0) =>
+	(await opened(id)).querySelectorAll<HTMLSelectElement>('[data-field="merchant"]')[order] as HTMLSelectElement
+const pick = async (select: HTMLSelectElement, value: string) => {
+	select.value = value
+	select.dispatchEvent(new Event("change", { bubbles: true }))
+	await settle()
+}
+const optionsOf = (select: HTMLSelectElement) =>
+	[...select.options].map((option) => [option.value, option.textContent?.trim()])
+
+test("a card whose fee names shops picks one per order beside its note; others have no shop box", async () => {
+	const { changes } = await show({ cards: [S, B], ready: [S, B].map(shopsReady) })
+	const select = await shopSelect("S")
+	expect(optionsOf(select)).toEqual([
+		["", "No shop"],
+		["Central", "Central"],
+		["Lotus", "Lotus"],
+	])
+	expect(select.value).toBe("")
+	expect(select.getAttribute("aria-label")).toBe("Shop for Card S")
+	const fields = [...step("S").querySelectorAll(".order .order-fields [data-field]")].map(
+		(el) => (el as HTMLElement).dataset["field"],
+	)
+	expect(fields).toEqual(["amount", "merchant", "note"])
+	await type("S", "100")
+	await pick(select, "Lotus")
+	expect(changes.at(-1)?.merchants).toEqual({ S: ["Lotus"] })
+	expect(flat(row("S").querySelector(".what small"))).toMatch(/^room after .+ · at Lotus$/)
+	await typeNote("S", "gift")
+	expect(flat(row("S").querySelector(".what small"))).toMatch(/^room after .+ · at Lotus · gift$/)
+	expect((await opened("B")).querySelector('[data-field="merchant"]')).toBeNull()
+	setLocale("th")
+	await settle()
+	expect((await shopSelect("S")).getAttribute("aria-label")).toBe("ร้านของ Card S")
+	expect((await shopSelect("S")).options[0]?.textContent?.trim()).toBe("ไม่ระบุร้าน")
+})
+
+test("a starting shop is picked, and one no longer on the card is still offered", async () => {
+	await show({
+		cards: [S],
+		ready: [S].map(shopsReady),
+		entries: { S: ["1", "2"] },
+		merchants: { S: ["Central", "Big C"] },
+	})
+	expect((await shopSelect("S", 0)).value).toBe("Central")
+	const second = await shopSelect("S", 1)
+	expect(second.value).toBe("Big C")
+	expect(optionsOf(second).map(([value]) => value)).toEqual(["", "Central", "Lotus", "Big C"])
+	expect(second.getAttribute("aria-label")).toBe("Shop for Card S, order 2")
+})
+
+test("adding and removing orders keeps each order's shop with it", async () => {
+	const { changes } = await show({ cards: [S], ready: [S].map(shopsReady) })
+	await type("S", "100")
+	await pick(await shopSelect("S"), "Central")
+	await addOrder("S")
+	await pick(await shopSelect("S", 1), "Lotus")
+	expect(changes.at(-1)?.merchants["S"]).toEqual(["Central", "Lotus"])
+	await click(step("S").querySelector('[data-order="0"] [data-action="remove-order"]'))
+	expect(changes.at(-1)?.merchants["S"]).toEqual(["Lotus"])
+	expect((await shopSelect("S")).value).toBe("Lotus")
 })

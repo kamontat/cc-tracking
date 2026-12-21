@@ -1,5 +1,6 @@
+import type { FeeProgress } from "#lib/domain/annual-fee"
 import type { NeedsItem } from "#lib/domain/home"
-import type { Card, CardPayment, LimitGroup, PurchaseList } from "#lib/domain/types"
+import type { Card, CardPayment, FeeRule, LimitGroup, PurchaseList } from "#lib/domain/types"
 
 import { flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
@@ -528,4 +529,80 @@ test("a draft with no amounts yet totals ฿0.00 with no sign", async () => {
 	const blank = { ...list("d1", "draft", ["A"]), lines: [{ cardId: "A", amount: 0 }] }
 	const { root } = await show({ items: [{ kind: "draft", list: blank, total: 0 }] })
 	expect(text(root, '[data-row="list:d1"] .a-hit .amount')).toBe("฿0.00")
+})
+
+const RULES: FeeRule[] = [
+	{ goal: "times", target: 12 },
+	{ goal: "spend", target: 100_000_00 },
+	{ goal: "spend", target: 1_000_00, shop: "Central" },
+]
+
+/** A fee row's item: a 5,000 baht fee billed in December, its year ending 30 Nov, 30 days off. */
+const feeItem = (more: Partial<FeeProgress> = {}, onCard: Card = card): NeedsItem => ({
+	kind: "fee",
+	card: onCard,
+	progress: {
+		fee: { amount: 5_000_00, month: 12, waive: { rules: RULES, match: "all" } },
+		year: { billMonth: "2026-12", from: "2025-12-01", to: "2026-11-30", billing: false },
+		daysLeft: 30,
+		rules: [
+			{ rule: RULES[0] as FeeRule, count: 3, total: 3_000_00, done: 3, met: false },
+			{ rule: RULES[1] as FeeRule, count: 4, total: 40_000_00, done: 40_000_00, met: false },
+			{ rule: RULES[2] as FeeRule, count: 0, total: 0, done: 0, met: false },
+		],
+		waivable: true,
+		met: false,
+		...more,
+	},
+})
+
+test("an annual fee to waive names the card with its holder, the fee and the days left, and what is missing", async () => {
+	const { root } = await show({ items: [feeItem()] })
+	const row = root.querySelector('[data-row="fee:SCB/K"]')
+	if (!row) throw new Error("no fee row")
+	expect(text(row, ".a-title")).toBe("SCB K (RI): ฿5,000.00 fee, 30 days left")
+	expect(text(row, ".a-sub")).toBe(
+		"Used 3 of 12 times · Spent ฿40,000.00 of ฿100,000.00 · Spent ฿0.00 of ฿1,000.00 · at Central",
+	)
+	expect(row.querySelector(".a-ic")?.getAttribute("data-kind")).toBe("fee")
+	expect(text(root, "h2")).toBe("1 thing needs you")
+})
+
+test("a fee row lists only the rules not met yet", async () => {
+	const { root } = await show({
+		items: [
+			feeItem({
+				rules: [
+					{ rule: RULES[0] as FeeRule, count: 12, total: 12_000_00, done: 12, met: true },
+					{ rule: RULES[2] as FeeRule, count: 1, total: 500_00, done: 500_00, met: false },
+				],
+			}),
+		],
+	})
+	expect(text(root, '[data-row="fee:SCB/K"] .a-sub')).toBe("Spent ฿500.00 of ฿1,000.00 · at Central")
+})
+
+test("a fee billed this month, unmet, says it is charged", async () => {
+	const { root } = await show({
+		items: [
+			feeItem({ daysLeft: 0, year: { billMonth: "2026-10", from: "2025-10-01", to: "2026-09-30", billing: true } }),
+		],
+	})
+	expect(text(root, '[data-row="fee:SCB/K"] .a-title')).toBe("SCB K (RI): ฿5,000.00 fee charged this month")
+})
+
+test("a fee row opens the card's panel", async () => {
+	const { root, calls } = await show({ items: [feeItem()] })
+	const head = root.querySelector('[data-row="fee:SCB/K"] .a-hit')
+	expect(head?.getAttribute("data-opens")).toBe("panel")
+	await click(head)
+	expect(calls.cards).toEqual(["SCB/K"])
+})
+
+test("a fee row is in the heading's count, in Thai too", async () => {
+	setLocale("th")
+	const { root } = await show({ items: [...items(), feeItem()] })
+	expect(root.querySelectorAll("[data-row]")).toHaveLength(4)
+	expect(text(root, '[data-row="fee:SCB/K"] .a-title')).toContain("เหลือ 30 วัน")
+	expect(text(root, '[data-row="fee:SCB/K"] .a-sub')).toContain("ใช้ไป 3 จาก 12 ครั้ง")
 })

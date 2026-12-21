@@ -31,6 +31,7 @@ test("round trip with repeated f.locations and f.owners", () => {
 		usage: [],
 		states: [],
 		status: [],
+		fee: [],
 		sort: "close",
 		dir: "desc",
 		by: "holder",
@@ -72,6 +73,21 @@ test("f.states repeats, read in the states' order once each; unknown ones are ig
 	const view: CardsView = { ...DEFAULT_CARDS_VIEW, states: ["owes", "soon"] }
 	expect(writeCardsView(view)).toBe("?f.states=owes&f.states=soon")
 	expect(readCardsView("?f.states=soon&f.states=unbilled&f.states=owes&f.states=owes", [])).toEqual(view)
+})
+
+test("f.fee repeats, read in the fees' order once each; unknown ones are ignored", () => {
+	const view: CardsView = { ...DEFAULT_CARDS_VIEW, fee: ["met", "pending", "none"] }
+	expect(writeCardsView(view)).toBe("?f.fee=met&f.fee=pending&f.fee=none")
+	expect(readCardsView("?f.fee=none&f.fee=waived&f.fee=pending&f.fee=met&f.fee=met", [])).toEqual(view)
+	expect(readCardsView("?f.fee=fixed", []).fee).toEqual(["fixed"])
+	expect(readCardsView("?f.fee=zzz", []).fee).toEqual([])
+})
+
+test("the fee sort runs soonest fee first, and survives a round trip", () => {
+	expect(readCardsView("?sort=fee", [])).toMatchObject({ sort: "fee", dir: "asc" })
+	expect(writeCardsView({ ...DEFAULT_CARDS_VIEW, sort: "fee", dir: "asc" })).toBe("?sort=fee")
+	expect(writeCardsView({ ...DEFAULT_CARDS_VIEW, sort: "fee", dir: "desc" })).toBe("?sort=fee&dir=desc")
+	expect(readCardsView("?sort=fees", []).sort).toBe("card")
 })
 
 test("the used sort runs most used first, and survives a round trip", () => {

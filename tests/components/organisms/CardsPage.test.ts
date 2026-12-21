@@ -406,6 +406,56 @@ test("Usage and the used sort are applied from the sheet, kept in the address, a
 	expect(shownTiles()).toEqual(["B", "A"])
 })
 
+test("Annual fee is applied from the sheet, kept in the address, shown as a chip, and sorts by fee month", async () => {
+	const { address } = await setup("/cards?by=none", {
+		before: async (repo) => {
+			await repo.saveCard(
+				card("A", {
+					annualFee: {
+						amount: 500_00,
+						month: 12,
+						waive: { rules: [{ goal: "times" as const, target: 5 }], match: "all" },
+					},
+				}),
+			)
+		},
+	})
+	expect(shownTiles()).toEqual(["A", "B"])
+	await press('[data-action="filter"]')
+	await press('dialog [data-fee="pending"]')
+	await press('dialog [data-sort="fee"]')
+	await press("dialog [data-action=apply]")
+	await exit()
+	expect(address.now()).toBe("/cards?f.fee=pending&sort=fee&by=none")
+	expect(shownTiles()).toEqual(["A"])
+	expect(flat($('[data-chip="fee:pending"]'))).toBe("Not waived yet ×")
+	expect(flat($('[data-action="sort"]'))).toContain("Soonest fee")
+	await press('[data-chip="fee:pending"]')
+	expect(address.now()).toBe("/cards?sort=fee&by=none")
+	expect(shownTiles()).toEqual(["A", "B"])
+})
+
+test("a fee waiver still to meet within 60 days is tagged on its tile", async () => {
+	await setup("/cards?by=none", {
+		before: async (repo) => {
+			await repo.saveCard(
+				card("A", {
+					annualFee: {
+						amount: 500_00,
+						month: 12,
+						waive: { rules: [{ goal: "times" as const, target: 5 }], match: "all" },
+					},
+				}),
+			)
+			await repo.saveCard(
+				card("B", { location: "bangkok", limitGroupId: "g2", annualFee: { amount: 500_00, month: 12 } }),
+			)
+		},
+	})
+	expect(flat($('.cards-body a[data-card="A"] [data-field="fee"]'))).toBe("Fee · 30 days left")
+	expect($('.cards-body a[data-card="B"] [data-field="fee"]')).toBeNull()
+})
+
 test("Ready to use keeps the unarchived cards kept where purchases are taken, as a chip in the address", async () => {
 	const { address } = await setup("/cards?by=none")
 	expect(shownTiles()).toEqual(["A", "B"])

@@ -64,6 +64,26 @@ test("a card no longer stored keeps its line", () => {
 	expect(shareText(table).split("\n")[3]).toBe("UOB-K) — ฿4,800.00")
 })
 
+test("a line with a shop names it after its amount, in the text and the image's name cell", () => {
+	setLocale("en")
+	const shopped = {
+		date: "2026-10-31",
+		lines: [
+			{ cardId: "KB-F", amount: 1_000_00, merchant: "Central", note: "gift" },
+			{ cardId: "UOB-K", amount: 4_800_00 },
+		],
+	}
+	const table = shareTable(shopped, cards)
+	expect(table.rows[0]).toEqual(["KB-F", "KBank Fuel (4412) · at Central", "฿1,000.00"])
+	expect(table.rows[1]).toEqual(["UOB-K", "UOB Krabi (7765)", "฿4,800.00"])
+	expect(shareText(table).split("\n").slice(2, 4)).toEqual([
+		"KB-F) KBank Fuel (4412) — ฿1,000.00 · at Central",
+		"UOB-K) UOB Krabi (7765) — ฿4,800.00",
+	])
+	setLocale("th")
+	expect(shareText(shareTable(shopped, cards)).split("\n")[2]).toBe("KB-F) KBank Fuel (4412) — ฿1,000.00 · ที่ Central")
+})
+
 test("images are named by the list date", () => {
 	expect(imageName("2026-10-31")).toBe("purchase-list-2026-10-31.png")
 })

@@ -410,3 +410,44 @@ test("the head follows a language switch", async () => {
 	expect(text($(".detail-panel__detail"))).toContain("12.3")
 	expect(text($(".detail-panel__detail"))).not.toContain("Kept in")
 })
+
+describe("the annual fee (DD-237)", () => {
+	const feeSection = () => $(".detail-panel__body .card-fee")
+
+	test("a card with no fee shows no fee section", async () => {
+		await show(await stocked())
+		expect($(".detail-panel__body .card-actions")).not.toBeNull()
+		expect(feeSection()).toBeNull()
+	})
+
+	test("sits between the actions and the statements, titled, with a fee that can't be waived", async () => {
+		const repo = await stocked()
+		await repo.saveCard({ ...card, annualFee: { amount: 150_000, month: 3 } })
+		await show(repo)
+		const section = feeSection()
+		expect(text(section?.querySelector("h2"))).toBe("Annual fee")
+		expect(section?.previousElementSibling?.classList.contains("card-actions")).toBe(true)
+		expect(section?.nextElementSibling?.classList.contains("card-statements")).toBe(true)
+		expect(section?.querySelector("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("fixed")
+	})
+
+	test("a waiver still to meet is pending; one met from this year's purchases is met", async () => {
+		const repo = await stocked()
+		// A year-long waiver window that started at least 11 months ago, so yesterday counts.
+		const month = Number(today().slice(5, 7))
+		const waive = { rules: [{ goal: "times" as const, target: 1 }], match: "all" as const }
+		await repo.saveCard({ ...card, annualFee: { amount: 100_000, month: month === 12 ? 1 : month + 1, waive } })
+		await show(repo)
+		expect(feeSection()?.querySelector("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("pending")
+		if (mounted) unmount(mounted)
+		mounted = undefined
+		stop?.()
+		document.body.innerHTML = ""
+
+		await repo.savePurchase({ id: "y", cardId: "12.3", date: addDays(today(), -1), amount: 1_000, note: "" })
+		await show(repo)
+		const section = feeSection()
+		expect(section?.querySelector("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("met")
+		expect(section?.querySelector('[data-rule="0"]')).not.toBeNull()
+	})
+})
