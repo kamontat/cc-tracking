@@ -12,8 +12,8 @@
 	import { onMount, untrack } from "svelte"
 
 	import StorageMeter from "#components/atoms/StorageMeter.svelte"
-	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
+	import SidePanel from "#components/molecules/SidePanel.svelte"
 	import LocationsEditor from "#components/organisms/LocationsEditor.svelte"
 	import OwnersEditor from "#components/organisms/OwnersEditor.svelte"
 	import PurgeSheet from "#components/organisms/PurgeSheet.svelte"
@@ -561,7 +561,7 @@
 		</div>
 	</div>
 	{#if current}
-		<DetailPanel
+		<SidePanel
 			title={tr(PANEL_TITLES[current])}
 			detail={current === "data" ? tr("settings.data.storageSub") : undefined}
 			onclose={() => panel.close()}>
@@ -589,6 +589,6 @@
 					<OwnersEditor open={openOnce} onchange={() => void page.load()} />
 				{/if}
 			{/key}
-		</DetailPanel>
+		</SidePanel>
 	{/if}
 </div>

@@ -359,6 +359,11 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - The glance (`@container glance`, 36rem), the search row (`@container tx-controls`, 20rem)
   and `ActionRow` (`@container action-row`, 18rem) follow their own width; `PageTabs` wraps,
   its divider drawn at the start of the tabs (DD-197).
+- Every panel comes from one family of components (DD-247): the frame atoms `SideBarPanel` (the
+  docked column), `PopupPanel` (the centred dialog) and `SheetPanel` (the phone's sheet), and two
+  molecules that pick one live at 900px: `SidePanel` (was `DetailPanel`) for a record or filter
+  beside its list, `ModalPanel` (was `Sheet`) for a modal question or picker. Crossing 900px with a
+  panel open re-creates its content. The page looks the same as before.
 
 ## 2026-12-20: Dependencies and tools upgraded
 

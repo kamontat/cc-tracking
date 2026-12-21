@@ -1,16 +1,20 @@
 import { readFile } from "node:fs/promises"
 import { expect, test } from "vitest"
 
+import { WIDE_QUERY } from "#lib/ui/wide"
+
 /**
- * The sheet's look (the payment, add-a-card and list sheets): a bottom sheet on a phone, and from
- * 900px (the app's one breakpoint) a centred dialog. The filter sheets are the detail panel now
- * (tests/styles/filter-panel.test.ts), so the sheet has no side placement of its own.
+ * The modal panel's look (the payment, add-a-card and list sheets, Restore, Purge; DD-247): below
+ * 900px a bottom sheet (`SheetPanel`, modal), from 900px a centred dialog (`PopupPanel`). The
+ * molecule `ModalPanel` picks the frame by the breakpoint, so each frame's styles hold one look
+ * with no query of its own. The filter sheets are side panels (tests/styles/filter-panel.test.ts).
  * UI-01: every value comes from tokens.css.
  */
-const SOURCE = "src/components/molecules/Sheet.svelte"
+const SHEET = "src/components/atoms/SheetPanel.svelte"
+const POPUP = "src/components/atoms/PopupPanel.svelte"
 
-const css = async () => {
-	const source = await readFile(SOURCE, "utf8")
+const css = async (path: string) => {
+	const source = await readFile(path, "utf8")
 	// The style block alone, its comments dropped so their words are not read as rules or values.
 	return source
 		.slice(source.indexOf("<style>") + "<style>".length, source.indexOf("</style>"))
@@ -44,27 +48,19 @@ const rules = (block: string, selector: RegExp): string => {
 	return found.join("\n")
 }
 
-/** Everything outside an @media block: what a phone gets. */
-const outsideMedia = (sheet: string): string => {
-	let out = sheet
-	for (const query of [/min-width/, /max-width/, /prefers-reduced-motion/]) {
-		for (const block of mediaBlocks(out, query)) out = out.replace(block, "")
-	}
-	return out
-}
-
-const WIDE = /\(min-width:\s*900px\)/
-/** Any rule naming a side sheet at all. */
-const ANY_SIDE = /data-placement/
-
 test("the breakpoint is the app's own: 900px, as tokens.css and app.css use", async () => {
-	const tokens = await readFile("src/styles/tokens.css", "utf8")
-	expect(tokens).toMatch(/@media \(min-width: 900px\)/)
-	expect(mediaBlocks(await css(), WIDE).length).toBeGreaterThan(0)
+	expect(WIDE_QUERY).toBe("(min-width: 900px)")
+	expect(await readFile("src/styles/tokens.css", "utf8")).toMatch(/@media \(min-width: 900px\)/)
+	const molecule = await readFile("src/components/molecules/ModalPanel.svelte", "utf8")
+	expect(molecule).toMatch(/import PopupPanel from "#components\/atoms\/PopupPanel\.svelte"/)
+	expect(molecule).toMatch(/import SheetPanel from "#components\/atoms\/SheetPanel\.svelte"/)
+	expect(molecule).toMatch(/isWide\(\)/)
+	// Each frame is one look: neither switches on the screen's width itself.
+	for (const path of [SHEET, POPUP]) expect(mediaBlocks(await css(path), /width/)).toEqual([])
 })
 
-test("on a phone every sheet is a bottom sheet rising from the bottom edge", async () => {
-	const phone = outsideMedia(await css())
+test("on a phone every modal panel is a bottom sheet rising from the bottom edge", async () => {
+	const phone = await css(SHEET)
 	const base = rules(phone, /^\s*dialog\s*$/)
 	expect(base).toMatch(/margin:\s*auto 0 0/)
 	expect(base).toMatch(/inline-size:\s*100%/)
@@ -72,39 +68,42 @@ test("on a phone every sheet is a bottom sheet rising from the bottom edge", asy
 	expect(rules(phone, /^\s*dialog\[open\]\s*$/)).toMatch(/sheet-rise/)
 })
 
-test("the sheet's motion stands down under reduced motion", async () => {
-	const reduced = mediaBlocks(await css(), /prefers-reduced-motion/).join("\n")
-	expect(reduced).toMatch(/dialog\[open\][^{]*\{[^}]*animation:\s*none/)
+test("the modal panel's motion stands down under reduced motion, in either frame", async () => {
+	for (const path of [SHEET, POPUP]) {
+		const reduced = mediaBlocks(await css(path), /prefers-reduced-motion/).join("\n")
+		expect(reduced).toMatch(/dialog\[open\][^{]*\{[^}]*animation:\s*none/)
+	}
 })
 
-test("the grab handle is a phone thing: hidden from 900px", async () => {
-	const wide = mediaBlocks(await css(), WIDE).join("\n")
-	expect(rules(wide, /\.grab/)).toMatch(/display:\s*none/)
+test("the grab handle is a phone thing: the sheet draws one, the dialog none", async () => {
+	expect(await readFile(SHEET, "utf8")).toMatch(/<span class="grab" aria-hidden="true"><\/span>/)
+	expect(await readFile(POPUP, "utf8")).not.toMatch(/class="grab"/)
 })
 
-test("from 900px a sheet is a centred dialog", async () => {
-	const wide = mediaBlocks(await css(), WIDE).join("\n")
-	expect(rules(wide, /^\s*dialog\s*$/)).toMatch(/margin:\s*auto/)
+test("from 900px a modal panel is a centred dialog", async () => {
+	expect(rules(await css(POPUP), /^\s*dialog\s*$/)).toMatch(/margin:\s*auto;/)
 })
 
-test("the sheet's styles take every value from tokens.css: no literal colour or length", async () => {
-	const sheet = (await css())
-		// A safe-area inset's fallback is a literal by necessity.
-		.replace(/env\([^)]*\)/g, "env()")
-		// Keyframe percentages, translate/scale percentages and viewport units are not tokens.
-		.replace(/\d+(?:\.\d+)?(?:%|dvh|dvw|vh|vw)/g, "")
-	expect(sheet).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
-	expect(sheet).not.toMatch(/\b(?:rgb|rgba|hsl|hsla|oklch|color-mix)\(/)
-	// Lengths outside the 900px query itself.
-	const lengths = sheet.replace(/\(min-width:\s*900px\)/g, "").match(/\d+(?:\.\d+)?(?:px|rem|em)\b/g)
-	expect(lengths).toBeNull()
-	expect(sheet).not.toMatch(/\b\d+ms\b|\bcubic-bezier\(/)
+test("the frames' styles take every value from tokens.css: no literal colour or length", async () => {
+	for (const path of [SHEET, POPUP]) {
+		const sheet = (await css(path))
+			// A safe-area inset's fallback is a literal by necessity.
+			.replace(/env\([^)]*\)/g, "env()")
+			// Keyframe percentages, translate/scale percentages and viewport units are not tokens.
+			.replace(/\d+(?:\.\d+)?(?:%|dvh|dvw|vh|vw)/g, "")
+		expect(sheet).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+		expect(sheet).not.toMatch(/\b(?:rgb|rgba|hsl|hsla|oklch|color-mix)\(/)
+		expect(sheet.match(/\d+(?:\.\d+)?(?:px|rem|em)\b/g)).toBeNull()
+		expect(sheet).not.toMatch(/\b\d+ms\b|\bcubic-bezier\(/)
+	}
 })
 
-test("the sheet has no side placement: the filter panel is the detail panel, not a second look", async () => {
-	const source = await readFile(SOURCE, "utf8")
-	expect(source).not.toMatch(ANY_SIDE)
-	expect(source).not.toMatch(/translateX\(100%\)/)
+test("the modal panel has no side placement: the filter panel is a side panel, not a second look", async () => {
+	for (const path of [SHEET, POPUP]) {
+		const source = await readFile(path, "utf8")
+		expect(source).not.toMatch(/data-placement/)
+		expect(source).not.toMatch(/translateX\(100%\)/)
+	}
 	const tokens = await readFile("src/styles/tokens.css", "utf8")
 	expect(tokens).not.toMatch(/--cc-sheet-side\b/)
 })

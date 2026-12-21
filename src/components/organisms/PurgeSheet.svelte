@@ -7,7 +7,7 @@
 
 	import { onMount } from "svelte"
 
-	import Sheet from "#components/molecules/Sheet.svelte"
+	import ModalPanel from "#components/molecules/ModalPanel.svelte"
 	import { displayDate } from "#lib/domain/date"
 	import { messageOf } from "#lib/i18n/error"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
@@ -128,7 +128,7 @@
 	})
 </script>
 
-<Sheet bind:this={sheet} heading={tr("settings.reset.purge")} held={busy} {onclose}>
+<ModalPanel bind:this={sheet} heading={tr("settings.reset.purge")} held={busy} {onclose}>
 	<div class="body">
 		<fieldset>
 			<legend>{tr("purge.older")}</legend>
@@ -187,7 +187,7 @@
 			</button>
 		{/if}
 	</div>
-</Sheet>
+</ModalPanel>
 
 <style>
 	.body {

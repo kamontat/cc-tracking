@@ -5,11 +5,13 @@ import { createRawSnippet, flushSync, mount, unmount } from "svelte"
 import { SvelteMap } from "svelte/reactivity"
 import { afterEach, expect, test } from "vitest"
 
-import DetailPanel from "#components/molecules/DetailPanel.svelte"
+import SidePanel from "#components/molecules/SidePanel.svelte"
 import { setLocale } from "#lib/i18n/index"
+import { phone } from "../../viewport"
 
 /**
- * The detail panel (RD-23): a column beside the list from 900px, a sheet with a backdrop below.
+ * The side panel (RD-23, DD-247): from 900px the docked column (`SideBarPanel`), below it a sheet
+ * with a backdrop (`SheetPanel`), swapped live at the breakpoint; the head is the molecule's own.
  * Layout is CSS, so these hold its markup and what each way out calls.
  */
 let mounted: ReturnType<typeof mount> | undefined
@@ -37,7 +39,7 @@ const raw = (html: string) => createRawSnippet(() => ({ render: () => html }))
 
 const show = (props: Partial<Props> = {}) => {
 	const calls: string[] = []
-	mounted = mount(DetailPanel, {
+	mounted = mount(SidePanel, {
 		target: document.body,
 		props: {
 			title: "KBank Visa",
@@ -90,12 +92,21 @@ test("no ‹ without onback; with it, a ‹ before the title that calls it", () 
 	expect(backs).toBe(1)
 })
 
-test("×, Escape and the backdrop each ask to close", () => {
+test("× and Escape ask to close; the column has no backdrop", () => {
 	const { calls } = show()
 	$('[data-action="close-panel"]')?.click()
 	document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+	expect(calls).toEqual(["close", "close"])
+	expect($(".detail-panel__backdrop")).toBeNull()
+})
+
+test("on a phone it is a sheet over a backdrop, whose click asks to close too", () => {
+	phone()
+	const { calls } = show()
+	expect($("aside.detail-panel .detail-panel__grab")).not.toBeNull()
 	$(".detail-panel__backdrop")?.click()
-	expect(calls).toEqual(["close", "close", "close"])
+	$('[data-action="close-panel"]')?.click()
+	expect(calls).toEqual(["close", "close"])
 })
 
 test("Escape is left to an open sheet or menu over the panel", () => {
@@ -111,7 +122,8 @@ test("Escape is left to an open sheet or menu over the panel", () => {
 	expect(calls).toEqual([])
 })
 
-test("a swipe down on the head closes it; a short one or a swipe up does not", () => {
+test("a swipe down on the sheet's head closes it; a short one or a swipe up does not", () => {
+	phone()
 	const { calls } = show()
 	const head = $(".detail-panel__head")
 	const swipe = (from: number, to: number) => {
@@ -176,7 +188,7 @@ test("a focused head control that goes (Edit, as its form opens) leaves focus in
 		["title", "KBank Visa"],
 		["actions", raw('<button type="button" data-action="edit">Edit</button>')],
 	])
-	mounted = mount(DetailPanel, {
+	mounted = mount(SidePanel, {
 		target: document.body,
 		props: {
 			get title() {
@@ -206,7 +218,7 @@ test("the close label follows a language switch", () => {
 
 test("a form opening slides the body in, ‹ back slides it out; the panel's first form does not", () => {
 	const values = new SvelteMap<string, boolean>([["form", false]])
-	mounted = mount(DetailPanel, {
+	mounted = mount(SidePanel, {
 		target: document.body,
 		props: {
 			title: "KBank Visa",
@@ -228,7 +240,7 @@ test("a form opening slides the body in, ‹ back slides it out; the panel's fir
 	expect(body()?.getAttribute("data-slide")).toBe("out")
 	if (mounted) unmount(mounted)
 	document.body.innerHTML = ""
-	mounted = mount(DetailPanel, {
+	mounted = mount(SidePanel, {
 		target: document.body,
 		props: { title: "New card", form: true, onclose: () => {}, children: raw("<p>body</p>") },
 	})
@@ -239,17 +251,22 @@ test("a form opening slides the body in, ‹ back slides it out; the panel's fir
 // A form stays in the sheet over the list: the sheet keeps its height, its rounded top and the
 // page behind it, rather than jumping to the full screen with no motion.
 test("a form keeps the phone's sheet at one height", async () => {
-	const style = (await readFile("src/components/molecules/DetailPanel.svelte", "utf8")).split("<style>")[1] ?? ""
+	const style = (await readFile("src/components/atoms/SheetPanel.svelte", "utf8")).split("<style>")[1] ?? ""
 	expect(style).not.toContain("data-full")
-	expect(style).not.toContain("100dvh")
+	// The side sheet keeps one height; only the modal dialog sizes itself to the screen.
+	const sheet = style.match(/\n\t\.detail-panel \{([^}]*)\}/)?.[1] ?? ""
+	expect(sheet).toMatch(/block-size:\s*var\(--cc-detail-sheet-height\)/)
+	expect(sheet).not.toContain("100dvh")
 	expect(style).toMatch(/\.detail-panel__body\[data-slide="in"\]\s*\{[^}]*animation:/)
 	expect(style).toMatch(/\.detail-panel__body\[data-slide="out"\]\s*\{[^}]*animation:/)
 })
 
 // A form's action held by an error (UI-23) must look held, as it does in a sheet.
-test("a disabled button in the panel is dimmed, as in a sheet", async () => {
-	const style = (await readFile("src/components/molecules/DetailPanel.svelte", "utf8")).split("<style>")[1] ?? ""
-	expect(style).toMatch(/:global\(button:disabled\)\s*\{[^}]*opacity:\s*0\.55/)
+test("a disabled button in the panel is dimmed, as in a sheet, in either frame", async () => {
+	for (const frame of ["SideBarPanel", "SheetPanel"]) {
+		const style = (await readFile(`src/components/atoms/${frame}.svelte`, "utf8")).split("<style>")[1] ?? ""
+		expect(style).toMatch(/\.detail-panel__body :global\(button:disabled\)[^{]*\{[^}]*opacity:\s*0\.55/)
+	}
 })
 
 // From 900px the column can be made wider or narrower, or take the screen's whole width (DD-245).
@@ -338,16 +355,31 @@ test("window controls are one group at the head's end: full width, then ×", () 
 	expect($(".detail-panel__actions")?.nextElementSibling).toBe(group)
 })
 
-test("the column's resize and full width are desktop only", async () => {
-	const style = (await readFile("src/components/molecules/DetailPanel.svelte", "utf8")).split("<style>")[1] ?? ""
-	const phone = style.split("@media (max-width: 899px)")[1] ?? ""
-	expect(phone).toMatch(
-		/\.detail-panel__resize,\s*\.detail-panel__bar button\.detail-panel__expand\[data-variant\]\s*\{[^}]*display:\s*none/,
-	)
+test("the column's resize and full width are desktop only: a phone's sheet has neither", () => {
+	phone()
+	show()
+	expect($("aside.detail-panel")).not.toBeNull()
+	expect($(".detail-panel__resize")).toBeNull()
+	expect($('[data-action="expand-panel"]')).toBeNull()
+	expect($('[data-action="close-panel"]')).not.toBeNull()
+	expect(panelWidth()).toBe("")
 })
 
-test("it leaves as it came: the panel and its backdrop each have a way out, even as the page drops it", async () => {
-	const source = await readFile("src/components/molecules/DetailPanel.svelte", "utf8")
-	expect(source).toMatch(/class="detail-panel__backdrop"\s+out:leaveBackdrop\|global/)
-	expect(source).toMatch(/<aside[^>]*out:leaveAside\|global/)
+test("it swaps its frame live as the screen crosses 900px, keeping its head and body", () => {
+	show({ detail: "12.3 · Kept in Krabi" })
+	expect($(".detail-panel__resize")).not.toBeNull()
+	phone()
+	flushSync()
+	expect($(".detail-panel__resize")).toBeNull()
+	expect($(".detail-panel__grab")).not.toBeNull()
+	expect($(".detail-panel__detail")?.textContent).toBe("12.3 · Kept in Krabi")
+	expect($(".detail-panel__body .body-content")).not.toBeNull()
+})
+
+test("it leaves as it came: each frame and the sheet's backdrop have a way out, even as the page drops it", async () => {
+	const bar = await readFile("src/components/atoms/SideBarPanel.svelte", "utf8")
+	expect(bar).toMatch(/<aside[^>]*out:leave\|global/)
+	const sheet = await readFile("src/components/atoms/SheetPanel.svelte", "utf8")
+	expect(sheet).toMatch(/class="detail-panel__backdrop"\s+out:leaveBackdrop\|global/)
+	expect(sheet).toMatch(/<aside[^>]*out:leaveSheet\|global/)
 })

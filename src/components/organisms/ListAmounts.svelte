@@ -12,7 +12,7 @@
 	import CardIdLabel from "#components/atoms/CardIdLabel.svelte"
 	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
-	import Sheet from "#components/molecules/Sheet.svelte"
+	import ModalPanel from "#components/molecules/ModalPanel.svelte"
 	import UsageChart from "#components/molecules/UsageChart.svelte"
 	import ListCardPicker from "#components/organisms/ListCardPicker.svelte"
 	import { datePassed, lineWarnings } from "#lib/domain/amount-warnings"
@@ -134,7 +134,7 @@
 	let typedNotes = $state<Record<string, string[]>>(untrack(() => ({ ...notes })))
 	let typedShops = $state<Record<string, string[]>>(untrack(() => ({ ...shopIds })))
 	let dateText = $state<string>(untrack(() => date))
-	let sheetRef = $state<ReturnType<typeof Sheet> | undefined>()
+	let sheetRef = $state<ReturnType<typeof ModalPanel> | undefined>()
 	let stepRoot = $state<HTMLElement | undefined>()
 
 	/** The keys of `next` whose value differs from `seen`. */
@@ -869,7 +869,7 @@
 </div>
 
 {#if sheet?.kind === "pick" || (sheetCard && sheetView)}
-	<Sheet
+	<ModalPanel
 		bind:this={sheetRef}
 		wide
 		heading={tr(sheet?.kind === "card" && !adding ? "purchaseList.edit.title" : "purchaseList.pick.title")}
@@ -885,7 +885,7 @@
 		{:else if sheetCard && sheetView}
 			{@render cardStep(sheetCard, sheetView)}
 		{/if}
-	</Sheet>
+	</ModalPanel>
 {/if}
 
 <style>

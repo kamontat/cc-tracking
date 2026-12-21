@@ -6,7 +6,7 @@
 
 	import { onMount } from "svelte"
 
-	import DetailPanel from "#components/molecules/DetailPanel.svelte"
+	import SidePanel from "#components/molecules/SidePanel.svelte"
 	import { dayMonth, monthName, parseDate } from "#lib/domain/date"
 	import { formatAmount, MINUS } from "#lib/domain/money"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
@@ -71,7 +71,7 @@
 </script>
 
 {#if id}
-	<DetailPanel title={head.title} detail={head.detail} onclose={() => panel.close()}>
+	<SidePanel title={head.title} detail={head.detail} onclose={() => panel.close()}>
 		<div class="trend-month">
 			{#if month}
 				<dl class="trend-month__figures">
@@ -128,7 +128,7 @@
 				<p class="trend-month__none">{tr("trends.panel.none")}</p>
 			{/if}
 		</div>
-	</DetailPanel>
+	</SidePanel>
 {/if}
 
 <style>

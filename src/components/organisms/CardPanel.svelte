@@ -10,10 +10,10 @@
 
 	import { onMount, untrack } from "svelte"
 
-	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import FeeSummary from "#components/molecules/FeeSummary.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
+	import SidePanel from "#components/molecules/SidePanel.svelte"
 	import CardForm from "#components/organisms/CardForm.svelte"
 	import CardHero from "#components/organisms/CardHero.svelte"
 	import CardStatements from "#components/organisms/CardStatements.svelte"
@@ -497,7 +497,7 @@
 
 {#if view && (ready || startupFailure)}
 	{@const current = view}
-	<DetailPanel
+	<SidePanel
 		title={head.title}
 		detail={head.detail}
 		lead={card && !form ? lead : undefined}
@@ -557,7 +557,7 @@
 				{/if}
 			{/key}
 		{/if}
-	</DetailPanel>
+	</SidePanel>
 {/if}
 
 {#snippet lead()}

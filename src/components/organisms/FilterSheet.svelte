@@ -5,13 +5,13 @@
 
 	import { onMount } from "svelte"
 
-	import DetailPanel from "#components/molecules/DetailPanel.svelte"
+	import SidePanel from "#components/molecules/SidePanel.svelte"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { SHEET_TABS } from "#lib/ui/sheet-tab"
 
 	/**
 	 * The frame every filter sheet shares (Cards, the ledger, the Lists view):
-	 * the detail panel (`DetailPanel`, the record panels' look: a column beside the list from 900px,
+	 * the detail panel (`SidePanel`, the record panels' look: a column beside the list from 900px,
 	 * a sheet over it on a phone) under `heading`, then tabs (DD-194) for *Filter*, *Sort* and *Group* over their
 	 * panels (`filterPart`, `sortPart`, `groupPart`; a part left out has no tab), then *Clear all* and the apply
 	 * button, which reads `label` and is disabled while the draft would show nothing. It opens on
@@ -102,7 +102,7 @@
 	)
 </script>
 
-<DetailPanel title={heading} {onclose} size="sm">
+<SidePanel title={heading} {onclose} size="sm">
 	{#if tabs.length > 1}
 		<div class="filter-tabs" role="tablist" aria-label={heading} bind:this={list}>
 			{#each tabs as name (name)}
@@ -139,4 +139,4 @@
 		<button type="button" data-variant="quiet" data-action="clear" onclick={onclear}>{tr("tx.filter.clear")}</button>
 		<button type="button" data-action="apply" disabled={shown === 0} onclick={onapply}>{label}</button>
 	</div>
-</DetailPanel>
+</SidePanel>

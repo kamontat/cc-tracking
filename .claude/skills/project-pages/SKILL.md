@@ -47,14 +47,17 @@ that renders the reader's data in the browser (PRD DD-172):
 
 ```astro
 ---
-import ListNewPage from "#components/organisms/ListNewPage.svelte"
+import PageTabs from "#components/molecules/PageTabs.astro"
+import CardsPage from "#components/organisms/CardsPage.svelte"
 import AppLayout from "#layouts/AppLayout.astro"
+import { CARDS_TABS } from "#lib/ui/page-tabs"
 ---
 
-<!-- A new purchase list, a full page under the Lists tab (RD-26): the builder, empty or holding the address's `cards`; the list is the reader's data, so the page is an island. -->
-<AppLayout title="New purchase list" titleKey="title.listNew" tab="transactions" mainClass="page--narrow">
+<!-- Cards, its first tab (RD-22): the title and the Cards · Limits tabs are the same for every reader; the cards are the reader's data, so they are an island. -->
+<AppLayout title="Cards" titleKey="title.cards" tab="cards">
 	<Fragment slot="main">
-		<ListNewPage client:load />
+		<PageTabs title="cards.title" label="cards.tabs" tabs={CARDS_TABS} current="/cards" />
+		<CardsPage client:load />
 	</Fragment>
 </AppLayout>
 ```

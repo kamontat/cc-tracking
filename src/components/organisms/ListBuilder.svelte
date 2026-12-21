@@ -13,10 +13,10 @@
 	import { onMount, tick, untrack } from "svelte"
 
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
-	import DetailPanel from "#components/molecules/DetailPanel.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
+	import ModalPanel from "#components/molecules/ModalPanel.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
-	import Sheet from "#components/molecules/Sheet.svelte"
+	import SidePanel from "#components/molecules/SidePanel.svelte"
 	import ListAmounts from "#components/organisms/ListAmounts.svelte"
 	import ListElsewhere from "#components/organisms/ListElsewhere.svelte"
 	import { displayDate, headerDate, isValidDate, today } from "#lib/domain/date"
@@ -37,7 +37,7 @@
 
 	/**
 	 * Writing a purchase list in its panel (DD-221, DD-246): the builder is a form in the list's
-	 * `DetailPanel` (`lg`), its head the list's title over its date and count, with a draft's ⋯. The
+	 * `SidePanel` (`lg`), its head the list's title over its date and count, with a draft's ⋯. The
 	 * body is the cards and their amounts, the share block (Copy text, Save image: the list's
 	 * table, built from what is typed now) and the bar with _Save as draft_ (amounts optional,
 	 * DD-187) and _Mark as sent_. Saving on a day that already has a list of the same kind asks first
@@ -579,7 +579,7 @@
 
 {#snippet mergeAsk()}
 	{#if asking}
-		<Sheet heading={askHeading} onclose={() => (asking = null)}>
+		<ModalPanel heading={askHeading} onclose={() => (asking = null)}>
 			<div class="merge-ask" data-merge-ask bind:this={askRoot}>
 				<p>{askText}</p>
 				<ul class="row-panel merge-lists">
@@ -601,7 +601,7 @@
 					{tr("purchaseList.keepSeparate")}
 				</button>
 			</div>
-		</Sheet>
+		</ModalPanel>
 	{/if}
 {/snippet}
 
@@ -636,7 +636,7 @@
 	<MoreMenu items={menuItems} />
 {/snippet}
 
-<DetailPanel
+<SidePanel
 	title={tr(editingId || mode === "draft" ? "purchaseList.draft" : "purchaseList.new")}
 	detail={data && amounts && view === "amounts"
 		? subtitle(entryCount(amounts.cards.map((card) => card.id)), date)
@@ -682,7 +682,7 @@
 	{:else}
 		<ErrorBanner message={error} retryLabel={tr("common.reload")} onretry={onRetry} />
 	{/if}
-</DetailPanel>
+</SidePanel>
 
 <style>
 	/* Copy text and Save image, what they did, and the hint, above the total and Mark as sent. */

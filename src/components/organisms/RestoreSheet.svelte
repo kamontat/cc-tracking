@@ -9,7 +9,7 @@
 
 	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
-	import Sheet from "#components/molecules/Sheet.svelte"
+	import ModalPanel from "#components/molecules/ModalPanel.svelte"
 	import MergePreview from "#components/organisms/MergePreview.svelte"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { linkSavedLists } from "#lib/storage/link-saved-lists"
@@ -258,7 +258,7 @@
 	{/if}
 {/snippet}
 
-<Sheet bind:this={sheet} heading={tr("backup.restore.title")} held={busy} {onclose}>
+<ModalPanel bind:this={sheet} heading={tr("backup.restore.title")} held={busy} {onclose}>
 	{#if failure !== null}
 		<p role="alert">{failureText}</p>
 	{/if}
@@ -415,7 +415,7 @@
 			</button>
 		</div>
 	{/if}
-</Sheet>
+</ModalPanel>
 
 <style>
 	.step {

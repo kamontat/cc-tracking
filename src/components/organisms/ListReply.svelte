@@ -8,7 +8,7 @@
 	import CardIdLabel from "#components/atoms/CardIdLabel.svelte"
 	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
-	import Sheet from "#components/molecules/Sheet.svelte"
+	import ModalPanel from "#components/molecules/ModalPanel.svelte"
 	import { shopName } from "#lib/domain/annual-fee"
 	import { addDays, headerDate } from "#lib/domain/date"
 	import { lineAmount, withNote } from "#lib/domain/list-entry"
@@ -96,7 +96,7 @@
 		})
 	})
 
-	let sheetRef = $state<ReturnType<typeof Sheet> | undefined>()
+	let sheetRef = $state<ReturnType<typeof ModalPanel> | undefined>()
 	let stepRoot = $state<HTMLElement | undefined>()
 
 	/** The real amount in satang; null when it is blank or not money. */
@@ -558,7 +558,7 @@
 </div>
 
 {#if sheetView}
-	<Sheet bind:this={sheetRef} heading={panelLabel(sheetView.cardId)} onclose={() => onsheet(null)}>
+	<ModalPanel bind:this={sheetRef} heading={panelLabel(sheetView.cardId)} onclose={() => onsheet(null)}>
 		{#snippet lead()}
 			<span class="mini" data-g={groupColor(sheetView.card, groups) ?? undefined} aria-hidden="true"
 				>{sheetView.card?.last4 ?? ""}</span
@@ -570,7 +570,7 @@
 			{/if}
 		{/snippet}
 		{@render cardStep(sheetView)}
-	</Sheet>
+	</ModalPanel>
 {/if}
 
 <style>
