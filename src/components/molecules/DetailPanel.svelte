@@ -444,7 +444,7 @@
 			inset-inline-start: auto;
 			inset-inline-end: var(--cc-detail-column-end);
 			z-index: 2;
-			inline-size: var(--cc-detail-panel);
+			inline-size: min(var(--cc-detail-panel), var(--cc-detail-panel-max));
 			block-size: auto;
 			background: var(--cc-surface);
 			border: var(--cc-border-width) solid var(--cc-border);

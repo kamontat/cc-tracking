@@ -5,16 +5,15 @@
  * page leaves for it (`app.css`) follow it; with none saved, `tokens.css` decides (25rem).
  */
 
-/** In CSS pixels: the least width, the width when none is saved, one arrow key's step, and the
- * room the column always leaves the list beside it. */
-export const DETAIL_WIDTH = { min: 320, fallback: 400, step: 32, listRoom: 480 } as const
+/** In CSS pixels: the least width, the width when none is saved, and one arrow key's step. */
+export const DETAIL_WIDTH = { min: 320, fallback: 400, step: 32 } as const
 
 const WIDTH_KEY = "cc:detail-width"
 const EXPANDED_KEY = "cc:detail-expanded"
 const PROPERTY = "--cc-detail-panel"
 
-/** The widest the column may be on a screen `viewport` pixels wide. */
-export const maxDetailWidth = (viewport: number): number => Math.max(DETAIL_WIDTH.min, viewport - DETAIL_WIDTH.listRoom)
+/** The widest the column may be on a screen `viewport` pixels wide: half of it. */
+export const maxDetailWidth = (viewport: number): number => Math.max(DETAIL_WIDTH.min, viewport / 2)
 
 export const clampDetailWidth = (width: number, viewport: number): number =>
 	Math.round(Math.min(Math.max(width, DETAIL_WIDTH.min), maxDetailWidth(viewport)))

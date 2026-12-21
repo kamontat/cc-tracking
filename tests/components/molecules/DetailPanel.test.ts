@@ -310,6 +310,8 @@ test("the column's resize and full width are desktop only; full width spans the 
 	expect(phone).toMatch(
 		/\.detail-panel__resize,\s*\.detail-panel__bar button\.detail-panel__expand\[data-variant\]\s*\{[^}]*display:\s*none/,
 	)
+	// A saved width never takes the column past half the screen (DD-243).
+	expect(desktop).toMatch(/inline-size:\s*min\(var\(--cc-detail-panel\),\s*var\(--cc-detail-panel-max\)\)/)
 	expect(desktop).toMatch(
 		/\.detail-panel\[data-expanded\]\s*\{[^}]*inset-inline-start:\s*var\(--cc-detail-column-end\)/,
 	)

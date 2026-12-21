@@ -1657,7 +1657,11 @@ a:any-link:hover {
 
 @media (min-width: 900px) {
 	.page:has(.panel-layout[data-panel]) {
-		padding-inline-end: calc(var(--cc-space-4) + var(--cc-detail-panel) + var(--cc-space-5));
+		padding-inline-end: calc(
+			var(--cc-space-4) +
+			min(var(--cc-detail-panel), var(--cc-detail-panel-max)) +
+			var(--cc-space-5)
+		);
 	}
 }
 

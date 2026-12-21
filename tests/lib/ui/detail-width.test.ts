@@ -23,10 +23,10 @@ test("a saved width is remembered and stamped on the page for the column and the
 	expect(root()).toBe("520px")
 })
 
-test("a width keeps between the least and what leaves the list its room", () => {
+test("a width keeps between the least and half the screen", () => {
 	expect(clampDetailWidth(100, 1440)).toBe(DETAIL_WIDTH.min)
 	expect(clampDetailWidth(5000, 1440)).toBe(maxDetailWidth(1440))
-	expect(maxDetailWidth(1440)).toBe(1440 - DETAIL_WIDTH.listRoom)
+	expect(maxDetailWidth(1440)).toBe(720)
 	// A narrow screen still lets the column be its least.
 	expect(maxDetailWidth(600)).toBe(DETAIL_WIDTH.min)
 })

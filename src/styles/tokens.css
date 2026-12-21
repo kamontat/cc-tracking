@@ -153,6 +153,8 @@
 	/* The detail panel (RD-23): its column beside the list from 900px, and how much of the
 	   screen's height its sheet takes below that. */
 	--cc-detail-panel: 25rem;
+	/* The widest the column may be, whatever width the reader saved (DD-243): half the screen. */
+	--cc-detail-panel-max: 50vw;
 	--cc-detail-sheet-height: 92dvh;
 
 	/* From 900px a page's bottom padding: its own margin, past a home indicator. */

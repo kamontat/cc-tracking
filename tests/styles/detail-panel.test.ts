@@ -90,14 +90,16 @@ test("from 900px the panel is fixed to the screen: under the header, above the p
 	expect(column.get("bottom")).toBe("var(--cc-page-foot)")
 	expect(column.get("inset-inline-start")).toBe("auto")
 	expect(column.get("inset-inline-end")).toBe("var(--cc-detail-column-end)")
-	expect(column.get("inline-size")).toBe("var(--cc-detail-panel)")
+	expect(column.get("inline-size")).toBe("min(var(--cc-detail-panel), var(--cc-detail-panel-max))")
 	expect(column.get("block-size")).toBe("auto")
 	expect(column.has("max-block-size")).toBe(false)
 })
 
 test("from 900px the page makes room on its end side for the open panel, tabs and list alike", () => {
 	const room = rule(wide(app), ".page:has(.panel-layout[data-panel])")
-	expect(room.get("padding-inline-end")).toBe("calc(var(--cc-space-4) + var(--cc-detail-panel) + var(--cc-space-5))")
+	expect(room.get("padding-inline-end")?.replace(/\s+/g, " ").replace("( ", "(").replace(" )", ")")).toBe(
+		"calc(var(--cc-space-4) + min(var(--cc-detail-panel), var(--cc-detail-panel-max)) + var(--cc-space-5))",
+	)
 	// The panel is out of the flow, so the list keeps one column.
 	expect(app).not.toMatch(
 		/\.panel-layout\[data-panel\]\s*\{\s*grid-template-columns: minmax\(0, 1fr\) var\(--cc-detail-panel\)/,
