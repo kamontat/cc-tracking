@@ -31,10 +31,10 @@
 	 * segmented control of every stored location, A to Z by shown name; the limit group,
 	 * `name (holder) · limit`, required, or with none stored a note to add one from Limits; the cardholder, the group's account holder or a supplementary card
 	 * with its own holder), *Billing cycle* (the kind, then the close day beside *due days after
-	 * close* or *due on day*), *Annual fee* (DD-237: a switch, then the fee beside its bill month and
-	 * the card's shops (DD-238: a name per row, added and removed), then the conditions that waive
-	 * it, each counting times or baht, optionally at one of those shops, *Needs* all or any once two
-	 * are on)
+	 * close* or *due on day*), *Annual fee* (DD-237: a switch, then the fee beside its bill month, the
+	 * conditions that waive it, each counting times or baht, optionally at one of the card's shops,
+	 * *Needs* all or any once two are on, then the shops themselves (DD-238), folded under a summary
+	 * of their names: one panel, a name per row with its remove, and the add row last)
 	 * and *Comment*; then the submit. Archive and Delete live on the card
 	 * panel's More menu, not here.
 	 *
@@ -170,6 +170,15 @@
 		clearAll("shopName")
 	}
 
+	/** Whether the shop list is unfolded; folded at first, its names shown on its summary. */
+	let shopsOpen = $state(false)
+	const shopNames = $derived(
+		draft.fee.shops
+			.map((shop) => shop.name.trim())
+			.filter(Boolean)
+			.join(", "),
+	)
+
 	const picked = (event: Event) => (event.currentTarget as HTMLSelectElement).value
 
 	const ticked = (event: Event) => (event.currentTarget as HTMLInputElement).checked
@@ -185,6 +194,7 @@
 		const read = readCardDraft(draft, card, groups, locations)
 		if (!read.ok) {
 			errors = read.errors
+			if (Object.keys(errors).some((field) => field.startsWith("shopName"))) shopsOpen = true
 			void tick().then(() => showFirstError(form))
 			return
 		}
@@ -472,53 +482,6 @@
 					</label>
 				</div>
 
-				<fieldset class="shops">
-					<legend>{tr("form.fee.shops")}</legend>
-					<p class="hint">{tr("form.fee.shopsHint")}</p>
-					{#if draft.fee.shops.length > 0}
-						<ol class="shop-list">
-							{#each draft.fee.shops as shop, index (shop.id)}
-								{@const n = index + 1}
-								<li data-shop={shop.id}>
-									<div row class="shop-row">
-										<input
-											name="shopName"
-											type="text"
-											aria-label={tr("form.fee.shopName", { n })}
-											value={shop.name}
-											autocomplete="off"
-											oninput={(event) => {
-												shop.name = (event.currentTarget as HTMLInputElement).value
-												clear(`shopName.${index}`)
-											}}
-											{...invalid(`shopName.${index}`)}>
-										<button
-											type="button"
-											data-variant="quiet"
-											data-action="remove-shop"
-											aria-label={tr("form.fee.shopRemove", { n })}
-											onclick={() => removeShop(index)}>
-											<SvgIcon name="close" />
-										</button>
-									</div>
-									{@render problem(`shopName.${index}`)}
-								</li>
-							{/each}
-						</ol>
-					{/if}
-					<button
-						type="button"
-						class="add-rule"
-						data-variant="quiet"
-						data-action="add-shop"
-						onclick={() => {
-							draft.fee.shops = [...draft.fee.shops, blankShop()]
-						}}>
-						<SvgIcon name="plus" />
-						{tr("form.fee.shopAdd")}
-					</button>
-				</fieldset>
-
 				<fieldset class="waive">
 					<legend>{tr("form.fee.waive")}</legend>
 					{#if draft.fee.rules.length === 0}
@@ -640,6 +603,60 @@
 						</div>
 					</fieldset>
 				{/if}
+
+				<details class="shops" bind:open={shopsOpen}>
+					<summary>
+						<span class="shops-title">{tr("form.fee.shops")}</span>
+						<span class="shops-names">{shopNames || tr("form.fee.shopsNone")}</span>
+						<span class="shops-chev"><SvgIcon name="chevron" /></span>
+					</summary>
+					<p class="hint">{tr("form.fee.shopsHint")}</p>
+					<div class="shop-panel">
+						{#if draft.fee.shops.length > 0}
+							<ol class="shop-list">
+								{#each draft.fee.shops as shop, index (shop.id)}
+									{@const n = index + 1}
+									<li data-shop={shop.id}>
+										<div row class="shop-row">
+											<input
+												name="shopName"
+												type="text"
+												aria-label={tr("form.fee.shopName", { n })}
+												value={shop.name}
+												autocomplete="off"
+												oninput={(event) => {
+													shop.name = (event.currentTarget as HTMLInputElement).value
+													clear(`shopName.${index}`)
+												}}
+												{...invalid(`shopName.${index}`)}>
+											<button
+												type="button"
+												class="remove-shop"
+												data-variant="quiet"
+												data-action="remove-shop"
+												aria-label={tr("form.fee.shopRemove", { n })}
+												onclick={() => removeShop(index)}>
+												<SvgIcon name="close" />
+											</button>
+										</div>
+										{@render problem(`shopName.${index}`)}
+									</li>
+								{/each}
+							</ol>
+						{/if}
+						<button
+							type="button"
+							class="add-shop"
+							data-variant="quiet"
+							data-action="add-shop"
+							onclick={() => {
+								draft.fee.shops = [...draft.fee.shops, blankShop()]
+							}}>
+							<SvgIcon name="plus" />
+							{tr("form.fee.shopAdd")}
+						</button>
+					</div>
+				</details>
 			{/if}
 		</article>
 	</section>
@@ -956,11 +973,72 @@
 		padding-block: var(--cc-space-1);
 	}
 
-	/* The shop list: one name per row with its remove button beside it. */
-	.card-form .shop-list {
+	/* The shops: folded under a summary (its title, the names, a chevron), unfolding the hint and
+	   one panel of rows like the conditions', a name per row with its remove, the add row last. */
+	.card-form details.shops {
 		display: flex;
 		flex-direction: column;
 		gap: var(--cc-space-2);
+	}
+
+	.card-form .shops > summary {
+		display: flex;
+		align-items: center;
+		gap: var(--cc-space-2);
+		padding: var(--cc-space-2) var(--cc-space-3);
+		font-size: var(--cc-text-sm);
+		list-style: none;
+		cursor: pointer;
+		background: var(--cc-surface-sunken);
+		border-radius: var(--cc-radius-sm);
+	}
+
+	.card-form .shops > summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.card-form .shops-title {
+		font-weight: 600;
+		color: var(--cc-text);
+	}
+
+	.card-form .shops-names {
+		flex: 1;
+		min-inline-size: 0;
+		overflow: hidden;
+		color: var(--cc-text-muted);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.card-form .shops-chev {
+		display: grid;
+		place-items: center;
+		color: var(--cc-text-muted);
+		transition: rotate var(--cc-row-motion) var(--cc-sheet-ease);
+	}
+
+	.card-form .shops[open] .shops-chev {
+		rotate: 0.5turn;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.card-form .shops-chev {
+			transition: none;
+		}
+	}
+
+	.card-form .shop-panel {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		border: var(--cc-border-width) solid var(--cc-border);
+		border-radius: var(--cc-radius-sm);
+	}
+
+	.card-form .shop-list {
+		display: flex;
+		flex-direction: column;
 		padding: 0;
 		margin: 0;
 		list-style: none;
@@ -969,25 +1047,85 @@
 	.card-form .shop-list > li {
 		display: flex;
 		flex-direction: column;
-		gap: var(--cc-space-1);
+		padding: var(--cc-space-1) var(--cc-space-1) var(--cc-space-1) var(--cc-space-3);
+		border-bottom: var(--cc-border-width) solid var(--cc-border);
+	}
+
+	.card-form .shop-list > li:has([data-invalid]) {
+		padding-bottom: var(--cc-space-2);
+		background: var(--cc-danger-surface);
 	}
 
 	.card-form .shop-row {
 		flex-direction: row;
 		align-items: center;
-		gap: var(--cc-space-2);
+		gap: var(--cc-space-1);
 	}
 
+	/* The name types straight into its row: no box of its own, the row's ring when focused. */
 	.card-form .shop-row > input {
 		flex: 1;
-		min-inline-size: 0;
+		padding-inline: 0;
+		padding-block: var(--cc-space-2);
+		background: transparent;
+		border: 0;
+		border-radius: 0;
 	}
 
-	.card-form .shop-row > button {
-		padding-block: var(--cc-space-1);
+	.card-form .shop-row > input:focus {
+		outline: none;
 	}
 
-	.card-form .shop-row :global(.icon) {
+	.card-form .shop-list > li:focus-within {
+		box-shadow: var(--cc-focus-ring-inset);
+	}
+
+	.card-form .shop-row > .remove-shop {
+		display: grid;
+		flex: none;
+		place-items: center;
+		inline-size: var(--cc-control-size);
+		block-size: var(--cc-control-size);
+		align-self: center;
+		padding: 0;
+		color: var(--cc-text-muted);
+		background: transparent;
+		border: 0;
+	}
+
+	.card-form .shop-row > .remove-shop:hover {
+		color: var(--cc-text);
+		background: var(--cc-surface-sunken);
+	}
+
+	.card-form .shop-panel > .add-shop {
+		display: flex;
+		align-items: center;
+		align-self: stretch;
+		gap: var(--cc-space-1);
+		padding: var(--cc-space-3);
+		color: var(--cc-accent);
+		background: var(--cc-surface-sunken);
+		border: 0;
+		border-radius: 0;
+	}
+
+	.card-form .shop-panel > .add-shop:hover {
+		background: var(--cc-border);
+	}
+
+	/* With no shops yet, the add row is the whole panel, on the panel's own ground. */
+	.card-form .shop-panel > .add-shop:only-child {
+		background: transparent;
+	}
+
+	.card-form .shop-panel > .add-shop:only-child:hover {
+		background: var(--cc-surface-sunken);
+	}
+
+	.card-form .shops-chev :global(.icon),
+	.card-form .shop-row :global(.icon),
+	.card-form .add-shop :global(.icon) {
 		inline-size: var(--cc-icon-size-sm);
 		block-size: var(--cc-icon-size-sm);
 	}

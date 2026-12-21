@@ -794,6 +794,32 @@ describe("the annual fee section (DD-237)", () => {
 		expect(saves[0]?.annualFee?.waive?.rules).toEqual([{ goal: "times", target: 3 }])
 	})
 
+	test("Shops come after the conditions, folded under a summary of their names (DD-238)", async () => {
+		await ready()
+		const shops = $<HTMLDetailsElement>("details.shops")
+		const waive = $("fieldset.waive")
+		if (!shops || !waive) throw new Error("no shops or conditions")
+		expect(waive.compareDocumentPosition(shops) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+		expect(shops.open).toBe(false)
+		const names = () => shops.querySelector(".shops-names")?.textContent?.trim()
+		expect(shops.querySelector(".shops-title")?.textContent?.trim()).toBe("Shops")
+		expect(names()).toBe("None yet")
+		await addShop("Shell")
+		await addShop(" Central ")
+		expect(names()).toBe("Shell, Central")
+		expect(shops.querySelector(".shop-panel > [data-action='add-shop']")).not.toBeNull()
+	})
+
+	test("a save refused for a shop's name unfolds the shops", async () => {
+		await ready()
+		const shops = $<HTMLDetailsElement>("details.shops")
+		await press('[data-action="add-shop"]')
+		if (shops) shops.open = false
+		await settle()
+		await submit()
+		expect(shops?.open).toBe(true)
+	})
+
 	test("a blank or repeated shop name is named on that shop", async () => {
 		const { saves } = await ready()
 		await addShop("Shell")
