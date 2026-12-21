@@ -4,6 +4,20 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-22: Shorter headings in What's new
+
+### Improvements
+
+- Each update in _What's new_ has a short heading again, about two lines, naming the day's main
+  changes instead of listing every one. Six long headings were rewritten.
+
+### Technical
+
+- `tests/changelog.test.ts` caps each heading's summary at 140 characters after the date; Thai
+  vowel and tone marks don't count.
+- The `project-changelog` skill now rewrites a same-day entry's title around its main themes
+  instead of appending `, and <change>` to it.
+
 ## 2026-12-21: Forms check as you type, cards track their annual fee, and the side panel docks, resizes and holds the filter and lists
 
 ### BREAKING CHANGES
