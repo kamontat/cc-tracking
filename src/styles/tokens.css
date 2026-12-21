@@ -58,8 +58,10 @@
 	   and its muted line are shorter than the control, so they add nothing. */
 	--cc-sub-header-height: calc(var(--cc-icon-size) + 4 * var(--cc-space-2));
 
-	/* The narrowest a More menu's list gets, so its buttons read as a list, not chips. */
-	--cc-menu-min: 12rem;
+	/* The narrowest a More menu gets, so its rows read as a menu, not chips, and the widest, past
+	   which a long label or its question wraps. */
+	--cc-menu-min: 14rem;
+	--cc-menu-max: 20rem;
 
 	/* How much of the group's ink tints the card hero's bar track. */
 	--cc-hero-track: 18%;

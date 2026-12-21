@@ -133,14 +133,17 @@ test("an unknown card opens nothing, and its key leaves the address", async () =
 	expect(history.now()).toBe("/cards?q=a")
 })
 
-test("the head names the card: its chip, title, id and place, Edit and More", async () => {
+test("the head names the card: its chip, title, id and place, and More, which holds Edit", async () => {
 	await show(await stocked())
 	const head = $(".detail-panel__head")
 	expect(text(head?.querySelector(".mini"))).toBe("4821")
 	expect(title()).toBe("KBank Visa · RI (4821)")
 	expect(text(head?.querySelector(".detail-panel__detail"))).toBe("12.3 · Kept in Krabi")
-	expect(head?.querySelector('button[data-action="edit"]')).not.toBeNull()
+	expect(head?.querySelector('.detail-panel__actions > button[data-action="edit"]')).toBeNull()
 	expect(head?.querySelector("button.more")).not.toBeNull()
+	const items = [...(head?.querySelectorAll(".more-menu button") ?? [])]
+	expect(items.map((el) => el.getAttribute("data-action"))).toEqual(["edit", "archive", "delete"])
+	expect(text(items[0])).toBe("Edit card")
 	expect(head?.querySelector('[data-action="panel-back"]')).toBeNull()
 })
 
@@ -191,10 +194,16 @@ test("a card whose limit group isn't stored is invalid data: no note about it, a
 	expect([...(actions?.children ?? [])].map((el) => el.getAttribute("data-action"))).toEqual(["pay"])
 })
 
+/** Opens the head's ⋯ and picks *Edit card*. */
+const openEdit = async () => {
+	await press(".detail-panel__head button.more")
+	await press('.detail-panel__head .more-menu [data-action="edit"]')
+}
+
 test("Edit turns the panel into the card form; saving returns to the card", async () => {
 	const repo = await stocked()
 	const { history, changes } = await show(repo)
-	await press('.detail-panel__head [data-action="edit"]')
+	await openEdit()
 	expect(title()).toBe("Edit card")
 	expect(history.now()).toBe("/cards?card=12.3")
 	expect($(".detail-panel form.card-form")).not.toBeNull()
@@ -209,17 +218,17 @@ test("Edit turns the panel into the card form; saving returns to the card", asyn
 
 test("‹ and Cancel leave the card form for the card", async () => {
 	await show(await stocked())
-	await press('.detail-panel__head [data-action="edit"]')
+	await openEdit()
 	await press('.detail-panel__head [data-action="panel-back"]')
 	expect($(".detail-panel .card-hero")).not.toBeNull()
-	await press('.detail-panel__head [data-action="edit"]')
+	await openEdit()
 	await press('.detail-panel form [data-action="cancel"]')
 	expect($(".detail-panel .card-hero")).not.toBeNull()
 })
 
 test("a changed form asks before × drops it, and stays when told no", async () => {
 	const { asked } = await show(await stocked(), "/cards?card=12.3", false)
-	await press('.detail-panel__head [data-action="edit"]')
+	await openEdit()
 	await type("name", "Something else")
 	await press('.detail-panel__head [data-action="close-panel"]')
 	expect(asked()).toBe(1)

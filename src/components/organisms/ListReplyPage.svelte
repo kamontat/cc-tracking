@@ -164,6 +164,7 @@
 						{
 							action: "merge",
 							label: others === 1 ? t("row.merge.one") : t("row.merge.many", { count: others }),
+							icon: "merge",
 							onselect: () =>
 								void leaveAfter(
 									(store) => mergeSameDayLists(store, listId),
@@ -177,6 +178,7 @@
 			{
 				action: "duplicate",
 				label: t("row.duplicate"),
+				icon: "copy",
 				onselect: () =>
 					void leaveAfter(
 						async (store) => {
@@ -190,6 +192,7 @@
 			{
 				action: "to-draft",
 				label: t("row.toDraft"),
+				icon: "undo",
 				onselect: () =>
 					void leaveAfter(
 						(store) => moveListToDraft(store, listId),
@@ -200,6 +203,7 @@
 			{
 				action: "cancel-list",
 				label: t("reply.cancel"),
+				icon: "cancel",
 				variant: "danger",
 				ask: t("row.cancelListAsk"),
 				// Deletes the waiting list (DD-74), so it stops holding room; nothing was bought.

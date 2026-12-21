@@ -498,16 +498,18 @@
 						{
 							action: "merge",
 							label: others === 1 ? t("row.merge.one") : t("row.merge.many", { count: others }),
+							icon: "merge",
 							onselect: () => void mergeStored(),
 						},
 					]
 				: []
 		return [
-			{ action: "duplicate", label: t("row.duplicate"), onselect: () => void duplicate() },
+			{ action: "duplicate", label: t("row.duplicate"), icon: "copy", onselect: () => void duplicate() },
 			...merge,
 			{
 				action: "delete-draft",
 				label: t("purchaseList.deleteDraft"),
+				icon: "trash",
 				variant: "danger",
 				ask: t("row.deleteDraftAsk"),
 				onselect: () => void deleteDraft(),

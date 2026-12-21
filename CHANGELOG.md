@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-21: Card form mistakes show on the field that is wrong, the limit group form does too, cards track their annual fee, restoring a copy shows what Merge changes, and every form checks what you type as you type it, and a card's shops keep their purchases when renamed and its annual fee can be logged as a purchase, and the filter opens as the same side panel as a card
+## 2026-12-21: Card form mistakes show on the field that is wrong, the limit group form does too, cards track their annual fee, restoring a copy shows what Merge changes, and every form checks what you type as you type it, and a card's shops keep their purchases when renamed and its annual fee can be logged as a purchase, and the filter opens as the same side panel as a card, and the ⋯ menu is a tidy list that holds _Edit card_
 
 ### BREAKING CHANGES
 
@@ -159,6 +159,21 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
   </details>
 
+- Every ⋯ menu (on a card, on a purchase list and on the list pages) is now a plain list: each
+  choice is one row with an icon, and the row under your pointer or keyboard lights up. Choices
+  that delete or cancel sit in red under a line, after the others. When one asks again, the
+  menu shows the question with a warning sign, then _Keep_ and _Delete_.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![A card open beside Cards with its ⋯ menu showing Edit card, Archive card and, under a line, Delete card in red](docs/changelog/2026-12-21/more-menu-en.png)
+
+  </details>
+
+- A card's _Edit_ button moved into its ⋯ menu as _Edit card_, the first row, so the top of the
+  card panel holds just the card's name, ⋯ and ×.
+
 ### Decisions
 
 - A save that fails for another reason, not because of a field, still shows above the form,
@@ -199,6 +214,10 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   before it drops changes in a form, and opening a card or list closes the filter and forgets the
   choices you had not applied. We chose one look for both panels over a separate filter panel,
   so the screen never shows two sidebars that look different.
+
+- The ⋯ menu became a plain list after three mock-ups were compared. The other two were turned
+  down: a line under each choice saying what it does (a wider, taller menu), and a sheet that
+  rises from the bottom on phones (two layouts to keep in step).
 
 ### Technical
 
@@ -272,6 +291,14 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - New `SidePanels` (`#lib/ui/side-panels.svelte`) on the Cards, Transactions, Lists, Limits,
   _Owed_ and _Trends_ pages: one side panel at a time, and `.panel-layout[data-panel]` set while
   the filter is open, so the page narrows beside it. PRD DD-107 and DD-194 updated.
+
+- `MoreMenu` (DD-244) draws flat `button.item` rows with a `SvgIcon` each, safe rows first and
+  `danger` rows after an `hr`; the question gets the `alert` icon and _Keep_ comes before
+  _Delete_. `MoreItem.icon` is now required. New icons in `icon-paths.ts`: `edit`, `archive`,
+  `unarchive`, `trash`, `merge`, `undo`, `cancel`. `--cc-menu-min` is 14rem and
+  `--cc-menu-max` (20rem) is new.
+- `CardPanel` drops its head _Edit_ button; `edit` is the first `MoreItem` and `onMenu` opens
+  the card form for it. PRD FR-05, DD-196 and DD-244 updated.
 
 ## 2026-12-20: Dependencies and tools upgraded
 
