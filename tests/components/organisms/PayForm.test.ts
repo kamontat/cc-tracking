@@ -155,9 +155,9 @@ const problemOf = (name: string) => {
 	return id ? document.getElementById(id) : null
 }
 
-test("the button starts enabled, asking for an amount, with no message", async () => {
+test("the button starts enabled, saying Save, with no message", async () => {
 	await show()
-	expect(submitText()).toBe("Enter an amount")
+	expect(submitText()).toBe("Save")
 	expect(submitButton()?.disabled).toBe(false)
 	expect(q("[data-problem]")).toBeNull()
 })
@@ -174,7 +174,7 @@ test("pressing with no amount says why under it and holds the button until it is
 	expect(submitButton()?.disabled).toBe(true)
 	await type("amount", "120.5")
 	expect(problemOf("amount")).toBeNull()
-	expect(submitText()).toBe("Record ฿120.50 to Alpha")
+	expect(submitText()).toBe("Save")
 	expect(submitButton()?.disabled).toBe(false)
 	await submit()
 	expect(sent).toEqual([{ amount: 120_50, date: "2026-10-31" }])
@@ -185,7 +185,7 @@ test("the amount and date check themselves as they are typed in", async () => {
 	await type("amount", "abc")
 	expect(flat(problemOf("amount"))).toBe(BAD_AMOUNT)
 	expect(problemOf("date")).toBeNull()
-	expect(submitText()).toBe("Enter an amount")
+	expect(submitText()).toBe("Save")
 	expect(submitButton()?.disabled).toBe(true)
 	await type("amount", "100")
 	expect(problemOf("amount")).toBeNull()
@@ -193,8 +193,8 @@ test("the amount and date check themselves as they are typed in", async () => {
 	await type("date", "2026-02-31")
 	expect(flat(problemOf("date"))).toBe(BAD_DATE)
 	expect(q('[name="date"]')?.getAttribute("aria-invalid")).toBe("true")
-	// The label still says what the typed amount would do.
-	expect(submitText()).toBe("Record ฿100.00 to Alpha")
+	// The label stays Save; the date says what to fix.
+	expect(submitText()).toBe("Save")
 	expect(submitButton()?.disabled).toBe(true)
 	await type("date", "2026-10-30")
 	expect(problemOf("date")).toBeNull()
@@ -222,18 +222,18 @@ test("a chip clears the amount's error at once", async () => {
 	await click('[data-chip="bill"]')
 	expect(problemOf("amount")).toBeNull()
 	expect(submitButton()?.disabled).toBe(false)
-	expect(submitText()).toBe("Record ฿300.00 to Alpha")
+	expect(submitText()).toBe("Save")
 })
 
 test("a later date plans the payment", async () => {
 	await show(usual, "100")
 	await type("date", "2026-11-05")
-	expect(submitText()).toBe("Plan ฿100.00 to Alpha on 05 Nov 2026")
+	expect(submitText()).toBe("Save")
 	expect(flat(q('[data-note="plan"]'))).toBe(
 		"Planned for 05 Nov 2026. It shows under Upcoming and counts once you mark it paid.",
 	)
 	await type("date", "2026-02-31")
-	expect(submitText()).toBe("Record ฿100.00 to Alpha")
+	expect(submitText()).toBe("Save")
 	expect(submitButton()?.disabled).toBe(true)
 })
 

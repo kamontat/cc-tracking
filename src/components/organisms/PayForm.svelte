@@ -7,7 +7,7 @@
 
 	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
-	import { compareDates, displayDate, isValidDate } from "#lib/domain/date"
+	import { displayDate } from "#lib/domain/date"
 	import { amountOf, formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { payPreview } from "#lib/domain/pay"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
@@ -19,7 +19,8 @@
 	 * The pay form in a card's panel (RD-24): the card, its owed, next bill and credit, chips that
 	 * fill the amount, the amount, the date and a note. A date after today plans the payment
 	 * instead of recording it. Sending calls `onpay` with the amount and date (and the note when
-	 * one was typed); *Cancel*, shown with `oncancel`, calls it (back to the card in its panel).
+	 * one was typed) through *Save*, planned or not, since the notes above it say which; *Cancel*, shown
+	 * with `oncancel`, calls it (back to the card in its panel).
 	 * Renders nothing without a card. Checked through `FormCheck` (UI-23): the submit starts
 	 * enabled; the amount and date each check themselves as they change (a chip's fill included),
 	 * and a refused press names each wrong one under it, scrolls to the topmost and holds the
@@ -121,19 +122,6 @@
 	const preview = $derived(ready !== null ? payPreview(ready, date, figures.owed, today) : null)
 	const color = $derived(card ? groupColor(card, groups) : null)
 	const typed = $derived(amountOf(text))
-
-	/**
-	 * Says what the press will do with the amount typed: recorded, or planned on a later date that
-	 * exists. A wrong date still names the amount (the date's message says what to fix); with no
-	 * amount above zero to name -- blank, not money, zero -- it asks for one.
-	 */
-	const submitLabel = $derived.by(() => {
-		if (!card || typed === null || typed <= 0) return tr("pay.submit.empty")
-		const params = { amount: formatAmount(typed), card: cardName(card.id, card) }
-		return isValidDate(date) && compareDates(date, today) > 0
-			? tr("pay.submit.plan", { ...params, date: displayDate(date, getLocale()) })
-			: tr("pay.submit.record", params)
-	})
 
 	const fieldProblem = (field: PayField): Problem | null => {
 		const key = payFieldError(field, text, date)
@@ -279,10 +267,10 @@
 					<button type="button" data-variant="quiet" data-action="cancel" onclick={() => oncancel()}>
 						{tr("common.cancel")}
 					</button>
-					<button type="submit" disabled={busy || check.mode === "blocked"}>{submitLabel}</button>
+					<button type="submit" disabled={busy || check.mode === "blocked"}>{tr("pay.submit")}</button>
 				</div>
 			{:else}
-				<button type="submit" disabled={busy || check.mode === "blocked"}>{submitLabel}</button>
+				<button type="submit" disabled={busy || check.mode === "blocked"}>{tr("pay.submit")}</button>
 			{/if}
 			<p class="hint">{tr("pay.dateHint")}</p>
 		</form>
