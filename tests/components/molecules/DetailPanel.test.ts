@@ -341,3 +341,9 @@ test("the column's resize and full width are desktop only", async () => {
 		/\.detail-panel__resize,\s*\.detail-panel__bar button\.detail-panel__expand\[data-variant\]\s*\{[^}]*display:\s*none/,
 	)
 })
+
+test("it leaves as it came: the panel and its backdrop each have a way out, even as the page drops it", async () => {
+	const source = await readFile("src/components/molecules/DetailPanel.svelte", "utf8")
+	expect(source).toMatch(/class="detail-panel__backdrop"\s+out:leaveBackdrop\|global/)
+	expect(source).toMatch(/<aside[^>]*out:leaveAside\|global/)
+})

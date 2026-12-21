@@ -17,6 +17,7 @@
 		detailSizeWidth,
 		maxDetailWidth,
 	} from "#lib/ui/detail-width"
+	import { leaveNow, panelLeave } from "#lib/ui/panel-motion"
 
 	/**
 	 * The detail panel (PRD RD-23, DD-196) around whatever record or form is passed in: from 900px a
@@ -40,7 +41,9 @@
 	 * `lg`), stamped on `<html>` as `--cc-detail-panel` so the page makes room for it. Its start edge
 	 * is a handle (a focusable separator) that drags it wider, until the list is down to its least,
 	 * or narrower (arrows step it, Home and End go to the ends, a double click puts it back), and
-	 * the full-width toggle spreads it across the screen. Nothing is remembered: closing the panel
+	 * the full-width toggle spreads it across the screen. It leaves as it came: the column slides
+	 * and fades, the sheet drops and its backdrop fades (`#lib/ui/panel-motion`; `|global`, since
+	 * the page takes the whole panel away). Nothing is remembered: closing the panel
 	 * forgets both (DD-244).
 	 */
 	interface Props {
@@ -89,6 +92,13 @@
 		expanded = $bindable(false),
 		children,
 	}: Props = $props()
+
+	/** The panel's way out, and its backdrop's: the reverse of their keyframes below. */
+	const leaveAside = () => panelLeave(leaveNow())
+	const leaveBackdrop = () => {
+		const { reduce, ms } = leaveNow()
+		return reduce || ms <= 0 ? { duration: 0 } : { duration: ms, css: (t: number) => `opacity: ${t};` }
+	}
 
 	/** How far down (in CSS pixels) a swipe on the head must travel to close the sheet. */
 	const SWIPE_CLOSE = 80
@@ -262,13 +272,14 @@
 </script>
 
 <!-- The backdrop is the sheet's on a phone (hidden from 900px); Escape is its keyboard twin. -->
-<div class="detail-panel__backdrop" {@attach listen({ click: onclose })}></div>
+<div class="detail-panel__backdrop" out:leaveBackdrop|global {@attach listen({ click: onclose })}></div>
 <aside
 	bind:this={aside}
 	class="detail-panel"
 	aria-labelledby={titleId}
 	tabindex="-1"
 	data-expanded={expanded || undefined}
+	out:leaveAside|global
 	{@attach listen({ input: onTouch, change: onTouch, click: onTouch })}>
 	<!-- The window-splitter pattern: a focusable separator (an `<hr>`) whose arrows are its keyboard
 	     twin. ARIA counts a separator with a value as a control, which Svelte's check does not know. -->
