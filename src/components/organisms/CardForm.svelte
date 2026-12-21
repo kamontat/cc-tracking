@@ -21,7 +21,7 @@
 	} from "#lib/domain/owner"
 	import { locationName, sortLocations } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { blankRule, draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
+	import { blankRule, blankShop, draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
 	import { LIMITS_ADDRESS } from "#lib/ui/cards-query"
 	import { showFirstError } from "#lib/ui/field-errors"
 
@@ -32,7 +32,9 @@
 	 * `name (holder) · limit`, required, or with none stored a note to add one from Limits; the cardholder, the group's account holder or a supplementary card
 	 * with its own holder), *Billing cycle* (the kind, then the close day beside *due days after
 	 * close* or *due on day*), *Annual fee* (DD-237: a switch, then the fee beside its bill month and
-	 * the conditions that waive it, each with its own switch, *Needs* all or any once two are on)
+	 * the card's shops (DD-238: a name per row, added and removed), then the conditions that waive
+	 * it, each counting times or baht, optionally at one of those shops, *Needs* all or any once two
+	 * are on)
 	 * and *Comment*; then the submit. Archive and Delete live on the card
 	 * panel's More menu, not here.
 	 *
@@ -155,9 +157,17 @@
 		if (name !== "comment") clear(name)
 	}
 
-	/** Drops every rule's messages: removing a rule renumbers the rest. */
-	const clearRules = () => {
-		for (const field of Object.keys(errors) as ErrorField[]) if (field.startsWith("rule")) delete errors[field]
+	/** Drops every message whose field starts with `prefix`: removing a row renumbers the rest. */
+	const clearAll = (prefix: "rule" | "shopName") => {
+		for (const field of Object.keys(errors) as ErrorField[]) if (field.startsWith(prefix)) delete errors[field]
+	}
+
+	/** Removes the shop at `index`; a rule that counted only there now counts at any shop. */
+	const removeShop = (index: number) => {
+		const gone = draft.fee.shops[index]?.id
+		draft.fee.shops = draft.fee.shops.filter((_, at) => at !== index)
+		for (const rule of draft.fee.rules) if (rule.shopId === gone) rule.shopId = ""
+		clearAll("shopName")
 	}
 
 	const picked = (event: Event) => (event.currentTarget as HTMLSelectElement).value
@@ -462,6 +472,53 @@
 					</label>
 				</div>
 
+				<fieldset class="shops">
+					<legend>{tr("form.fee.shops")}</legend>
+					<p class="hint">{tr("form.fee.shopsHint")}</p>
+					{#if draft.fee.shops.length > 0}
+						<ol class="shop-list">
+							{#each draft.fee.shops as shop, index (shop.id)}
+								{@const n = index + 1}
+								<li data-shop={shop.id}>
+									<div row class="shop-row">
+										<input
+											name="shopName"
+											type="text"
+											aria-label={tr("form.fee.shopName", { n })}
+											value={shop.name}
+											autocomplete="off"
+											oninput={(event) => {
+												shop.name = (event.currentTarget as HTMLInputElement).value
+												clear(`shopName.${index}`)
+											}}
+											{...invalid(`shopName.${index}`)}>
+										<button
+											type="button"
+											data-variant="quiet"
+											data-action="remove-shop"
+											aria-label={tr("form.fee.shopRemove", { n })}
+											onclick={() => removeShop(index)}>
+											<SvgIcon name="close" />
+										</button>
+									</div>
+									{@render problem(`shopName.${index}`)}
+								</li>
+							{/each}
+						</ol>
+					{/if}
+					<button
+						type="button"
+						class="add-rule"
+						data-variant="quiet"
+						data-action="add-shop"
+						onclick={() => {
+							draft.fee.shops = [...draft.fee.shops, blankShop()]
+						}}>
+						<SvgIcon name="plus" />
+						{tr("form.fee.shopAdd")}
+					</button>
+				</fieldset>
+
 				<fieldset class="waive">
 					<legend>{tr("form.fee.waive")}</legend>
 					{#if draft.fee.rules.length === 0}
@@ -480,7 +537,7 @@
 											aria-label={tr("form.fee.ruleRemove", { n })}
 											onclick={() => {
 												draft.fee.rules = draft.fee.rules.filter((_, at) => at !== index)
-												clearRules()
+												clearAll("rule")
 											}}>
 											<SvgIcon name="close" />
 										</button>
@@ -519,15 +576,17 @@
 									<div class="pair">
 										<label>
 											{tr("form.fee.shop")}
-											<input
+											<select
 												name="ruleShop"
-												type="text"
-												placeholder={tr("form.fee.shopAny")}
-												value={rule.shop}
-												autocomplete="off"
-												oninput={(event) => {
-													rule.shop = (event.currentTarget as HTMLInputElement).value
+												value={rule.shopId}
+												onchange={(event) => {
+													rule.shopId = picked(event)
 												}}>
+												<option value="">{tr("form.fee.shopAny")}</option>
+												{#each draft.fee.shops as shop, at (shop.id)}
+													<option value={shop.id}>{shop.name.trim() || tr("form.fee.shopName", { n: at + 1 })}</option>
+												{/each}
+											</select>
 										</label>
 										<label>
 											{tr("form.fee.minEach")}
@@ -895,6 +954,42 @@
 	.card-form .cond-head > button,
 	.card-form .cond-head > button {
 		padding-block: var(--cc-space-1);
+	}
+
+	/* The shop list: one name per row with its remove button beside it. */
+	.card-form .shop-list {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cc-space-2);
+		padding: 0;
+		margin: 0;
+		list-style: none;
+	}
+
+	.card-form .shop-list > li {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cc-space-1);
+	}
+
+	.card-form .shop-row {
+		flex-direction: row;
+		align-items: center;
+		gap: var(--cc-space-2);
+	}
+
+	.card-form .shop-row > input {
+		flex: 1;
+		min-inline-size: 0;
+	}
+
+	.card-form .shop-row > button {
+		padding-block: var(--cc-space-1);
+	}
+
+	.card-form .shop-row :global(.icon) {
+		inline-size: var(--cc-icon-size-sm);
+		block-size: var(--cc-icon-size-sm);
 	}
 
 	.card-form .add-rule {

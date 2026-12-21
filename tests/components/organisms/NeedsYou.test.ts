@@ -534,7 +534,7 @@ test("a draft with no amounts yet totals ฿0.00 with no sign", async () => {
 const RULES: FeeRule[] = [
 	{ goal: "times", target: 12 },
 	{ goal: "spend", target: 100_000_00 },
-	{ goal: "spend", target: 1_000_00, shop: "Central" },
+	{ goal: "spend", target: 1_000_00, shopId: "s1" },
 ]
 
 /** A fee row's item: a 5,000 baht fee billed in December, its year ending 30 Nov, 30 days off. */
@@ -548,7 +548,7 @@ const feeItem = (more: Partial<FeeProgress> = {}, onCard: Card = card): NeedsIte
 		rules: [
 			{ rule: RULES[0] as FeeRule, count: 3, total: 3_000_00, done: 3, met: false },
 			{ rule: RULES[1] as FeeRule, count: 4, total: 40_000_00, done: 40_000_00, met: false },
-			{ rule: RULES[2] as FeeRule, count: 0, total: 0, done: 0, met: false },
+			{ rule: RULES[2] as FeeRule, count: 0, total: 0, done: 0, met: false, shop: "Central" },
 		],
 		waivable: true,
 		met: false,
@@ -574,7 +574,7 @@ test("a fee row lists only the rules not met yet", async () => {
 			feeItem({
 				rules: [
 					{ rule: RULES[0] as FeeRule, count: 12, total: 12_000_00, done: 12, met: true },
-					{ rule: RULES[2] as FeeRule, count: 1, total: 500_00, done: 500_00, met: false },
+					{ rule: RULES[2] as FeeRule, count: 1, total: 500_00, done: 500_00, met: false, shop: "Central" },
 				],
 			}),
 		],

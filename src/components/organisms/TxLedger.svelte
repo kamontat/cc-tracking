@@ -19,6 +19,7 @@
 
 	import ActionRow from "#components/molecules/ActionRow.svelte"
 	import TwoStepButtons from "#components/molecules/TwoStepButtons.svelte"
+	import { shopName } from "#lib/domain/annual-fee"
 	import { displayDate, headerDate } from "#lib/domain/date"
 	import { formatAmount, MINUS } from "#lib/domain/money"
 	import { listTotal } from "#lib/domain/purchase-list"
@@ -142,8 +143,9 @@
 		const parts: string[] = []
 		const note = entry.kind === "purchase" ? entry.purchase.note : entry.payment.note
 		if (note) parts.push(note)
-		const merchant = entry.kind === "purchase" ? entry.purchase.merchant : undefined
-		if (merchant) parts.push(tr("merchant.at", { name: merchant }))
+		else if (entry.kind === "purchase" && entry.purchase.annualFee) parts.push(tr("fee.purchase"))
+		const shop = entry.kind === "purchase" ? shopName(entry.card, entry.purchase.shopId) : undefined
+		if (shop) parts.push(tr("merchant.at", { name: shop }))
 		const list = listOf(entry)
 		if (list) parts.push(tr("tx.fromList", { date: headerDate(list.date, lang, false) }))
 		if (showDate) parts.push(displayDate(entryDate(entry), lang))

@@ -33,15 +33,19 @@ const card = (annualFee: Card["annualFee"]): Card => ({
 	archived: false,
 	limitGroupId: "g1",
 	...(annualFee ? { annualFee } : {}),
+	shops: [
+		{ id: "s1", name: "Shopee" },
+		{ id: "s2", name: "Lazada" },
+	],
 })
 
-const buy = (id: string, date: string, amount: number, merchant?: string): Purchase => ({
+const buy = (id: string, date: string, amount: number, shopId?: string): Purchase => ({
 	id,
 	cardId: "12.3",
 	date,
 	amount,
 	note: "",
-	...(merchant ? { merchant } : {}),
+	...(shopId ? { shopId } : {}),
 })
 
 const progressOf = (annualFee: Card["annualFee"], purchases: Purchase[], today: string): FeeProgress => {
@@ -74,12 +78,12 @@ test("a pending waiver: days left, a row per rule with its tag and bar, and the 
 			rules: [
 				{ goal: "times" as const, target: 12 },
 				{ goal: "spend" as const, target: 5_000_000 },
-				{ goal: "spend" as const, target: 500_000, shop: "Shopee", minEach: 100_000 },
+				{ goal: "spend" as const, target: 500_000, shopId: "s1", minEach: 100_000 },
 			],
 			match: "all" as const,
 		},
 	}
-	const purchases = [buy("a", "2026-04-02", 1_000_000, "shopee"), buy("b", "2026-05-02", 500_000)]
+	const purchases = [buy("a", "2026-04-02", 1_000_000, "s1"), buy("b", "2026-05-02", 500_000)]
 	show(progressOf(fee, purchases, "2026-12-20"))
 	expect($("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("pending")
 	expect(flat($("[data-fee-state]"))).toBe("Not waived yet")
@@ -127,7 +131,7 @@ test("an unmet waiver in its bill month says the fee is charged", () => {
 	const fee = {
 		amount: 100_000,
 		month: 12,
-		waive: { rules: [{ goal: "times" as const, target: 10, shop: "Lazada" }], match: "any" as const },
+		waive: { rules: [{ goal: "times" as const, target: 10, shopId: "s2" }], match: "any" as const },
 	}
 	show(progressOf(fee, [], "2026-12-20"))
 	expect($("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("charged")

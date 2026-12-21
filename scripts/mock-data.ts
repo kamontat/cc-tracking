@@ -315,15 +315,19 @@ export function buildMockBackup(today: PlainDate, seed: string = today): Backup 
 		waive: {
 			rules: [
 				{ goal: "times", target: 5, minEach: baht(1_000, 2_000) },
-				{ goal: "spend", target: baht(5_000, 20_000), shop: "Central" },
-				{ goal: "times", target: 10, shop: "Shell" },
+				{ goal: "spend", target: baht(5_000, 20_000), shopId: "s1" },
+				{ goal: "times", target: 10, shopId: "s2" },
 			],
 			match: "any",
 		},
 	}
+	main.shops = [
+		{ id: "s1", name: "Central" },
+		{ id: "s2", name: "Shell" },
+	]
 	purchase(main.id, addDays(today, -between(5, 40)), baht(500, 4_000), "Fuel")
 	const shopped = purchases.at(-1)
-	if (shopped) shopped.merchant = "Shell"
+	if (shopped) shopped.shopId = "s2"
 	soon.annualFee = {
 		amount: baht(1_000, 5_000),
 		month: monthIn(1),

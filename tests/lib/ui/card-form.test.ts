@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest"
 
 import {
 	blankRule,
+	blankShop,
 	type CardDraft,
 	draftOf,
 	type FeeDraft,
@@ -211,11 +212,17 @@ describe("annual fee (DD-237)", () => {
 	const read = (extra: Partial<FeeDraft>) => readCardDraft(valid({ fee: fee(extra) }), null, groups, places)
 
 	test("a new card has no fee and no rule, all to be met", () => {
-		expect(draftOf(null).fee).toEqual({ on: false, amount: "", month: "", rules: [], match: "all" })
+		expect(draftOf(null).fee).toEqual({ on: false, amount: "", month: "", shops: [], rules: [], match: "all" })
 	})
 
 	test("a blank rule counts times, with no shop and no minimum", () => {
-		expect(blankRule()).toEqual({ goal: "times", target: "", shop: "", minEach: "" })
+		expect(blankRule()).toEqual({ goal: "times", target: "", shopId: "", minEach: "" })
+	})
+
+	test("a new shop gets an id no other shop of the card has, and no name yet", () => {
+		const shop = blankShop()
+		expect(shop.name).toBe("")
+		expect(shop.id).not.toBe(blankShop().id)
 	})
 
 	test("a stored fee fills the draft, a rule per rule", () => {
@@ -226,21 +233,23 @@ describe("annual fee (DD-237)", () => {
 					month: 3,
 					waive: {
 						rules: [
-							{ goal: "spend", target: 100_000, shop: "Central" },
+							{ goal: "spend", target: 100_000, shopId: "s1" },
 							{ goal: "times", target: 5, minEach: 100_000 },
 						],
 						match: "any",
 					},
 				},
+				shops: [{ id: "s1", name: "Central" }],
 			}),
 		)
 		expect(draft.fee).toEqual({
 			on: true,
 			amount: "500",
 			month: "3",
+			shops: [{ id: "s1", name: "Central" }],
 			rules: [
-				{ goal: "spend", target: "1000", shop: "Central", minEach: "" },
-				{ goal: "times", target: "5", shop: "", minEach: "1000" },
+				{ goal: "spend", target: "1000", shopId: "s1", minEach: "" },
+				{ goal: "times", target: "5", shopId: "", minEach: "1000" },
 			],
 			match: "any",
 		})
@@ -261,13 +270,38 @@ describe("annual fee (DD-237)", () => {
 		expect(result.ok && result.card.annualFee).toEqual({ amount: 50_000, month: 3 })
 	})
 
-	test("reads every rule: the goal and target, a trimmed shop and a minimum, each only when given", () => {
+	test("keeps a card's shops while the fee is off, so purchases at them still show them", () => {
+		const shops = [{ id: "s1", name: "Central" }]
+		const result = readCardDraft(valid({ fee: fee({ on: false, shops }) }), null, groups, places)
+		expect(result.ok && result.card.shops).toEqual(shops)
+	})
+
+	test("reads the shops trimmed, in order; a card with none has no list", () => {
 		const result = read({
+			shops: [
+				{ id: "a", name: " Shop A " },
+				{ id: "b", name: "Shop B" },
+			],
+		})
+		expect(result.ok && result.card.shops).toEqual([
+			{ id: "a", name: "Shop A" },
+			{ id: "b", name: "Shop B" },
+		])
+		const none = read({})
+		expect(none.ok && "shops" in none.card).toBe(false)
+	})
+
+	test("reads every rule: the goal and target, a listed shop and a minimum, each only when given", () => {
+		const result = read({
+			shops: [
+				{ id: "a", name: "Shop A" },
+				{ id: "b", name: "Shop B" },
+			],
 			rules: [
-				rule({ goal: "spend", target: "1,000", shop: " Shop A " }),
-				rule({ goal: "times", target: "10", shop: "Shop B" }),
+				rule({ goal: "spend", target: "1,000", shopId: "a" }),
+				rule({ goal: "times", target: "10", shopId: "b" }),
 				rule({ goal: "spend", target: "10000" }),
-				rule({ goal: "times", target: "5", minEach: "1000", shop: "  " }),
+				rule({ goal: "times", target: "5", minEach: "1000", shopId: "gone" }),
 			],
 			match: "any",
 		})
@@ -276,8 +310,8 @@ describe("annual fee (DD-237)", () => {
 			month: 3,
 			waive: {
 				rules: [
-					{ goal: "spend", target: 100_000, shop: "Shop A" },
-					{ goal: "times", target: 10, shop: "Shop B" },
+					{ goal: "spend", target: 100_000, shopId: "a" },
+					{ goal: "times", target: 10, shopId: "b" },
 					{ goal: "spend", target: 1_000_000 },
 					{ goal: "times", target: 5, minEach: 100_000 },
 				],
@@ -298,6 +332,16 @@ describe("annual fee (DD-237)", () => {
 			{ "ruleTarget.1": "form.error.feeSpend" },
 		],
 		[{ rules: [rule({ target: "3", minEach: "0" })] }, { "ruleMinEach.0": "form.error.feeMinEach" }],
+		[{ shops: [{ id: "a", name: "  " }] }, { "shopName.0": "form.error.shopName" }],
+		[
+			{
+				shops: [
+					{ id: "a", name: "Shell" },
+					{ id: "b", name: " shell" },
+				],
+			},
+			{ "shopName.1": "form.error.shopSame" },
+		],
 		[
 			{ amount: "", month: "", rules: [rule({ target: "", minEach: "x" })] },
 			{

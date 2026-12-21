@@ -1,5 +1,6 @@
 import type { Card, ListStatus, PlainDate, PurchaseList } from "#lib/domain/types"
 
+import { shopName } from "#lib/domain/annual-fee"
 import { headerDate } from "#lib/domain/date"
 import { formatAmount } from "#lib/domain/money"
 import { bought, listCount, listTotal } from "#lib/domain/purchase-list"
@@ -54,7 +55,10 @@ export function shareTable(
 		const card = byId.get(line.cardId)
 		return card ? cardLine(line.cardId, card) : `${line.cardId})`
 	})
-	const shops = list.lines.map((line) => (line.merchant ? t("merchant.at", { name: line.merchant }) : ""))
+	const shops = list.lines.map((line) => {
+		const name = shopName(byId.get(line.cardId), line.shopId)
+		return name ? t("merchant.at", { name }) : ""
+	})
 	const rows = list.lines.map((line, i): Cells => {
 		const card = byId.get(line.cardId)
 		const named = card ? `${card.name} (${card.last4})` : t("common.none")

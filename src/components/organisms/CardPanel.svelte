@@ -625,6 +625,7 @@
 			<h2>{tr("card.statements")}</h2>
 			<CardStatements
 				{statements}
+				shops={card?.shops}
 				today={now}
 				oneditpurchase={({ purchase }) => {
 					overRoom = 0

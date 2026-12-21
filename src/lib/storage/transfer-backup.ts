@@ -17,6 +17,7 @@ import { isCardId } from "#lib/domain/card"
 import { defaultLocations } from "#lib/domain/locations"
 import { canDeleteOwner, DEFAULT_OWNERS } from "#lib/domain/owner"
 import { RECORD_KINDS } from "#lib/domain/record-key"
+import { adoptShopNames } from "#lib/domain/shop-ids"
 import { MessageError } from "#lib/i18n/error"
 import { assignGroupColors } from "#lib/storage/assign-group-colors"
 import { applyMergePlan, planMerge, snapshotOf } from "#lib/storage/merge-plan"
@@ -35,9 +36,13 @@ import {
 /**
  * The version export writes: 5 added a purchase's `listId` and a saved line's `purchaseId`
  * (DD-225); 6 added a card's `annualFee` and a purchase's and line's `merchant` (DD-237,
- * DD-238); 7 adds each record's `updatedAt` and the tombstones (DD-239, DD-240).
+ * DD-238); 7 added each record's `updatedAt` and the tombstones (DD-239, DD-240); 8 gives
+ * shops ids: a card's `shops`, a rule's, purchase's and line's `shopId`, and a purchase's
+ * `annualFee` mark (DD-238, DD-242).
  */
-export const BACKUP_VERSION = 7
+export const BACKUP_VERSION = 8
+/** The version before shop ids, read with its shop names moved onto ids (`adoptShopNames`). */
+const BACKUP_STAMPS = 7
 /** The version before the stamps and tombstones, still read as it is. */
 const BACKUP_FEES = 6
 /** The version before the annual fee, still read as it is. */
@@ -51,7 +56,7 @@ const BACKUP_OLDEST = 3
 const startingOwners = (): OwnerRecord[] => DEFAULT_OWNERS.map((owner) => ({ ...owner }))
 
 export type Backup = {
-	version: 7
+	version: 8
 	exportedAt: string
 	limitGroups: LimitGroup[]
 	cards: Card[]
@@ -125,10 +130,39 @@ const inRange = (value: unknown, low: number, high: number): boolean =>
 	isInteger(value) && value >= low && value <= high
 
 /** A shop name: text with something in it besides spaces (DD-238). */
-const isMerchant = (value: unknown): boolean => typeof value === "string" && value.trim() !== ""
+const isShopName = (value: unknown): boolean => typeof value === "string" && value.trim() !== ""
 
-/** Whether a card's `annualFee`, when present, is one the card form could have saved (DD-237). */
-function feeProblem(fee: unknown): MessageKey | null {
+/**
+ * Where a record says which shop (DD-238): `shopId` (version 8) or, from versions 6 and 7, the
+ * shop's name as `merchant`; either one, when present, must have something in it.
+ */
+function shopFieldProblem(record: Record<string, unknown>): MessageKey | null {
+	const shopId = prop(record, "shopId")
+	if (shopId !== undefined && !isNonEmptyString(shopId)) return "backup.problem.badShop"
+	const merchant = prop(record, "merchant")
+	if (merchant !== undefined && !isShopName(merchant)) return "backup.problem.badShop"
+	return null
+}
+
+/** Whether a card's `shops`, when present, each have an id of their own and a name (DD-238). */
+function shopsProblem(shops: unknown): MessageKey | null {
+	if (shops === undefined) return null
+	if (!isList(shops)) return "backup.problem.badShop"
+	const ids = new Set<string>()
+	for (const shop of shops) {
+		if (!isPlainObject(shop)) return "backup.problem.badShop"
+		const id = prop(shop, "id")
+		if (!isNonEmptyString(id) || ids.has(id) || !isShopName(prop(shop, "name"))) return "backup.problem.badShop"
+		ids.add(id)
+	}
+	return null
+}
+
+/**
+ * Whether a card's `annualFee`, when present, is one the card form could have saved (DD-237),
+ * each rule's `shopId` naming one of `shopIds`.
+ */
+function feeProblem(fee: unknown, shopIds: ReadonlySet<string>): MessageKey | null {
 	if (fee === undefined) return null
 	if (!isPlainObject(fee)) return "backup.problem.badFee"
 	if (!isPositiveAmount(prop(fee, "amount")) || !inRange(prop(fee, "month"), 1, 12)) return "backup.problem.badFee"
@@ -145,7 +179,9 @@ function feeProblem(fee: unknown): MessageKey | null {
 		if (goal !== "times" && goal !== "spend") return "backup.problem.badFee"
 		if (!isPositiveAmount(prop(rule, "target"))) return "backup.problem.badFee"
 		const shop = prop(rule, "shop")
-		if (shop !== undefined && !isMerchant(shop)) return "backup.problem.badFee"
+		if (shop !== undefined && !isShopName(shop)) return "backup.problem.badFee"
+		const shopId = prop(rule, "shopId")
+		if (shopId !== undefined && !(typeof shopId === "string" && shopIds.has(shopId))) return "backup.problem.badFee"
 		const minEach = prop(rule, "minEach")
 		if (minEach !== undefined && !isPositiveAmount(minEach)) return "backup.problem.badFee"
 	}
@@ -180,7 +216,11 @@ const cardAllProblem =
 		const group = prop(card, "limitGroupId")
 		if (group === undefined || group === "") return "backup.problem.missingLimitGroup"
 		if (typeof group !== "string" || !groupIds.has(group)) return "backup.problem.unknownLimitGroup"
-		return cardRangeProblem(card) ?? feeProblem(prop(card, "annualFee"))
+		const shops = prop(card, "shops")
+		const shopProblem = shopsProblem(shops)
+		if (shopProblem) return shopProblem
+		const shopIds = new Set(((shops as { id: string }[] | undefined) ?? []).map((shop) => shop.id))
+		return cardRangeProblem(card) ?? feeProblem(prop(card, "annualFee"), shopIds)
 	}
 
 function purchaseAllProblem(value: unknown): MessageKey | null {
@@ -188,8 +228,10 @@ function purchaseAllProblem(value: unknown): MessageKey | null {
 	if (problem) return problem
 	const listId = prop(value as Record<string, unknown>, "listId")
 	if (listId !== undefined && !isNonEmptyString(listId)) return "backup.problem.badListId"
-	const merchant = prop(value as Record<string, unknown>, "merchant")
-	if (merchant !== undefined && !isMerchant(merchant)) return "backup.problem.badMerchant"
+	const shop = shopFieldProblem(value as Record<string, unknown>)
+	if (shop) return shop
+	const annualFee = prop(value as Record<string, unknown>, "annualFee")
+	if (annualFee !== undefined && annualFee !== true) return "backup.problem.badFeeMark"
 	return isPositiveAmount(prop(value as Record<string, unknown>, "amount")) ? null : "backup.problem.badAmountRange"
 }
 
@@ -247,8 +289,8 @@ function listProblem(value: unknown): MessageKey | null {
 		if (note !== undefined && typeof note !== "string") return "backup.problem.badNote"
 		const purchaseId = prop(line, "purchaseId")
 		if (purchaseId !== undefined && !isNonEmptyString(purchaseId)) return "backup.problem.badPurchaseId"
-		const merchant = prop(line, "merchant")
-		if (merchant !== undefined && !isMerchant(merchant)) return "backup.problem.badMerchant"
+		const shop = shopFieldProblem(line)
+		if (shop) return shop
 	}
 	return null
 }
@@ -301,10 +343,10 @@ function trimmedNote<T extends { note?: string }>(record: T): T {
 }
 
 /**
- * Reads a version 3 to 7 file as version 7, rejecting the whole file before anything is
+ * Reads a version 3 to 8 file as version 8, rejecting the whole file before anything is
  * written when any record breaks a shape or range rule (RD-06). Any other version, the
  * retired versions 1 and 2 included, is rejected as one this app does not read. A file's cards
- * must each name one of its own locations. A version 4, 5 or 6 file's groups and supplementary cards
+ * must each name one of its own locations. A version 4 to 8 file's groups and supplementary cards
  * must each name one of its own owners; a version 3 file keeps the closed set of owners and
  * carries the starting three (DC-06).
  */
@@ -327,6 +369,7 @@ export function parseAnyBackup(text: string): Backup {
 		version !== BACKUP_OWNERS &&
 		version !== BACKUP_LINKS &&
 		version !== BACKUP_FEES &&
+		version !== BACKUP_STAMPS &&
 		version !== BACKUP_VERSION
 	) {
 		throw new MessageError("backup.version", {
@@ -375,7 +418,7 @@ export function parseAnyBackup(text: string): Backup {
 	check(statementDates, "backup.statementDates", statementDatesProblem)
 	check(lists, "backup.list", listProblem)
 	let deleted: Tombstone[] = []
-	if (version === BACKUP_VERSION) {
+	if (version === BACKUP_STAMPS || version === BACKUP_VERSION) {
 		const listed = prop(value, "deleted")
 		if (!isList(listed)) throw new MessageError("backup.unreadable")
 		for (const [index, tombstone] of listed.entries()) {
@@ -385,15 +428,18 @@ export function parseAnyBackup(text: string): Backup {
 		deleted = listed as Tombstone[]
 	}
 
+	// Versions 6 and 7 name shops; this moves them onto the cards' shop ids (DD-238).
+	const shopped = adoptShopNames(cards as Card[], purchases as Purchase[], lists as PurchaseList[])
+
 	return {
 		version: BACKUP_VERSION,
 		exportedAt,
 		limitGroups: limitGroups as LimitGroup[],
-		cards: cards as Card[],
-		purchases: purchases as Purchase[],
+		cards: shopped.cards,
+		purchases: shopped.purchases,
 		payments: (payments as CardPayment[]).map(trimmedNote),
 		statementDates: statementDates as StatementDates[],
-		lists: (lists as PurchaseList[]).map((list) => ({
+		lists: shopped.lists.map((list) => ({
 			...list,
 			lines: list.lines.map(trimmedNote),
 		})),

@@ -5,7 +5,7 @@
 	import { onMount, untrack } from "svelte"
 
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
-	import { merchantsOf, sameMerchant } from "#lib/domain/annual-fee"
+	import { shopsOf } from "#lib/domain/annual-fee"
 	import { isCloseDate } from "#lib/domain/cycle"
 	import { compareDates, isValidDate } from "#lib/domain/date"
 	import { amountOf, formatAmountInput } from "#lib/domain/money"
@@ -22,7 +22,8 @@
 	 * *Save* calls `onsave` with the purchase at once; with `oncancel`, a quiet *Cancel* beside it
 	 * calls that. `error` says why a save failed; what was typed stays (UI-11). When the card has
 	 * waiver shops, or the purchase already names one, a *Shop* picker offers *No shop* then those
-	 * shops; the saved purchase carries `merchant` only when one is picked.
+	 * shops by name; the saved purchase carries the shop's id (`shopId`) only when one is picked. A
+	 * logged annual fee (DD-242) keeps its mark through an edit.
 	 */
 	interface Props {
 		/** The card the purchase is on; it is shown, never picked. */
@@ -55,8 +56,8 @@
 	let date = $state<PlainDate>("")
 	let amount = $state("")
 	let note = $state("")
-	/** The shop it was bought at; "" is none. */
-	let merchant = $state("")
+	/** The id of the card's shop it was bought at; "" is none. */
+	let shopId = $state("")
 	/** The catalog key, so a language switch re-renders the message in place. */
 	let errorKey = $state<MessageKey | "">("")
 	/** The purchase id (or `new:<card>`) the fields were last filled from; unset before the first fill. */
@@ -78,7 +79,7 @@
 			date = today
 			amount = ""
 			note = ""
-			merchant = ""
+			shopId = ""
 			errorKey = ""
 			return
 		}
@@ -87,7 +88,7 @@
 		date = next.date
 		amount = formatAmountInput(next.amount)
 		note = next.note
-		merchant = next.merchant ?? ""
+		shopId = next.shopId ?? ""
 		errorKey = ""
 	}
 
@@ -101,11 +102,11 @@
 	const inFuture = $derived(isValidDate(date) && compareDates(date, today) > 0)
 	const onCloseDate = $derived(card !== null && isValidDate(date) && isCloseDate(card.cycle, date))
 	const color = $derived(card ? groupColor(card, groups) : null)
-	/** The card's waiver shops, then the purchase's own shop when the card no longer lists it. */
+	/** The card's shops while it has a fee, then the purchase's own shop when that is not among them. */
 	const shops = $derived.by(() => {
-		const names = merchantsOf(card)
-		const own = purchase?.merchant
-		return own && !names.some((name) => sameMerchant(name, own)) ? [...names, own] : names
+		const listed = shopsOf(card)
+		const own = card?.shops?.find((shop) => shop.id === purchase?.shopId)
+		return own && !listed.includes(own) ? [...listed, own] : listed
 	})
 
 	const onSubmit = (event: SubmitEvent | Event) => {
@@ -124,8 +125,7 @@
 		}
 		errorKey = ""
 		const text = note.trim()
-		const shop = merchant.trim()
-		const at = shop ? { merchant: shop } : {}
+		const at = shopId ? { shopId } : {}
 		const detail: Purchase = purchase
 			? {
 					id: purchase.id,
@@ -135,6 +135,7 @@
 					note: text,
 					...at,
 					...(purchase.addedAt ? { addedAt: purchase.addedAt } : {}),
+					...(purchase.annualFee ? { annualFee: true as const } : {}),
 				}
 			: {
 					id: newId,
@@ -203,13 +204,13 @@
 					<select
 						name="merchant"
 						data-field="merchant"
-						value={merchant}
+						value={shopId}
 						onchange={(event) => {
-							merchant = event.currentTarget.value
+							shopId = event.currentTarget.value
 						}}>
 						<option value="">{tr("merchant.none")}</option>
-						{#each shops as shop (shop)}
-							<option value={shop}>{shop}</option>
+						{#each shops as shop (shop.id)}
+							<option value={shop.id}>{shop.name}</option>
 						{/each}
 					</select>
 				</label>

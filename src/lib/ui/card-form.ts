@@ -1,7 +1,8 @@
 import type { Owner } from "#lib/domain/owner"
-import type { AnnualFee, Card, CycleRule, FeeMatch, FeeRule, LimitGroup, LocationRecord } from "#lib/domain/types"
+import type { AnnualFee, Card, CycleRule, FeeMatch, FeeRule, LimitGroup, LocationRecord, Shop } from "#lib/domain/types"
 import type { MessageKey } from "#lib/i18n/catalog"
 
+import { sameShopName } from "#lib/domain/annual-fee"
 import { isCardId } from "#lib/domain/card"
 import { DEFAULT_LOCATION } from "#lib/domain/location"
 import { amountOf, formatAmountInput } from "#lib/domain/money"
@@ -46,7 +47,7 @@ export function draftOf(card: Card | null): CardDraft {
 		kind: rule?.kind ?? "offset",
 		supplementary: card?.supplementary ?? false,
 		owner: card?.owner ?? "",
-		fee: feeDraftOf(card?.annualFee),
+		fee: feeDraftOf(card?.annualFee, card?.shops),
 	}
 }
 
@@ -84,7 +85,10 @@ export const ERROR_FIELDS = [
 /** A waiver rule's field that can be wrong, by input name and the rule's place (DD-237). */
 export type RuleErrorField = `ruleTarget.${number}` | `ruleMinEach.${number}`
 
-export type ErrorField = (typeof ERROR_FIELDS)[number] | RuleErrorField
+/** A shop's name that can be wrong, by the shop's place on the list (DD-238). */
+export type ShopErrorField = `shopName.${number}`
+
+export type ErrorField = (typeof ERROR_FIELDS)[number] | ShopErrorField | RuleErrorField
 
 /** What is wrong with each field, as a catalog key; a field that is fine is left out. */
 export type CardErrors = Partial<Record<ErrorField, MessageKey>>
@@ -92,11 +96,11 @@ export type CardErrors = Partial<Record<ErrorField, MessageKey>>
 /** The card the form describes, or every field wrong with it, in the form's order. */
 export type CardRead = { ok: true; card: Card } | { ok: false; errors: CardErrors }
 
-/** One waiver rule as typed: its goal, target, and optional shop and minimum (DD-237). */
+/** One waiver rule as typed: its goal, target, and optional shop (by id, "" for any) and minimum (DD-237). */
 export type RuleDraft = {
 	goal: FeeRule["goal"]
 	target: string
-	shop: string
+	shopId: string
 	minEach: string
 }
 
@@ -106,23 +110,32 @@ export type FeeDraft = {
 	amount: string
 	/** "1" to "12", or "" until picked. */
 	month: string
+	/** The card's shops (DD-238), names as typed; a rule picks one by id. */
+	shops: Shop[]
 	rules: RuleDraft[]
 	match: FeeMatch
 }
 
 /** A new rule: count times, at any shop, of any amount. */
-export const blankRule = (): RuleDraft => ({ goal: "times", target: "", shop: "", minEach: "" })
+export const blankRule = (): RuleDraft => ({ goal: "times", target: "", shopId: "", minEach: "" })
 
-/** The fee section filled from `fee`, or off and blank for none. */
-export function feeDraftOf(fee: AnnualFee | undefined): FeeDraft {
+/**
+ * A new shop with no name yet, under a random id: never one a removed shop had, so a purchase
+ * still pointing at that one does not show the new name.
+ */
+export const blankShop = (): Shop => ({ id: crypto.randomUUID().slice(0, 8), name: "" })
+
+/** The fee section filled from `fee` and the card's `shops`, or off and blank for none. */
+export function feeDraftOf(fee: AnnualFee | undefined, shops: readonly Shop[] = []): FeeDraft {
 	return {
 		on: fee !== undefined,
 		amount: fee ? formatAmountInput(fee.amount) : "",
 		month: fee ? String(fee.month) : "",
+		shops: shops.map((shop) => ({ ...shop })),
 		rules: (fee?.waive?.rules ?? []).map((rule) => ({
 			goal: rule.goal,
 			target: rule.goal === "times" ? String(rule.target) : formatAmountInput(rule.target),
-			shop: rule.shop ?? "",
+			shopId: rule.shopId ?? "",
 			minEach: rule.minEach !== undefined ? formatAmountInput(rule.minEach) : "",
 		})),
 		match: fee?.waive?.match ?? "all",
@@ -130,18 +143,29 @@ export function feeDraftOf(fee: AnnualFee | undefined): FeeDraft {
 }
 
 /**
- * The fee the section describes (`undefined` when off), or every field wrong with it, in the
- * form's order: the amount, the bill month, then each rule's target and minimum a purchase.
+ * The fee the section describes (`undefined` when off) and the card's shops, or every field
+ * wrong with them, in the form's order: the amount, the bill month, each shop's name (blank, or
+ * another shop's in any case), then each rule's target and minimum a purchase. A rule whose shop
+ * is no longer listed counts at any shop. With the fee off the shops are kept as they are, minus
+ * any left unnamed.
  */
 export function readFeeDraft(
 	draft: FeeDraft,
-): { ok: true; fee: AnnualFee | undefined } | { ok: false; errors: CardErrors } {
-	if (!draft.on) return { ok: true, fee: undefined }
+): { ok: true; fee: AnnualFee | undefined; shops: Shop[] } | { ok: false; errors: CardErrors } {
+	const named = draft.shops.map((shop) => ({ id: shop.id, name: shop.name.trim() }))
+	if (!draft.on) return { ok: true, fee: undefined, shops: named.filter((shop) => shop.name) }
 	const errors: CardErrors = {}
 	const amount = amountOf(draft.amount)
 	if (amount === null) errors.feeAmount = "form.error.feeAmount"
 	const month = numberOf(draft.month)
 	if (!inRange(month, 1, 12)) errors.feeMonth = "form.error.feeMonth"
+	named.forEach((shop, index) => {
+		if (!shop.name) errors[`shopName.${index}`] = "form.error.shopName"
+		else if (named.slice(0, index).some((other) => sameShopName(other.name, shop.name))) {
+			errors[`shopName.${index}`] = "form.error.shopSame"
+		}
+	})
+	const ids = new Set(named.map((shop) => shop.id))
 	const rules: FeeRule[] = []
 	draft.rules.forEach((typed, index) => {
 		let target: number | null
@@ -158,13 +182,14 @@ export function readFeeDraft(
 			minEach = amountOf(typed.minEach)
 			if (minEach === null) errors[`ruleMinEach.${index}`] = "form.error.feeMinEach"
 		}
-		const shop = typed.shop.trim()
+		const shopId = ids.has(typed.shopId) ? typed.shopId : ""
 		if (target !== null) {
-			rules.push({ goal: typed.goal, target, ...(shop ? { shop } : {}), ...(minEach !== null ? { minEach } : {}) })
+			rules.push({ goal: typed.goal, target, ...(shopId ? { shopId } : {}), ...(minEach !== null ? { minEach } : {}) })
 		}
 	})
 	if (amount === null || Object.keys(errors).length > 0) return { ok: false, errors }
-	return { ok: true, fee: { amount, month, ...(rules.length > 0 ? { waive: { rules, match: draft.match } } : {}) } }
+	const waive = rules.length > 0 ? { waive: { rules, match: draft.match } } : {}
+	return { ok: true, fee: { amount, month, ...waive }, shops: named }
 }
 
 /**
@@ -222,6 +247,7 @@ export function readCardDraft(
 			archived: card?.archived ?? false,
 			limitGroupId: draft.groupId,
 			...(fee.fee ? { annualFee: fee.fee } : {}),
+			...(fee.shops.length > 0 ? { shops: fee.shops } : {}),
 		},
 	}
 }
