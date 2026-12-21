@@ -222,3 +222,109 @@ test("a trail goes after the heading's words, inside the heading", () => {
 	expect(heading?.querySelector(".words")?.textContent).toBe("s1) CardX")
 	expect(heading?.textContent).toBe("s1) CardX RI")
 })
+
+// The filter sheets dock to the side from 900px and rise from the bottom on a phone; the other
+// sheets stay centred dialogs. Where it docks is the media query's call (tests/styles/sheet.test.ts);
+// the markup only carries the locale-invariant mark `data-placement="side"`.
+test("a side sheet is marked data-placement=side, and is otherwise the same dialog", () => {
+	mounted = mount(Sheet, {
+		target: document.body,
+		props: { heading: "Filter and sort", placement: "side", onclose: () => {}, children: body },
+	}) as Instance
+	flushSync()
+	expect(dialog().getAttribute("data-placement")).toBe("side")
+	expect(dialog().tagName).toBe("DIALOG")
+	expect(dialog().open).toBe(true)
+	const heading = dialog().querySelector("h2")
+	expect(dialog().getAttribute("aria-labelledby")).toBe(heading?.id ?? null)
+	// The phone's bottom sheet keeps its grab handle; the 900px rule hides it.
+	expect(dialog().querySelector(".grab")).not.toBeNull()
+	expect(close()).not.toBeNull()
+})
+
+test("a sheet is not side-docked unless asked", () => {
+	show()
+	expect(dialog().hasAttribute("data-placement")).toBe(false)
+})
+
+test("a side sheet closes from Close and from Escape, like any sheet", () => {
+	let closed = 0
+	mounted = mount(Sheet, {
+		target: document.body,
+		props: {
+			heading: "Filter and sort",
+			placement: "side",
+			onclose: () => {
+				closed += 1
+			},
+			children: body,
+		},
+	}) as Instance
+	flushSync()
+	close()?.click()
+	expect(closed).toBe(1)
+	if (mounted) unmount(mounted)
+	mounted = undefined
+	document.body.innerHTML = ""
+
+	mounted = mount(Sheet, {
+		target: document.body,
+		props: {
+			heading: "Filter and sort",
+			placement: "side",
+			onclose: () => {
+				closed += 1
+			},
+			children: body,
+		},
+	}) as Instance
+	flushSync()
+	const cancel = new Event("cancel", { cancelable: true })
+	dialog().dispatchEvent(cancel)
+	expect(cancel.defaultPrevented).toBe(true)
+	expect(closed).toBe(2)
+})
+
+test("a side sheet opens modal (showModal, so aria-modal and a backdrop), not as a bare panel", () => {
+	const proto = HTMLDialogElement.prototype
+	const real = { showModal: proto.showModal, show: proto.show }
+	const calls: string[] = []
+	proto.showModal = function (this: HTMLDialogElement) {
+		calls.push("showModal")
+		return real.showModal.call(this)
+	}
+	proto.show = function (this: HTMLDialogElement) {
+		calls.push("show")
+		return real.show.call(this)
+	}
+	try {
+		mounted = mount(Sheet, {
+			target: document.body,
+			props: { heading: "Filter and sort", placement: "side", onclose: () => {}, children: body },
+		}) as Instance
+		flushSync()
+	} finally {
+		proto.showModal = real.showModal
+		proto.show = real.show
+	}
+	expect(calls).toEqual(["showModal"])
+	expect(dialog().open).toBe(true)
+})
+
+test("a side sheet hands focus back to its opener once taken away", () => {
+	const opener = document.createElement("button")
+	document.body.append(opener)
+	opener.focus()
+	const target = document.createElement("div")
+	document.body.append(target)
+	mounted = mount(Sheet, {
+		target,
+		props: { heading: "Filter and sort", placement: "side", onclose: () => {}, children: body },
+	}) as Instance
+	flushSync()
+	close()?.focus()
+	expect(dialog().contains(document.activeElement)).toBe(true)
+	if (mounted) unmount(mounted)
+	mounted = undefined
+	expect(document.activeElement).toBe(opener)
+})

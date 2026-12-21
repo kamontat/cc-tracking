@@ -11,7 +11,7 @@
 
 	/**
 	 * The frame every filter sheet shares (Cards, the ledger, the Lists view):
-	 * the sheet under `heading`, then tabs (DD-194) for *Filter*, *Sort* and *Group* over their
+	 * a side sheet (a bottom sheet on a phone, a panel down the page's edge from 900px) under `heading`, then tabs (DD-194) for *Filter*, *Sort* and *Group* over their
 	 * panels (`filterPart`, `sortPart`, `groupPart`; a part left out has no tab), then *Clear all* and the apply
 	 * button, which reads `label` and is disabled while the draft would show nothing. It opens on
 	 * `tab` (the control that opened it), and the hidden panels stay in the page, so a draft and a
@@ -107,7 +107,7 @@
 	)
 </script>
 
-<Sheet bind:this={sheet} {heading} {onclose}>
+<Sheet bind:this={sheet} {heading} placement="side" {onclose}>
 	{#if tabs.length > 1}
 		<div class="filter-tabs" role="tablist" aria-label={heading} bind:this={list}>
 			{#each tabs as name (name)}

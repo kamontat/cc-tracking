@@ -8,7 +8,8 @@
 
 	/**
 	 * A sheet around whatever is passed in as children: on a phone it rises from the bottom edge,
-	 * the screen's full width, with a grab handle; from 900px it is a centred dialog. It opens
+	 * the screen's full width, with a grab handle; from 900px it is a centred dialog, or, with
+	 * `placement="side"`, a panel docked to the page's inline-end edge, the screen's full height. It opens
 	 * itself (`showModal()`) the moment it is mounted, so a page shows one by rendering it and
 	 * hides it by rendering it away -- there is no `open` to keep in step. Escape, the backdrop
 	 * and the worded Close never close it directly: each plays the exit and then calls `onclose`,
@@ -31,12 +32,18 @@
 		held?: boolean
 		/** From 900px, the wide dialog (`--cc-sheet-wide-max`) rather than the payment sheet's width. */
 		wide?: boolean
+		/**
+		 * From 900px, a side panel docked to the inline-end edge (`--cc-sheet-side` wide, the
+		 * screen's full height, sliding in from that edge) rather than a centred dialog; below 900px
+		 * it is the same bottom sheet. The filter sheets use it.
+		 */
+		placement?: "side"
 		/** Asked once the exit has played; the page renders the sheet away. */
 		onclose: () => void
 		children: Snippet
 	}
 
-	const { heading, lead, trail, held = false, wide = false, onclose, children }: Props = $props()
+	const { heading, lead, trail, held = false, wide = false, placement, onclose, children }: Props = $props()
 
 	const uid = $props.id()
 	const headingId = `${uid}-heading`
@@ -121,6 +128,7 @@
 	bind:this={dialog}
 	aria-labelledby={headingId}
 	data-wide={wide || undefined}
+	data-placement={placement}
 	oncancel={onCancel}
 	onclose={onDialogClose}>
 	<div class="body">
@@ -241,7 +249,8 @@
 		animation: backdrop-in var(--cc-sheet-motion) var(--cc-sheet-ease);
 	}
 
-	/* Closing plays it backwards: the sheet slides down (shrinks and fades from 900px) and the
+	/* Closing plays it backwards: the sheet slides down (shrinks and fades from 900px, or slides
+	   back out to its edge when it is a side sheet) and the
 	   backdrop fades out, and only then does the page take it away. */
 	@keyframes sheet-fall {
 		to {
@@ -253,6 +262,18 @@
 		to {
 			opacity: 0;
 			transform: scale(var(--cc-sheet-scale-from));
+		}
+	}
+
+	@keyframes sheet-slide-in {
+		from {
+			transform: translateX(100%);
+		}
+	}
+
+	@keyframes sheet-slide-out {
+		to {
+			transform: translateX(100%);
 		}
 	}
 
@@ -297,6 +318,33 @@
 
 		dialog[open]:global([data-closing]) {
 			animation-name: sheet-shrink;
+		}
+
+		/* A side sheet is a panel down the inline-end edge, the screen's full height, that slides
+		   in from that edge and back out to it. */
+		dialog[data-placement="side"] {
+			inline-size: min(100%, var(--cc-sheet-side));
+			block-size: 100dvh;
+			max-block-size: 100dvh;
+			margin-block: 0;
+			margin-inline: auto 0;
+			border-radius: 0;
+			border-start-start-radius: var(--cc-radius-md);
+			border-end-start-radius: var(--cc-radius-md);
+		}
+
+		/* The body fills the panel, so the filter sheet's footer can sit at its foot. */
+		dialog[data-placement="side"] .body {
+			min-block-size: 100%;
+			padding-block-end: calc(var(--cc-space-5) + env(safe-area-inset-bottom, 0px));
+		}
+
+		dialog[data-placement="side"][open] {
+			animation-name: sheet-slide-in;
+		}
+
+		dialog[data-placement="side"][open]:global([data-closing]) {
+			animation-name: sheet-slide-out;
 		}
 	}
 

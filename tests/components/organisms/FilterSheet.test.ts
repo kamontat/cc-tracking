@@ -185,3 +185,23 @@ test("the tabs follow a switch of language", () => {
 	flushSync()
 	expect(text(tabs(root)[0])).not.toBe("Filter")
 })
+
+test("is a side sheet: docked to the edge from 900px, a bottom sheet on a phone", () => {
+	const { root } = show({ tab: "group" })
+	const dialog = root.querySelector("dialog")
+	expect(dialog?.getAttribute("data-placement")).toBe("side")
+	expect(dialog?.open).toBe(true)
+	expect(dialog?.getAttribute("aria-labelledby")).toBe(root.querySelector("dialog h2")?.id ?? null)
+	expect(visible(root)).toEqual(["group"])
+})
+
+test("a side sheet still closes from Close and from Escape", () => {
+	const { click, calls } = show()
+	click("[data-action=close]")
+	expect(calls).toEqual(["close"])
+	const again = show()
+	const cancel = new Event("cancel", { cancelable: true })
+	again.root.querySelector("dialog")?.dispatchEvent(cancel)
+	expect(cancel.defaultPrevented).toBe(true)
+	expect(again.calls).toEqual(["close"])
+})

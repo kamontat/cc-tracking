@@ -1240,6 +1240,8 @@ a:any-link:hover {
 .filter-footer {
 	display: flex;
 	flex-direction: row;
+	/* In a side sheet the body fills the panel's height, so the footer sits at its foot. */
+	margin-block-start: auto;
 	gap: var(--cc-space-2);
 }
 
