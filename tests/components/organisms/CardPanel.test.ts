@@ -422,7 +422,9 @@ describe("the annual fee (DD-237)", () => {
 
 	test("sits between the actions and the statements, titled, with a fee that can't be waived", async () => {
 		const repo = await stocked()
-		await repo.saveCard({ ...card, annualFee: { amount: 150_000, month: 3 } })
+		// Never this month: in its bill month the fee reads as charged.
+		const month = Number(today().slice(5, 7))
+		await repo.saveCard({ ...card, annualFee: { amount: 150_000, month: month === 12 ? 1 : month + 1 } })
 		await show(repo)
 		const section = feeSection()
 		expect(text(section?.querySelector("h2"))).toBe("Annual fee")
@@ -449,5 +451,30 @@ describe("the annual fee (DD-237)", () => {
 		const section = feeSection()
 		expect(section?.querySelector("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("met")
 		expect(section?.querySelector('[data-rule="0"]')).not.toBeNull()
+	})
+
+	test("in its bill month a fee not waived is logged as a purchase once, marked as the fee (DD-243)", async () => {
+		const repo = await stocked()
+		const month = Number(today().slice(5, 7))
+		await repo.saveCard({ ...card, annualFee: { amount: 150_000, month } })
+		await show(repo)
+		const log = feeSection()?.querySelector<HTMLButtonElement>('[data-action="log-fee"]')
+		expect(log?.getAttribute("type")).toBe("button")
+		expect(text(log)).toBe("Log the fee")
+		log?.click()
+		await settle()
+		const logged = (await repo.listPurchases("12.3")).filter((p) => p.annualFee)
+		expect(logged).toHaveLength(1)
+		expect(logged[0]).toMatchObject({ cardId: "12.3", date: today(), amount: 150_000, note: "", annualFee: true })
+		expect(feeSection()?.querySelector('[data-action="log-fee"]')).toBeNull()
+		expect(feeSection()?.querySelector("[data-fee-logged]")).not.toBeNull()
+	})
+
+	test("outside its bill month there is nothing to log", async () => {
+		const repo = await stocked()
+		const month = Number(today().slice(5, 7))
+		await repo.saveCard({ ...card, annualFee: { amount: 150_000, month: month === 12 ? 1 : month + 1 } })
+		await show(repo)
+		expect(feeSection()?.querySelector('[data-action="log-fee"]')).toBeNull()
 	})
 })

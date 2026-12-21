@@ -1,4 +1,4 @@
-import type { AnnualFee, Card, FeeRule, Period, PlainDate, Purchase } from "#lib/domain/types"
+import type { AnnualFee, Card, FeeRule, Period, PlainDate, Purchase, Shop } from "#lib/domain/types"
 
 import {
 	addPeriods,
@@ -38,28 +38,25 @@ export function feeYear(month: number, today: PlainDate): FeeYear {
 }
 
 /** Two shop names are one shop when they match trimmed, in any case. */
-export const sameMerchant = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
+export const sameShopName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-/** The shops a card's waiver rules name, once each (any case), in rule order; none without. */
-export function merchantsOf(card: Card | null | undefined): string[] {
-	const kept: string[] = []
-	for (const rule of card?.annualFee?.waive?.rules ?? []) {
-		const shop = rule.shop?.trim()
-		if (shop && !kept.some((other) => sameMerchant(other, shop))) kept.push(shop)
-	}
-	return kept
-}
+/** The shops a purchase on the card can pick (DD-238): its list while it has a fee; none without. */
+export const shopsOf = (card: Card | null | undefined): Shop[] => (card?.annualFee ? (card.shops ?? []) : [])
 
-/** Whether `merchant` is one of the card's waiver shops. */
-export const isFeeMerchant = (card: Card, merchant: string | undefined): boolean =>
-	merchant !== undefined && merchantsOf(card).some((name) => sameMerchant(name, merchant))
+/** The name of the card's shop `id`, fee or not; undefined when it has none by that id. */
+export const shopName = (card: Card | null | undefined, id: string | undefined): string | undefined =>
+	id === undefined ? undefined : card?.shops?.find((shop) => shop.id === id)?.name
 
-/** How many of `purchases` a rule counts (at its shop, of at least its minimum), and their total. */
+/**
+ * How many of `purchases` a rule counts (at its shop, of at least its minimum), and their total.
+ * A logged fee (DD-243) never counts: the fee can't help waive itself.
+ */
 export function ruleCounts(rule: FeeRule, purchases: readonly Purchase[]): { count: number; total: number } {
 	let count = 0
 	let total = 0
 	for (const p of purchases) {
-		if (rule.shop !== undefined && (p.merchant === undefined || !sameMerchant(p.merchant, rule.shop))) continue
+		if (p.annualFee) continue
+		if (rule.shopId !== undefined && p.shopId !== rule.shopId) continue
 		if (rule.minEach !== undefined && p.amount < rule.minEach) continue
 		count++
 		total += p.amount
@@ -67,8 +64,11 @@ export function ruleCounts(rule: FeeRule, purchases: readonly Purchase[]): { cou
 	return { count, total }
 }
 
-/** One rule's progress: what it counts, how far towards its target (`done`), and whether it is reached. */
-export type RuleProgress = { rule: FeeRule; count: number; total: number; done: number; met: boolean }
+/**
+ * One rule's progress: what it counts, how far towards its target (`done`), and whether it is
+ * reached; `shop` is the name of its shop, when it names one the card still lists.
+ */
+export type RuleProgress = { rule: FeeRule; count: number; total: number; done: number; met: boolean; shop?: string }
 
 /** How far a card has come towards waiving its fee this fee year. */
 export type FeeProgress = {
@@ -82,6 +82,8 @@ export type FeeProgress = {
 	waivable: boolean
 	/** Whether the waiver's rules are met (all or any, by its `match`); false when not waivable. */
 	met: boolean
+	/** The fee logged as a purchase on the card in its bill month (DD-243), if it was. */
+	logged?: Purchase
 }
 
 /**
@@ -93,18 +95,22 @@ export function feeProgress(card: Card, purchases: readonly Purchase[], today: P
 	if (!fee) return null
 	const year = feeYear(fee.month, today)
 	const daysLeft = year.billing ? 0 : Math.max(0, daysBetween(today, year.to))
+	const own = purchases.filter((p) => p.cardId === card.id)
+	const logged = own.find((p) => p.annualFee && p.date.startsWith(`${year.billMonth}-`))
+	const loggedPart = logged ? { logged } : {}
 	const waive = fee.waive
-	if (!waive || waive.rules.length === 0) return { fee, year, daysLeft, rules: [], waivable: false, met: false }
-	const mine = purchases.filter(
-		(p) => p.cardId === card.id && compareDates(p.date, year.from) >= 0 && compareDates(p.date, year.to) <= 0,
-	)
+	if (!waive || waive.rules.length === 0) {
+		return { fee, year, daysLeft, rules: [], waivable: false, met: false, ...loggedPart }
+	}
+	const mine = own.filter((p) => compareDates(p.date, year.from) >= 0 && compareDates(p.date, year.to) <= 0)
 	const rules = waive.rules.map((rule): RuleProgress => {
 		const { count, total } = ruleCounts(rule, mine)
 		const done = rule.goal === "times" ? count : total
-		return { rule, count, total, done, met: done >= rule.target }
+		const shop = shopName(card, rule.shopId)
+		return { rule, count, total, done, met: done >= rule.target, ...(shop ? { shop } : {}) }
 	})
 	const met = waive.match === "any" ? rules.some((r) => r.met) : rules.every((r) => r.met)
-	return { fee, year, daysLeft, rules, waivable: true, met }
+	return { fee, year, daysLeft, rules, waivable: true, met, ...loggedPart }
 }
 
 /**
@@ -124,9 +130,20 @@ export function feeState(progress: FeeProgress | null): FeeState | null {
 /** Days before the fee year ends when a pending waiver is called out (Home's _Needs you_, DD-237). */
 export const FEE_SOON_DAYS = 60
 
-/** Whether a waiver still to meet ends within `FEE_SOON_DAYS`, or has just ended unmet. */
+/**
+ * Whether the fee can be logged as a purchase now (DD-243): in its bill month, not waived, and
+ * not logged yet.
+ */
+export const canLogFee = (progress: FeeProgress | null): boolean =>
+	!!progress?.year.billing && !progress.met && !progress.logged
+
+/**
+ * Whether Home calls the fee out: a waiver still to meet that ends within `FEE_SOON_DAYS`, or a
+ * fee to log in its bill month (`canLogFee`). Once logged, it is dealt with.
+ */
 export const feeNeedsAttention = (progress: FeeProgress | null): boolean =>
-	!!progress?.waivable && !progress.met && progress.daysLeft <= FEE_SOON_DAYS
+	canLogFee(progress) ||
+	(!!progress?.waivable && !progress.met && !progress.year.billing && progress.daysLeft <= FEE_SOON_DAYS)
 
 /** The date the fee is billed on, for sorting: the first of its bill month. */
 export const feeBillDate = (progress: FeeProgress): PlainDate => `${progress.year.billMonth}-01`

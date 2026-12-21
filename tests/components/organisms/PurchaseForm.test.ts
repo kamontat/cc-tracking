@@ -232,13 +232,21 @@ const shopCard: Card = {
 		month: 3,
 		waive: {
 			rules: [
-				{ goal: "times" as const, target: 1, shop: "Big C" },
-				{ goal: "times" as const, target: 1, shop: "Lotus's" },
+				{ goal: "times" as const, target: 1, shopId: "s1" },
+				{ goal: "times" as const, target: 1, shopId: "s2" },
 			],
 			match: "any",
 		},
 	},
+	shops: [
+		{ id: "s1", name: "Big C" },
+		{ id: "s2", name: "Lotus's" },
+		{ id: "s3", name: "Tops" },
+	],
 }
+
+/** The same shops on a card whose fee was turned off: none offered, but a purchase's own still shows. */
+const feeOff: Card = { ...card, shops: shopCard.shops ?? [] }
 
 const submitNow = () => $("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
 
@@ -258,8 +266,10 @@ const typeAmount = (value: string) => {
 	flushSync()
 }
 
-test("no shop field when the card has no waiver shops", () => {
+test("no shop field when the card has no shops, or no fee to waive", () => {
 	show()
+	expect($('select[name="merchant"]')).toBeNull()
+	show({ card: feeOff })
 	expect($('select[name="merchant"]')).toBeNull()
 })
 
@@ -267,46 +277,59 @@ test("a card with waiver shops offers No shop then its shops, and saves the shop
 	const saved = show({ card: shopCard })
 	const select = $<HTMLSelectElement>('select[name="merchant"]')
 	expect(select?.getAttribute("data-field")).toBe("merchant")
-	const options = [...(select?.options ?? [])].map((o) => o.value)
-	expect(options).toEqual(["", "Big C", "Lotus's"])
+	const options = [...(select?.options ?? [])].map((o) => [o.value, o.textContent?.trim()])
+	expect(options).toEqual([
+		["", "No shop"],
+		["s1", "Big C"],
+		["s2", "Lotus's"],
+		["s3", "Tops"],
+	])
 	typeAmount("120")
-	pick("Big C")
+	pick("s1")
 	submitNow()
-	expect(saved[0]?.merchant).toBe("Big C")
+	expect(saved[0]?.shopId).toBe("s1")
 })
 
-test("No shop saves no merchant key", () => {
+test("the shop comes before the note", () => {
+	show({ card: shopCard })
+	const names = [...document.body.querySelectorAll(".fields [name]")].map((field) => field.getAttribute("name"))
+	expect(names).toEqual(["date", "amount", "merchant", "note"])
+})
+
+test("No shop saves no shop key", () => {
 	const saved = show({ card: shopCard })
 	typeAmount("120")
 	submitNow()
-	expect(saved[0]).not.toHaveProperty("merchant")
+	expect(saved[0]).not.toHaveProperty("shopId")
 })
 
-test("editing keeps a shop no longer on the card, and clearing it removes the key", () => {
+test("editing keeps the shop picked, clearing it removes the key, and a logged fee keeps its mark", () => {
 	const purchase: Purchase = {
 		id: "p1",
 		cardId: "5",
 		date: "2026-10-20",
 		amount: 50_00,
 		note: "milk",
-		merchant: "Tops",
+		shopId: "s3",
 		listId: "l1",
 		addedAt: "2026-10-20T01:00:00.000Z",
+		annualFee: true,
 	}
 	const saved = show({ card: shopCard, purchase })
 	const select = $<HTMLSelectElement>('select[name="merchant"]')
-	expect([...(select?.options ?? [])].map((o) => o.value)).toEqual(["", "Big C", "Lotus's", "Tops"])
-	expect(select?.value).toBe("Tops")
+	expect(select?.value).toBe("s3")
 	submitNow()
-	expect(saved[0]).toMatchObject({ merchant: "Tops", addedAt: purchase.addedAt })
+	expect(saved[0]).toMatchObject({ shopId: "s3", addedAt: purchase.addedAt, annualFee: true })
 	pick("")
 	submitNow()
-	expect(saved[1]).not.toHaveProperty("merchant")
+	expect(saved[1]).not.toHaveProperty("shopId")
 	expect(saved[1]).toMatchObject({ id: "p1", note: "milk" })
 })
 
-test("a purchase with a shop shows the field even when the card has none", () => {
-	const purchase: Purchase = { id: "p2", cardId: "5", date: "2026-10-20", amount: 50_00, note: "", merchant: "Tops" }
-	show({ purchase })
-	expect($<HTMLSelectElement>('select[name="merchant"]')?.value).toBe("Tops")
+test("a purchase at a shop shows it on a card whose fee is off", () => {
+	const purchase: Purchase = { id: "p2", cardId: "5", date: "2026-10-20", amount: 50_00, note: "", shopId: "s3" }
+	show({ card: feeOff, purchase })
+	const select = $<HTMLSelectElement>('select[name="merchant"]')
+	expect(select?.value).toBe("s3")
+	expect(select?.selectedOptions[0]?.textContent?.trim()).toBe("Tops")
 })

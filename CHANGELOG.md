@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-21: Card form mistakes show on the field that is wrong, the limit group form does too, cards track their annual fee, restoring a copy shows what Merge changes, and every form checks what you type as you type it
+## 2026-12-21: Card form mistakes show on the field that is wrong, the limit group form does too, cards track their annual fee, restoring a copy shows what Merge changes, and every form checks what you type as you type it, and a card's shops keep their purchases when renamed and its annual fee can be logged as a purchase
 
 ### BREAKING CHANGES
 
@@ -73,6 +73,30 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
   </details>
 
+- A card now keeps its own list of _Shops_, in the card form's _Annual fee_ section after the
+  conditions. It folds away under a line naming the shops; open it to type a name straight into
+  its row, remove one with ×, or press _Add a shop_. A condition's _Only at shop_ picks from
+  this list.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Edit card with Shops open under the conditions: Central and Shell, and Add a shop](docs/changelog/2026-12-21/card-shops-en.png)
+
+  </details>
+
+- In the bill month, a fee that wasn't waived offers _Log the fee_ on the card panel. It saves
+  the fee as a purchase dated today, so it counts in the statement and what you owe, never
+  towards a waiver, and reads _Annual fee_ when it has no note. Until then, _Needs you_ and the
+  card's tile remind you: "Open the card to log it as a purchase".
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Card panel with its annual fee charged this month and the Log the fee button](docs/changelog/2026-12-21/fee-log-en.png)
+
+  </details>
+
 ### Improvements
 
 - When _Add card_ or _Save changes_ is refused, each mistake now shows in red under the field it
@@ -118,6 +142,11 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - The payment button now just says _Save_, for today or a later date. The note above it still
   says when a payment is a plan or leaves credit on the card.
 
+- Renaming a shop now keeps every purchase made there counting towards the waiver, and the new
+  name shows everywhere. Shop names already saved, and copies saved before, are matched to the
+  card's shops on their own.
+- The purchase form asks for the _Shop_ before the _Note_, as a purchase list order does.
+
 ### Decisions
 
 - A save that fails for another reason, not because of a field, still shows above the form,
@@ -148,6 +177,11 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   names given here, as before, and everything else takes the copy's.
 - _Clean old data_ remembers what it deleted, so merging an older copy doesn't bring those
   purchases back.
+
+- Shops are kept per card, each with an id of its own, rather than matched by name, so a rename
+  can't drop earlier purchases from the count. Not chosen: one shop list shared by every card.
+- The fee is logged only when you press the button, never added on its own, so the app still
+  just tracks it.
 
 ### Technical
 
@@ -200,6 +234,21 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   `purchaseList.markSentAnyway`, `purchaseList.error.noAmount`, `reply.error.answerLine`,
   `backup.error.empty`; `pay.submit` replaces `pay.submit.record`, `.plan` and `.empty`.
 - A disabled button in `DetailPanel` is drawn faded.
+
+- `Card.shops` (`Shop { id, name }`); `FeeRule.shopId`, `Purchase.shopId` and `ListLine.shopId`
+  replace the name-based `shop` and `merchant` (DD-238). `adoptShopNames`
+  (`#lib/domain/shop-ids`) moves names onto ids: once at startup (`migrateShopIds`, marker
+  `cc:migration:shop-ids`) and while reading a version 6 or 7 backup.
+- Backups are version 8 (`shops`, `shopId`, `annualFee`); restore reads versions 3 to 8
+  (`backup.problem.badShop` replaces `badMerchant`; new `backup.problem.badFeeMark`).
+- `Purchase.annualFee: true` marks a logged fee (DD-243, FR-42): `ruleCounts` skips it,
+  `FeeProgress.logged` finds it, `canLogFee` gates the button, and `feeNeedsAttention` covers
+  the bill month until it is logged. `FeeSummary` takes `onlog` and `busy`; `CardPanel.logFee`
+  saves it.
+- The card form's shops are a `details.shops` after the conditions (`shopsOpen`, unfolded when
+  a submit has a `shopName.<n>` problem), one `.shop-panel` of rows checked live through
+  `FormCheck` (`form.error.shopName`, `form.error.shopSame`). New keys `form.fee.shopsNone`,
+  `fee.log.ask`, `fee.log`, `fee.logged`, `fee.purchase`, `home.fee.log`.
 
 ## 2026-12-20: Dependencies and tools upgraded
 

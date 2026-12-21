@@ -1,4 +1,4 @@
-import type { Card, CardLedger, CardPayment, LimitGroup, PurchaseList } from "#lib/domain/types"
+import type { Card, CardLedger, CardPayment, LimitGroup, Purchase, PurchaseList } from "#lib/domain/types"
 import type { Upcoming } from "#lib/ui/ledger-drawer"
 
 import { readFileSync } from "node:fs"
@@ -1001,17 +1001,25 @@ test("when a row alone on its day goes, focus moves to the next day's heading", 
 	expect(deepActive()).toBe(root.querySelector('[data-refocus="day:2026-10-29"]'))
 })
 
-const withShop = (entry: TxEntry, merchant: string): TxEntry => {
+const withShop = (entry: TxEntry, shopId: string, extra: Partial<Purchase> = {}): TxEntry => {
 	if (entry.kind !== "purchase") throw new Error("expected a purchase")
-	return { ...entry, purchase: { ...entry.purchase, merchant } }
+	const shops = [
+		{ id: "s1", name: "Big C" },
+		{ id: "s2", name: "Tops" },
+	]
+	return {
+		...entry,
+		card: entry.card ? { ...entry.card, shops } : entry.card,
+		purchase: { ...entry.purchase, shopId, ...extra },
+	}
 }
 
 test("a purchase's shop shows beside its note on the sub line", async () => {
 	const shopped = purchase("s1", 50_00, "milk")
 	const bare = purchase("s2", 20_00)
 	const { root } = await show({
-		entries: [withShop(shopped, "Big C"), withShop(bare, "Tops")],
+		entries: [withShop(shopped, "s1"), withShop(bare, "s2", { annualFee: true })],
 	})
 	expect(text(root, '[data-row="buy:A:s1"] .a-sub')).toBe("milk · at Big C · 31 Oct 2026")
-	expect(text(root, '[data-row="buy:A:s2"] .a-sub')).toBe("at Tops · 31 Oct 2026")
+	expect(text(root, '[data-row="buy:A:s2"] .a-sub')).toBe("Annual fee · at Tops · 31 Oct 2026")
 })

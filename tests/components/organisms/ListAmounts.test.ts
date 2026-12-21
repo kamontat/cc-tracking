@@ -90,7 +90,7 @@ interface EntryChange {
 	date: string
 	entries: Record<string, string[]>
 	notes: Record<string, string[]>
-	merchants: Record<string, string[]>
+	shopIds: Record<string, string[]>
 }
 
 const side = createRawSnippet(() => ({
@@ -143,7 +143,7 @@ const show = async (props: Record<string, unknown> = {}, opts: { heldA?: number;
 			date: "2026-10-31",
 			entries: {},
 			notes: {},
-			merchants: {},
+			shopIds: {},
 			sheet: null,
 			...props,
 		}),
@@ -192,8 +192,8 @@ const show = async (props: Record<string, unknown> = {}, opts: { heldA?: number;
 			get notes() {
 				return get<Record<string, string[]>>("notes")
 			},
-			get merchants() {
-				return get<Record<string, string[]>>("merchants")
+			get shopIds() {
+				return get<Record<string, string[]>>("shopIds")
 			},
 			get sheet() {
 				return get<ListSheet>("sheet")
@@ -759,7 +759,7 @@ test("each card has an optional Note beside its amount, sent with the entries an
 		date: "2026-10-31",
 		entries: { A: ["100"], B: ["50"] },
 		notes: { A: [" fuel "] },
-		merchants: {},
+		shopIds: {},
 	})
 	expect(flat(row("A").querySelector(".what small"))).toBe("room after ฿49,850.00 · fuel")
 })
@@ -907,12 +907,16 @@ const S: Card = {
 		month: 3,
 		waive: {
 			rules: [
-				{ goal: "times" as const, target: 1, shop: "Central" },
-				{ goal: "times" as const, target: 1, shop: "Lotus" },
+				{ goal: "times" as const, target: 1, shopId: "c" },
+				{ goal: "times" as const, target: 1, shopId: "l" },
 			],
 			match: "any",
 		},
 	},
+	shops: [
+		{ id: "c", name: "Central" },
+		{ id: "l", name: "Lotus" },
+	],
 }
 const shopsReady = (c: Card) => readyRow(c, room(g1, 50_000_00))
 const shopSelect = async (id: string, order = 0) =>
@@ -930,8 +934,8 @@ test("a card whose fee names shops picks one per order beside its note; others h
 	const select = await shopSelect("S")
 	expect(optionsOf(select)).toEqual([
 		["", "No shop"],
-		["Central", "Central"],
-		["Lotus", "Lotus"],
+		["c", "Central"],
+		["l", "Lotus"],
 	])
 	expect(select.value).toBe("")
 	expect(select.getAttribute("aria-label")).toBe("Shop for Card S")
@@ -940,8 +944,8 @@ test("a card whose fee names shops picks one per order beside its note; others h
 	)
 	expect(fields).toEqual(["amount", "merchant", "note"])
 	await type("S", "100")
-	await pick(select, "Lotus")
-	expect(changes.at(-1)?.merchants).toEqual({ S: ["Lotus"] })
+	await pick(select, "l")
+	expect(changes.at(-1)?.shopIds).toEqual({ S: ["l"] })
 	expect(flat(row("S").querySelector(".what small"))).toMatch(/^room after .+ · at Lotus$/)
 	await typeNote("S", "gift")
 	expect(flat(row("S").querySelector(".what small"))).toMatch(/^room after .+ · at Lotus · gift$/)
@@ -952,28 +956,33 @@ test("a card whose fee names shops picks one per order beside its note; others h
 	expect((await shopSelect("S")).options[0]?.textContent?.trim()).toBe("ไม่ระบุร้าน")
 })
 
-test("a starting shop is picked, and one no longer on the card is still offered", async () => {
+test("a starting shop is picked, and the card's shops are offered by name even once a rename", async () => {
+	const renamed = { ...S, shops: [{ id: "c", name: "Central World" }, ...(S.shops ?? []).slice(1)] }
 	await show({
-		cards: [S],
-		ready: [S].map(shopsReady),
+		cards: [renamed],
+		ready: [renamed].map(shopsReady),
 		entries: { S: ["1", "2"] },
-		merchants: { S: ["Central", "Big C"] },
+		shopIds: { S: ["c", "l"] },
 	})
-	expect((await shopSelect("S", 0)).value).toBe("Central")
+	expect((await shopSelect("S", 0)).value).toBe("c")
 	const second = await shopSelect("S", 1)
-	expect(second.value).toBe("Big C")
-	expect(optionsOf(second).map(([value]) => value)).toEqual(["", "Central", "Lotus", "Big C"])
+	expect(second.value).toBe("l")
+	expect(optionsOf(second)).toEqual([
+		["", "No shop"],
+		["c", "Central World"],
+		["l", "Lotus"],
+	])
 	expect(second.getAttribute("aria-label")).toBe("Shop for Card S, order 2")
 })
 
 test("adding and removing orders keeps each order's shop with it", async () => {
 	const { changes } = await show({ cards: [S], ready: [S].map(shopsReady) })
 	await type("S", "100")
-	await pick(await shopSelect("S"), "Central")
+	await pick(await shopSelect("S"), "c")
 	await addOrder("S")
-	await pick(await shopSelect("S", 1), "Lotus")
-	expect(changes.at(-1)?.merchants["S"]).toEqual(["Central", "Lotus"])
+	await pick(await shopSelect("S", 1), "l")
+	expect(changes.at(-1)?.shopIds["S"]).toEqual(["c", "l"])
 	await click(step("S").querySelector('[data-order="0"] [data-action="remove-order"]'))
-	expect(changes.at(-1)?.merchants["S"]).toEqual(["Lotus"])
-	expect((await shopSelect("S")).value).toBe("Lotus")
+	expect(changes.at(-1)?.shopIds["S"]).toEqual(["l"])
+	expect((await shopSelect("S")).value).toBe("l")
 })

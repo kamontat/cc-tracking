@@ -22,7 +22,7 @@
 	} from "#lib/domain/owner"
 	import { locationName, sortLocations } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { blankRule, cardFieldError, draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
+	import { blankRule, blankShop, cardFieldError, draftOf, keptIn, readCardDraft } from "#lib/ui/card-form"
 	import { LIMITS_ADDRESS } from "#lib/ui/cards-query"
 	import { FormCheck, problemError } from "#lib/ui/form-check.svelte"
 
@@ -32,8 +32,10 @@
 	 * segmented control of every stored location, A to Z by shown name; the limit group,
 	 * `name (holder) · limit`, required, or with none stored a note to add one from Limits; the cardholder, the group's account holder or a supplementary card
 	 * with its own holder), *Billing cycle* (the kind, then the close day beside *due days after
-	 * close* or *due on day*), *Annual fee* (DD-237: a switch, then the fee beside its bill month and
-	 * the conditions that waive it, each with its own switch, *Needs* all or any once two are on)
+	 * close* or *due on day*), *Annual fee* (DD-237: a switch, then the fee beside its bill month, the
+	 * conditions that waive it, each counting times or baht, optionally at one of the card's shops,
+	 * *Needs* all or any once two are on, then the shops themselves (DD-238), folded under a summary
+	 * of their names: one panel, a name per row with its remove, and the add row last)
 	 * and *Comment*; then the submit. Archive and Delete live on the card
 	 * panel's More menu, not here.
 	 *
@@ -151,11 +153,28 @@
 		if (name !== "comment") recheck(name)
 	}
 
-	/** Drops every rule's messages: removing a rule renumbers the rest. */
-	const clearRules = () => {
+	/** Drops every message whose field starts with `prefix`: removing a row renumbers the rest. */
+	const clearAll = (prefix: "rule" | "shopName") => {
 		for (const field of Object.keys(check.problems) as ErrorField[])
-			if (field.startsWith("rule")) check.set(field, null)
+			if (field.startsWith(prefix)) check.set(field, null)
 	}
+
+	/** Removes the shop at `index`; a rule that counted only there now counts at any shop. */
+	const removeShop = (index: number) => {
+		const gone = draft.fee.shops[index]?.id
+		draft.fee.shops = draft.fee.shops.filter((_, at) => at !== index)
+		for (const rule of draft.fee.rules) if (rule.shopId === gone) rule.shopId = ""
+		clearAll("shopName")
+	}
+
+	/** Whether the shop list is unfolded; folded at first, its names shown on its summary. */
+	let shopsOpen = $state(false)
+	const shopNames = $derived(
+		draft.fee.shops
+			.map((shop) => shop.name.trim())
+			.filter(Boolean)
+			.join(", "),
+	)
 
 	const picked = (event: Event) => (event.currentTarget as HTMLSelectElement).value
 
@@ -171,6 +190,7 @@
 		if (busy) return
 		const read = readCardDraft(draft, card, groups, locations)
 		if (!read.ok) {
+			if (Object.keys(read.errors).some((field) => field.startsWith("shopName"))) shopsOpen = true
 			check.submit(Object.fromEntries(Object.entries(read.errors).map(([field, key]) => [field, problemError(key)])))
 			return
 		}
@@ -417,7 +437,7 @@
 						draft.fee.on = ticked(event)
 						check.set("feeAmount", null)
 						check.set("feeMonth", null)
-						clearRules()
+						clearAll("rule")
 					}}>
 				<span>{tr("form.fee.has")}</span>
 			</label>
@@ -475,7 +495,7 @@
 											aria-label={tr("form.fee.ruleRemove", { n })}
 											onclick={() => {
 												draft.fee.rules = draft.fee.rules.filter((_, at) => at !== index)
-												clearRules()
+												clearAll("rule")
 											}}>
 											<SvgIcon name="close" />
 										</button>
@@ -515,15 +535,17 @@
 									<div class="pair">
 										<label>
 											{tr("form.fee.shop")}
-											<input
+											<select
 												name="ruleShop"
-												type="text"
-												placeholder={tr("form.fee.shopAny")}
-												value={rule.shop}
-												autocomplete="off"
-												oninput={(event) => {
-													rule.shop = (event.currentTarget as HTMLInputElement).value
+												value={rule.shopId}
+												onchange={(event) => {
+													rule.shopId = picked(event)
 												}}>
+												<option value="">{tr("form.fee.shopAny")}</option>
+												{#each draft.fee.shops as shop, at (shop.id)}
+													<option value={shop.id}>{shop.name.trim() || tr("form.fee.shopName", { n: at + 1 })}</option>
+												{/each}
+											</select>
 										</label>
 										<label>
 											{tr("form.fee.minEach")}
@@ -577,6 +599,60 @@
 						</div>
 					</fieldset>
 				{/if}
+
+				<details class="shops" bind:open={shopsOpen}>
+					<summary>
+						<span class="shops-title">{tr("form.fee.shops")}</span>
+						<span class="shops-names">{shopNames || tr("form.fee.shopsNone")}</span>
+						<span class="shops-chev"><SvgIcon name="chevron" /></span>
+					</summary>
+					<p class="hint">{tr("form.fee.shopsHint")}</p>
+					<div class="shop-panel">
+						{#if draft.fee.shops.length > 0}
+							<ol class="shop-list">
+								{#each draft.fee.shops as shop, index (shop.id)}
+									{@const n = index + 1}
+									<li data-shop={shop.id}>
+										<div row class="shop-row">
+											<input
+												name="shopName"
+												type="text"
+												aria-label={tr("form.fee.shopName", { n })}
+												value={shop.name}
+												autocomplete="off"
+												oninput={(event) => {
+													shop.name = (event.currentTarget as HTMLInputElement).value
+													recheck(`shopName.${index}`)
+												}}
+												{...check.attrs(`shopName.${index}`)}>
+											<button
+												type="button"
+												class="remove-shop"
+												data-variant="quiet"
+												data-action="remove-shop"
+												aria-label={tr("form.fee.shopRemove", { n })}
+												onclick={() => removeShop(index)}>
+												<SvgIcon name="close" />
+											</button>
+										</div>
+										{@render problem(`shopName.${index}`)}
+									</li>
+								{/each}
+							</ol>
+						{/if}
+						<button
+							type="button"
+							class="add-shop"
+							data-variant="quiet"
+							data-action="add-shop"
+							onclick={() => {
+								draft.fee.shops = [...draft.fee.shops, blankShop()]
+							}}>
+							<SvgIcon name="plus" />
+							{tr("form.fee.shopAdd")}
+						</button>
+					</div>
+				</details>
 			{/if}
 		</article>
 	</section>
@@ -889,6 +965,164 @@
 	.card-form .cond-head > button,
 	.card-form .cond-head > button {
 		padding-block: var(--cc-space-1);
+	}
+
+	/* The shops: folded under a summary (its title, the names, a chevron), unfolding the hint and
+	   one panel of rows like the conditions', a name per row with its remove, the add row last. */
+	.card-form details.shops {
+		display: flex;
+		flex-direction: column;
+		gap: var(--cc-space-2);
+	}
+
+	.card-form .shops > summary {
+		display: flex;
+		align-items: center;
+		gap: var(--cc-space-2);
+		padding: var(--cc-space-2) var(--cc-space-3);
+		font-size: var(--cc-text-sm);
+		list-style: none;
+		cursor: pointer;
+		background: var(--cc-surface-sunken);
+		border-radius: var(--cc-radius-sm);
+	}
+
+	.card-form .shops > summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.card-form .shops-title {
+		font-weight: 600;
+		color: var(--cc-text);
+	}
+
+	.card-form .shops-names {
+		flex: 1;
+		min-inline-size: 0;
+		overflow: hidden;
+		color: var(--cc-text-muted);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.card-form .shops-chev {
+		display: grid;
+		place-items: center;
+		color: var(--cc-text-muted);
+		transition: rotate var(--cc-row-motion) var(--cc-sheet-ease);
+	}
+
+	.card-form .shops[open] .shops-chev {
+		rotate: 0.5turn;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.card-form .shops-chev {
+			transition: none;
+		}
+	}
+
+	.card-form .shop-panel {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		border: var(--cc-border-width) solid var(--cc-border);
+		border-radius: var(--cc-radius-sm);
+	}
+
+	.card-form .shop-list {
+		display: flex;
+		flex-direction: column;
+		padding: 0;
+		margin: 0;
+		list-style: none;
+	}
+
+	.card-form .shop-list > li {
+		display: flex;
+		flex-direction: column;
+		padding: var(--cc-space-1) var(--cc-space-1) var(--cc-space-1) var(--cc-space-3);
+		border-bottom: var(--cc-border-width) solid var(--cc-border);
+	}
+
+	.card-form .shop-list > li:has([data-problem="error"]) {
+		padding-bottom: var(--cc-space-2);
+		background: var(--cc-danger-surface);
+	}
+
+	.card-form .shop-row {
+		flex-direction: row;
+		align-items: center;
+		gap: var(--cc-space-1);
+	}
+
+	/* The name types straight into its row: no box of its own, the row's ring when focused. */
+	.card-form .shop-row > input {
+		flex: 1;
+		padding-inline: 0;
+		padding-block: var(--cc-space-2);
+		background: transparent;
+		border: 0;
+		border-radius: 0;
+	}
+
+	.card-form .shop-row > input:focus-visible {
+		outline: none;
+		box-shadow: none;
+	}
+
+	.card-form .shop-list > li:focus-within {
+		box-shadow: var(--cc-focus-ring-inset);
+	}
+
+	.card-form .shop-row > .remove-shop {
+		display: grid;
+		flex: none;
+		place-items: center;
+		inline-size: var(--cc-control-size);
+		block-size: var(--cc-control-size);
+		align-self: center;
+		padding: 0;
+		color: var(--cc-text-muted);
+		background: transparent;
+		border: 0;
+	}
+
+	.card-form .shop-row > .remove-shop:hover {
+		color: var(--cc-text);
+		background: var(--cc-surface-sunken);
+	}
+
+	.card-form .shop-panel > .add-shop {
+		display: flex;
+		align-items: center;
+		align-self: stretch;
+		gap: var(--cc-space-1);
+		padding: var(--cc-space-3);
+		color: var(--cc-accent);
+		background: var(--cc-surface-sunken);
+		border: 0;
+		border-radius: 0;
+	}
+
+	.card-form .shop-panel > .add-shop:hover {
+		background: var(--cc-border);
+	}
+
+	/* With no shops yet, the add row is the whole panel, on the panel's own ground. */
+	.card-form .shop-panel > .add-shop:only-child {
+		background: transparent;
+	}
+
+	.card-form .shop-panel > .add-shop:only-child:hover {
+		background: var(--cc-surface-sunken);
+	}
+
+	.card-form .shops-chev :global(.icon),
+	.card-form .shop-row :global(.icon),
+	.card-form .add-shop :global(.icon) {
+		inline-size: var(--cc-icon-size-sm);
+		block-size: var(--cc-icon-size-sm);
 	}
 
 	.card-form .add-rule {

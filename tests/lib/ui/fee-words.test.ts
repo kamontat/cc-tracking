@@ -7,13 +7,17 @@ import { ruleWords } from "#lib/ui/fee-words"
 
 afterEach(() => setLocale("en"))
 
-const progress = (rule: RuleProgress["rule"], done: number): RuleProgress => ({
-	rule,
-	count: 0,
-	total: 0,
-	done,
-	met: done >= rule.target,
-})
+const progress = (rule: RuleProgress["rule"] & { shop?: string }, done: number): RuleProgress => {
+	const { shop, ...plain } = rule
+	return {
+		rule: shop ? { ...plain, shopId: "s1" } : plain,
+		count: 0,
+		total: 0,
+		done,
+		met: done >= rule.target,
+		...(shop ? { shop } : {}),
+	}
+}
 
 test("a rule reads its progress, then where and how much each, as given", () => {
 	expect(ruleWords(progress({ goal: "times", target: 10 }, 3))).toBe("Used 3 of 10 times")

@@ -6,7 +6,7 @@
 
 	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
-	import { merchantsOf, sameMerchant } from "#lib/domain/annual-fee"
+	import { shopsOf } from "#lib/domain/annual-fee"
 	import { isCloseDate } from "#lib/domain/cycle"
 	import { compareDates, isValidDate } from "#lib/domain/date"
 	import { amountOf, formatAmountInput } from "#lib/domain/money"
@@ -15,7 +15,7 @@
 	import { FormCheck, type Problem, problemError, problemWarning } from "#lib/ui/form-check.svelte"
 
 	/**
-	 * A purchase's form, the card fixed and named (FR-21), then its date, amount and note, in place
+	 * A purchase's form, the card fixed and named (FR-21), then its date, amount, shop and note, in place
 	 * of the card in its panel (RD-24). Given a
 	 * saved `purchase` it edits it, with *Save changes*, keeping its id, card and `addedAt`. With
 	 * none it adds one, with *Save purchase*: dated today, blank otherwise, its id made once when
@@ -26,8 +26,9 @@
 	 * *Save* into *Save anyway*, which saves. Each field checks itself as it is typed in.
 	 * *Save* calls `onsave` with the purchase at once; with `oncancel`, a quiet *Cancel* beside it
 	 * calls that. `error` says why a save failed; what was typed stays (UI-11). When the card has
-	 * waiver shops, or the purchase already names one, a *Shop* picker offers *No shop* then those
-	 * shops; the saved purchase carries `merchant` only when one is picked.
+	 * waiver shops, or the purchase already names one, a *Shop* picker, before the note, offers *No shop* then those
+	 * shops by name; the saved purchase carries the shop's id (`shopId`) only when one is picked. A
+	 * logged annual fee (DD-243) keeps its mark through an edit.
 	 */
 	interface Props {
 		/** The card the purchase is on; it is shown, never picked. */
@@ -60,8 +61,8 @@
 	let date = $state<PlainDate>("")
 	let amount = $state("")
 	let note = $state("")
-	/** The shop it was bought at; "" is none. */
-	let merchant = $state("")
+	/** The id of the card's shop it was bought at; "" is none. */
+	let shopId = $state("")
 	let form: HTMLFormElement | undefined = $state()
 	/** A field the form can name as wrong, top to bottom. */
 	type CheckField = "date" | "amount"
@@ -86,7 +87,7 @@
 			date = today
 			amount = ""
 			note = ""
-			merchant = ""
+			shopId = ""
 			check.reset()
 			warnFilled()
 			return
@@ -96,7 +97,7 @@
 		date = next.date
 		amount = formatAmountInput(next.amount)
 		note = next.note
-		merchant = next.merchant ?? ""
+		shopId = next.shopId ?? ""
 		check.reset()
 		warnFilled()
 	}
@@ -115,11 +116,11 @@
 	})
 
 	const color = $derived(card ? groupColor(card, groups) : null)
-	/** The card's waiver shops, then the purchase's own shop when the card no longer lists it. */
+	/** The card's shops while it has a fee, then the purchase's own shop when that is not among them. */
 	const shops = $derived.by(() => {
-		const names = merchantsOf(card)
-		const own = purchase?.merchant
-		return own && !names.some((name) => sameMerchant(name, own)) ? [...names, own] : names
+		const listed = shopsOf(card)
+		const own = card?.shops?.find((shop) => shop.id === purchase?.shopId)
+		return own && !listed.includes(own) ? [...listed, own] : listed
 	})
 
 	const onSubmit = (event: SubmitEvent | Event) => {
@@ -135,8 +136,7 @@
 		const satang = amountOf(amount.trim())
 		if (!check.submit(found) || satang === null) return
 		const text = note.trim()
-		const shop = merchant.trim()
-		const at = shop ? { merchant: shop } : {}
+		const at = shopId ? { shopId } : {}
 		const detail: Purchase = purchase
 			? {
 					id: purchase.id,
@@ -146,6 +146,7 @@
 					note: text,
 					...at,
 					...(purchase.addedAt ? { addedAt: purchase.addedAt } : {}),
+					...(purchase.annualFee ? { annualFee: true as const } : {}),
 				}
 			: {
 					id: newId,
@@ -232,6 +233,23 @@
 				</span>
 				{@render problem("amount")}
 			</label>
+			{#if shops.length > 0}
+				<label class="wide">
+					{tr("merchant.label")}
+					<select
+						name="merchant"
+						data-field="merchant"
+						value={shopId}
+						onchange={(event) => {
+							shopId = event.currentTarget.value
+						}}>
+						<option value="">{tr("merchant.none")}</option>
+						{#each shops as shop (shop.id)}
+							<option value={shop.id}>{shop.name}</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
 			<label class="wide">
 				{tr("quickAdd.note")}
 				<input
@@ -241,23 +259,6 @@
 					autocomplete="off"
 					bind:value={note}>
 			</label>
-			{#if shops.length > 0}
-				<label class="wide">
-					{tr("merchant.label")}
-					<select
-						name="merchant"
-						data-field="merchant"
-						value={merchant}
-						onchange={(event) => {
-							merchant = event.currentTarget.value
-						}}>
-						<option value="">{tr("merchant.none")}</option>
-						{#each shops as shop (shop)}
-							<option value={shop}>{shop}</option>
-						{/each}
-					</select>
-				</label>
-			{/if}
 		</div>
 		<div class="actions">
 			{#if oncancel}

@@ -126,7 +126,8 @@ const FIELDS: Record<string, MessageKey> = {
 	movedTo: "backup.field.movedTo",
 	takesPurchases: "backup.field.takesPurchases",
 	annualFee: "form.section.fee",
-	merchant: "merchant.label",
+	shopId: "merchant.label",
+	shops: "form.fee.shops",
 }
 
 /** A field's value as the reader reads it: money as baht, dates as dates, ids as names. */
@@ -164,6 +165,8 @@ function valueText(field: string, value: unknown, names: Names): string {
 			return names.groups.get(value as string)?.name ?? String(value)
 		case "owner":
 			return names.owners.get(value as string)?.name ?? String(value)
+		case "shops":
+			return (value as { name: string }[]).map((shop) => shop.name).join(", ")
 		case "annualFee": {
 			// The waive rules are summed up by the card panel; here the fee and its month say enough.
 			const fee = value as { amount: number; month: number; waive?: { rules: unknown[] } }
@@ -227,8 +230,14 @@ function diffsOf(change: MergeChange, names: Names): string[] {
 	const file = change.file as Record<string, unknown>
 	return change.fields.map((name) => {
 		const field = FIELDS[name] ? t(FIELDS[name] as MessageKey) : name
-		const ours = valueText(name, here[name], names)
-		const theirs = valueText(name, file[name], names)
+		// A shop is named on its card's list, the file's copy first (DD-238).
+		const shopOf = (value: unknown) => {
+			const card = names.cards.get(String(here["cardId"] ?? file["cardId"]))
+			return card?.shops?.find((shop) => shop.id === value)?.name ?? (value === undefined ? value : String(value))
+		}
+		const shown = (value: unknown) => (name === "shopId" ? shopOf(value) : value)
+		const ours = valueText(name, shown(here[name]), names)
+		const theirs = valueText(name, shown(file[name]), names)
 		return change.outcome === "keptNewer"
 			? t("backup.diff.kept", { field, here: ours, file: theirs })
 			: t("backup.diff.change", { field, from: ours, to: theirs })
