@@ -78,7 +78,9 @@ Entries are newest first, directly under the file's intro paragraph.
 
 - **Heading**: `## ` + ISO date + `: ` + a short summary in sentence case, no trailing period,
   in the reader's words ("Owed shows each card's holder", not "OwedLines titles"). The summary
-  names the theme of the entry, not a list of every change. Use today's date for new work
+  names the theme of the entry, not a list of every change: two lines on GitHub at most, three
+  only if it must, which is at most 140 characters after the date (Thai vowel and tone marks
+  don't count; `tests/changelog.test.ts` checks it). Use today's date for new work
   unless the user gives one or the changes clearly landed on another day (check
   `git log --date=short`).
 - **Sections** always appear in the order above, with exactly these headings. Leave out any
@@ -168,8 +170,8 @@ so the reader sees the new look before they open the app. An entry with nothing 
    for the reader and, if so, add it to BREAKING CHANGES too. Put its code-level detail in
    Technical.
 5. If an entry for the same date already exists, extend it instead of adding a second heading
-   with that date: add bullets to its sections and extend its title with `, and <this
-   change>`.
+   with that date: add bullets to its sections and rewrite its title to name the day's main
+   themes, still within the heading limit. Don't keep appending `, and <this change>`.
 6. If the entry has a visible change, take its screenshots (see _Screenshots_) and add them.
 7. Insert the entry above the current newest entry in both files and show the user the result.
 

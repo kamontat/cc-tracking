@@ -4,7 +4,21 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-21: Card form mistakes show on the field that is wrong, the limit group form does too, cards track their annual fee, restoring a copy shows what Merge changes, and every form checks what you type as you type it, and a card's shops keep their purchases when renamed and its annual fee can be logged as a purchase, and the filter opens as the same side panel as a card, and the ⋯ menu is a tidy list that holds _Edit card_, and the side panel is docked to the edge, can be resized and widened, and lists are written in it
+## 2026-12-22: Shorter headings in What's new
+
+### Improvements
+
+- Each update in _What's new_ has a short heading again, about two lines, naming the day's main
+  changes instead of listing every one. Six long headings were rewritten.
+
+### Technical
+
+- `tests/changelog.test.ts` caps each heading's summary at 140 characters after the date; Thai
+  vowel and tone marks don't count.
+- The `project-changelog` skill now rewrites a same-day entry's title around its main themes
+  instead of appending `, and <change>` to it.
+
+## 2026-12-21: Forms check as you type, cards track their annual fee, and the side panel docks, resizes and holds the filter and lists
 
 ### BREAKING CHANGES
 
@@ -399,7 +413,7 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   it plain, without a `GH_TOKEN=` prefix, so the sandbox's `gh *` exclusion matches.
   `tests/skills.test.ts` checks that no skill makes or deletes worktrees or uses the prefix.
 
-## 2026-12-13: Each card tile shows its own use of a shared limit, every purchase comes from a purchase list, Your data heads Settings, and screenshots in What's new
+## 2026-12-13: Card tiles show their share of a limit, purchases come from purchase lists, and What's new has screenshots
 
 ### BREAKING CHANGES
 
@@ -559,7 +573,7 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   `CardsState` gains `open` (the open statement's `remaining` above 0). `f.usage=used` and
   `unused` keep their meaning (DD-209, DD-210). ENDPOINTS.md is updated.
 
-## 2026-12-10: Saved lists are locked, a draft can be shared and sent from its panel, Developer mode lasts one visit, and a list's page reads as one receipt
+## 2026-12-10: Saved lists are locked, drafts are shared from their panel, and a list's page reads as one receipt
 
 ### Features
 
@@ -668,7 +682,7 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   `storageUse` and `formatShare`; the new `StorageMeter` atom draws the bar (`role="img"` with a
   label). PRD RD-31 and DD-223.
 
-## 2026-12-07: Copy a purchase list, take one back to draft, and send it from the page you write it on, a tidier guide to the app, and each card on a list shows its holder
+## 2026-12-07: Copy a purchase list, take it back to draft, send it from where you write it, and a tidier guide
 
 ### BREAKING CHANGES
 
@@ -787,7 +801,7 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   `tsconfig.json` sets `erasableSyntaxOnly` and four classes declare their fields instead of
   using parameter properties. `tests/config/package-manager.test.ts` guards the setup.
 
-## 2026-11-22: Owed names each card's holder and hides open statements by default, and Cards dates follow the bill still to pay, and What's new is written for you, in English and Thai
+## 2026-11-22: Owed names each card's holder and hides open statements, Cards dates follow the bill to pay, and What's new is for you
 
 ### BREAKING CHANGES
 
@@ -875,7 +889,7 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   `tests/styles/amount-field.test.ts`, rather than each component's own style.
 - The box's height is `--cc-amount-height` and the amount's width `--cc-amount-width`.
 
-## 2026-11-14: Owed becomes a calendar of what to pay each day, restore from a link, Settings panels and a data summary, Cards filters and totals, and a new spender's reply
+## 2026-11-14: Owed becomes a calendar of what to pay each day, with restore from a link, Settings panels and Cards filters
 
 ### BREAKING CHANGES
 
