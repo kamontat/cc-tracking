@@ -95,3 +95,15 @@ test("a figure that opens something is a button with its figure, pressed while w
 	button?.click()
 	expect(opened).toBe(1)
 })
+
+// The figures follow the panel's own width, not the screen's: beside an open side panel the page is
+// narrow on a wide screen, and four money figures in one row break mid-number.
+test("two figures to a row until the panel itself has room for one row of all of them", async () => {
+	const { readFile } = await import("node:fs/promises")
+	const style = (await readFile("src/components/molecules/GlancePanel.svelte", "utf8")).split("<style>")[1] ?? ""
+	expect(style).toMatch(/\.glance\s*\{[^}]*container:\s*glance\s*\/\s*inline-size/)
+	expect(style).not.toContain("@media (min-width: 900px)")
+	const wide = style.split("@container glance (min-width: 36rem)")[1] ?? ""
+	expect(wide).toMatch(/\.glance__figures\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit, minmax\(0, 1fr\)\)/)
+	expect(wide).toMatch(/:last-child:nth-child\(odd\)\s*\{[^}]*grid-column:\s*auto/)
+})

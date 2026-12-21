@@ -4,8 +4,9 @@
 	/**
 	 * A glance panel, the one Cards and Transactions share (DD-210): one panel, a small title (and an aside, its dates, at the row's end), then
 	 * its figures in a grid split by hairlines, each a label over its figure (in its tone), with a
-	 * note or a usage bar under it. Two to a row on a phone (an odd last one across the row) and all
-	 * in one row from 900px. A figure that opens something (`open`) is a button around its figure,
+	 * note or a usage bar under it. Two to a row (an odd last one across the row) until the panel
+	 * itself is wide enough for all of them in one row: a container query on its own width, so the
+	 * page squeezed beside an open side panel wraps them too. A figure that opens something (`open`) is a button around its figure,
 	 * marked `aria-current` while what it opens is open.
 	 */
 	interface Props {
@@ -64,6 +65,7 @@
 
 <style>
 	.glance {
+		container: glance / inline-size;
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
@@ -120,7 +122,8 @@
 		grid-column: 1 / -1;
 	}
 
-	@media (min-width: 900px) {
+	/* Room for four money figures side by side without breaking one mid-number. */
+	@container glance (min-width: 36rem) {
 		.glance__figures {
 			grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
 		}
