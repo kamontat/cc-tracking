@@ -15,7 +15,7 @@
 	import { FormCheck, type Problem, problemError, problemWarning } from "#lib/ui/form-check.svelte"
 
 	/**
-	 * A purchase's form, the card fixed and named (FR-21), then its date, amount and note, in place
+	 * A purchase's form, the card fixed and named (FR-21), then its date, amount, shop and note, in place
 	 * of the card in its panel (RD-24). Given a
 	 * saved `purchase` it edits it, with *Save changes*, keeping its id, card and `addedAt`. With
 	 * none it adds one, with *Save purchase*: dated today, blank otherwise, its id made once when
@@ -26,7 +26,7 @@
 	 * *Save* into *Save anyway*, which saves. Each field checks itself as it is typed in.
 	 * *Save* calls `onsave` with the purchase at once; with `oncancel`, a quiet *Cancel* beside it
 	 * calls that. `error` says why a save failed; what was typed stays (UI-11). When the card has
-	 * waiver shops, or the purchase already names one, a *Shop* picker offers *No shop* then those
+	 * waiver shops, or the purchase already names one, a *Shop* picker, before the note, offers *No shop* then those
 	 * shops by name; the saved purchase carries the shop's id (`shopId`) only when one is picked. A
 	 * logged annual fee (DD-243) keeps its mark through an edit.
 	 */
@@ -233,15 +233,6 @@
 				</span>
 				{@render problem("amount")}
 			</label>
-			<label class="wide">
-				{tr("quickAdd.note")}
-				<input
-					name="note"
-					type="text"
-					placeholder={tr("quickAdd.notePlaceholder")}
-					autocomplete="off"
-					bind:value={note}>
-			</label>
 			{#if shops.length > 0}
 				<label class="wide">
 					{tr("merchant.label")}
@@ -259,6 +250,15 @@
 					</select>
 				</label>
 			{/if}
+			<label class="wide">
+				{tr("quickAdd.note")}
+				<input
+					name="note"
+					type="text"
+					placeholder={tr("quickAdd.notePlaceholder")}
+					autocomplete="off"
+					bind:value={note}>
+			</label>
 		</div>
 		<div class="actions">
 			{#if oncancel}

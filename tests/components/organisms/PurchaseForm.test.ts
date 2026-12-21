@@ -290,6 +290,12 @@ test("a card with waiver shops offers No shop then its shops, and saves the shop
 	expect(saved[0]?.shopId).toBe("s1")
 })
 
+test("the shop comes before the note", () => {
+	show({ card: shopCard })
+	const names = [...document.body.querySelectorAll(".fields [name]")].map((field) => field.getAttribute("name"))
+	expect(names).toEqual(["date", "amount", "merchant", "note"])
+})
+
 test("No shop saves no shop key", () => {
 	const saved = show({ card: shopCard })
 	typeAmount("120")
