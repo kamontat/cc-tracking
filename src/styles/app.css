@@ -789,6 +789,7 @@ a:any-link:hover {
 
 /* The search box (with its icon) and the Filter button share one row; the chips go under. */
 .tx-controls {
+	container: tx-controls / inline-size;
 	display: flex;
 	flex-direction: column;
 	gap: var(--cc-space-2);
@@ -801,6 +802,27 @@ a:any-link:hover {
 	grid-auto-columns: auto;
 	grid-auto-flow: column;
 	gap: var(--cc-space-2);
+}
+
+/* A narrow row (a list squeezed beside an open side panel, DD-244): the search keeps its own
+   line and the buttons share the next, so the search is never squeezed to a few letters. */
+@container tx-controls (max-width: 20rem) {
+	.tx-ctl {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.tx-ctl > .tx-search {
+		flex: 1 0 100%;
+	}
+
+	/* On their own line they no longer stretch to the search's height, so they take a button's. */
+	.page .tx-ctl > :not(.tx-search) {
+		flex: 1 1 0;
+		justify-content: center;
+		padding-block: var(--cc-space-3);
+	}
 }
 
 .page .tx-search {
