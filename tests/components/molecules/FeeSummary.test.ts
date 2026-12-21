@@ -33,15 +33,19 @@ const card = (annualFee: Card["annualFee"]): Card => ({
 	archived: false,
 	limitGroupId: "g1",
 	...(annualFee ? { annualFee } : {}),
+	shops: [
+		{ id: "s1", name: "Shopee" },
+		{ id: "s2", name: "Lazada" },
+	],
 })
 
-const buy = (id: string, date: string, amount: number, merchant?: string): Purchase => ({
+const buy = (id: string, date: string, amount: number, shopId?: string): Purchase => ({
 	id,
 	cardId: "12.3",
 	date,
 	amount,
 	note: "",
-	...(merchant ? { merchant } : {}),
+	...(shopId ? { shopId } : {}),
 })
 
 const progressOf = (annualFee: Card["annualFee"], purchases: Purchase[], today: string): FeeProgress => {
@@ -50,8 +54,8 @@ const progressOf = (annualFee: Card["annualFee"], purchases: Purchase[], today: 
 	return progress
 }
 
-const show = (progress: FeeProgress, today = "2026-12-20") => {
-	mounted = mount(FeeSummary, { target: document.body, props: { progress, today } })
+const show = (progress: FeeProgress, today = "2026-12-20", onlog?: () => void) => {
+	mounted = mount(FeeSummary, { target: document.body, props: { progress, today, ...(onlog ? { onlog } : {}) } })
 	flushSync()
 }
 
@@ -74,12 +78,12 @@ test("a pending waiver: days left, a row per rule with its tag and bar, and the 
 			rules: [
 				{ goal: "times" as const, target: 12 },
 				{ goal: "spend" as const, target: 5_000_000 },
-				{ goal: "spend" as const, target: 500_000, shop: "Shopee", minEach: 100_000 },
+				{ goal: "spend" as const, target: 500_000, shopId: "s1", minEach: 100_000 },
 			],
 			match: "all" as const,
 		},
 	}
-	const purchases = [buy("a", "2026-04-02", 1_000_000, "shopee"), buy("b", "2026-05-02", 500_000)]
+	const purchases = [buy("a", "2026-04-02", 1_000_000, "s1"), buy("b", "2026-05-02", 500_000)]
 	show(progressOf(fee, purchases, "2026-12-20"))
 	expect($("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("pending")
 	expect(flat($("[data-fee-state]"))).toBe("Not waived yet")
@@ -127,13 +131,38 @@ test("an unmet waiver in its bill month says the fee is charged", () => {
 	const fee = {
 		amount: 100_000,
 		month: 12,
-		waive: { rules: [{ goal: "times" as const, target: 10, shop: "Lazada" }], match: "any" as const },
+		waive: { rules: [{ goal: "times" as const, target: 10, shopId: "s2" }], match: "any" as const },
 	}
 	show(progressOf(fee, [], "2026-12-20"))
 	expect($("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("charged")
 	expect(flat($("[data-fee-state]"))).toBe("Charged this month")
 	expect(flat($(".fee-summary__year"))).toBe("Counts 01 Dec 2025 – 30 Nov 2026")
 	expect(flat($('[data-rule="0"] .fee-summary__what'))).toBe("Used 0 of 10 times · at Lazada")
+})
+
+test("in its bill month an unwaived fee offers Log the fee; once logged it says when (DD-243)", () => {
+	let logs = 0
+	const fixed = { amount: 100_000, month: 12 }
+	show(progressOf(fixed, [], "2026-12-20"), "2026-12-20", () => logs++)
+	expect($("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("charged")
+	expect(flat($(".fee-summary__log"))).toBe(
+		"Charged this month? Log it as a purchase so it counts in your statement. Log the fee",
+	)
+	$<HTMLButtonElement>('[data-action="log-fee"]')?.click()
+	expect(logs).toBe(1)
+	if (mounted) unmount(mounted)
+	const logged = { ...buy("f", "2026-12-02", 100_000), annualFee: true as const }
+	show(progressOf(fixed, [logged], "2026-12-20"), "2026-12-20", () => logs++)
+	expect($('[data-action="log-fee"]')).toBeNull()
+	expect(flat($("[data-fee-logged]"))).toBe("Logged as a purchase on 02 Dec 2026.")
+})
+
+test("no Log the fee outside the bill month, or without a handler", () => {
+	show(progressOf({ amount: 100_000, month: 12 }, [], "2026-11-20"), "2026-11-20", () => {})
+	expect($('[data-action="log-fee"]')).toBeNull()
+	if (mounted) unmount(mounted)
+	show(progressOf({ amount: 100_000, month: 12 }, [], "2026-12-20"))
+	expect($('[data-action="log-fee"]')).toBeNull()
 })
 
 test("follows a switch to Thai", () => {

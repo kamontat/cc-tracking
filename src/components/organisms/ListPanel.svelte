@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Purchase, PurchaseList } from "#lib/domain/types"
+	import type { Card, Purchase, PurchaseList } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
 	import type { ShareApi } from "#lib/ui/list-share"
@@ -17,6 +17,7 @@
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
 	import TwoStepButtons from "#components/molecules/TwoStepButtons.svelte"
+	import { shopName } from "#lib/domain/annual-fee"
 	import { displayDate, headerDate, today } from "#lib/domain/date"
 	import { formatAmount } from "#lib/domain/money"
 	import { bought, listCount, listTotal, mergeCandidates } from "#lib/domain/purchase-list"
@@ -446,6 +447,12 @@
 		}
 	})
 
+	/** "at <shop>" for a line at one of its card's shops (DD-238), in the reader's language. */
+	const shopOf = (card: Card | undefined, id: string | undefined) => {
+		const name = shopName(card, id)
+		return name ? t("merchant.at", { name }) : undefined
+	}
+
 	/** The lines, in the reader's language: each card, its shop and note, and its figure or _Not made_. */
 	const lines = $derived.by(() => {
 		void lang
@@ -472,7 +479,7 @@
 				last4: card?.last4,
 				color: groupColor(card, money.groups) ?? undefined,
 				card,
-				shop: line.merchant ? t("merchant.at", { name: line.merchant }) : undefined,
+				shop: shopOf(card, line.shopId),
 				note: line.note,
 				planned:
 					saved && bought(line) && real !== line.amount

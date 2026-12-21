@@ -5,7 +5,7 @@
 
 	import { onMount } from "svelte"
 
-	import { feeState } from "#lib/domain/annual-fee"
+	import { canLogFee, feeState } from "#lib/domain/annual-fee"
 	import { displayDate, monthName } from "#lib/domain/date"
 	import { formatAmount } from "#lib/domain/money"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
@@ -13,18 +13,23 @@
 
 	/**
 	 * A card's annual fee summed up (DD-237): the amount and the month it is billed in, with a tag
-	 * for where it stands (waived, not yet, can't be, or charged this month when the year ended
-	 * unmet); the fee year, with the days left while a waiver is still to meet; and while it can be
+	 * for where it stands (waived, not yet, can't be, or charged this month in the bill month of a fee
+	 * not waived); the fee year, with the days left while a waiver is still to meet; and while it can be
 	 * waived, one row per rule (`ruleWords`), each tagged met or not in words and colour (UI-07),
-	 * with a thin bar of how far along.
+	 * with a thin bar of how far along. In the bill month a fee not waived offers *Log the fee*
+	 * (`onlog`, DD-243); once logged, it says on which day.
 	 */
 	interface Props {
 		progress: FeeProgress
 		/** The day the progress was counted on. */
 		today?: PlainDate | undefined
+		/** *Log the fee*: the page saves the fee as a purchase on the card. Without it, no button. */
+		onlog?: (() => void) | undefined
+		/** A write in flight: *Log the fee* waits. */
+		busy?: boolean
 	}
 
-	const { progress }: Props = $props()
+	const { progress, onlog, busy = false }: Props = $props()
 
 	let lang = $state(getLocale())
 	const tr = (key: MessageKey, params?: Params) => {
@@ -36,7 +41,7 @@
 
 	const state = $derived.by((): Tag => {
 		const plain = feeState(progress) ?? "fixed"
-		return plain === "pending" && progress.year.billing ? "charged" : plain
+		return plain !== "met" && progress.year.billing ? "charged" : plain
 	})
 
 	const billed = $derived(
@@ -90,6 +95,16 @@
 		<span class="fee-summary__tag" data-fee-state={state}>{tr(TAG_KEYS[state])}</span>
 	</p>
 	<p class="fee-summary__year">{year}</p>
+	{#if progress.logged}
+		<p class="fee-summary__logged" data-fee-logged>
+			{tr("fee.logged", { date: displayDate(progress.logged.date, lang) })}
+		</p>
+	{:else if onlog && canLogFee(progress)}
+		<p class="fee-summary__log">
+			<span>{tr("fee.log.ask")}</span>
+			<button type="button" data-action="log-fee" disabled={busy} onclick={() => onlog?.()}>{tr("fee.log")}</button>
+		</p>
+	{/if}
 	{#if progress.waivable}
 		{#if rows.length >= 2}
 			<p class="fee-summary__match">
@@ -141,9 +156,29 @@
 	}
 
 	.fee-summary__year,
-	.fee-summary__match {
+	.fee-summary__match,
+	.fee-summary__logged {
 		font-size: var(--cc-text-sm);
 		color: var(--cc-text-muted);
+	}
+
+	/* The bill month's prompt: its words, then Log the fee, wrapping under them when narrow. */
+	.fee-summary__log {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--cc-space-2);
+		padding: var(--cc-space-3);
+		font-size: var(--cc-text-sm);
+		color: var(--cc-text);
+		background: var(--cc-warning-surface);
+		border-radius: var(--cc-radius-sm);
+	}
+
+	.fee-summary__log > span {
+		flex: 1 1 auto;
+		min-inline-size: 0;
 	}
 
 	/* A tag in words and colour (UI-07): the fee's state in the head, a condition's at its row's end. */

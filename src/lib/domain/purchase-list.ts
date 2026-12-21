@@ -51,7 +51,7 @@ export function saveReply(
 			note: line.note ?? "",
 			addedAt: opts.now,
 			listId: list.id,
-			...(line.merchant ? { merchant: line.merchant } : {}),
+			...(line.shopId ? { shopId: line.shopId } : {}),
 		}
 		purchases.push(purchase)
 		const { actual: _actual, ...rest } = line
@@ -65,7 +65,7 @@ export function saveReply(
 				cardId: line.cardId,
 				amount: line.amount,
 				...(line.note ? { note: line.note } : {}),
-				...(line.merchant ? { merchant: line.merchant } : {}),
+				...(line.shopId ? { shopId: line.shopId } : {}),
 			}),
 		)
 
@@ -120,7 +120,7 @@ export function mergeLists(into: PurchaseList, others: PurchaseList[]): Purchase
 		}
 		byCard.set(line.cardId, [...(byCard.get(line.cardId) ?? []), line])
 	}
-	const blank = (line: ListLine) => line.amount === 0 && !line.note && !line.merchant
+	const blank = (line: ListLine) => line.amount === 0 && !line.note && !line.shopId
 	const lines = [...byCard.values()].flatMap((orders) => {
 		const real = orders.filter((line) => !blank(line))
 		return real.length > 0 ? real : orders.slice(0, 1)
@@ -145,7 +145,7 @@ export function duplicateList(list: PurchaseList, opts: { id: string; date: Plai
 			cardId: line.cardId,
 			amount: line.amount,
 			...(line.note ? { note: line.note } : {}),
-			...(line.merchant ? { merchant: line.merchant } : {}),
+			...(line.shopId ? { shopId: line.shopId } : {}),
 		})),
 	}
 }

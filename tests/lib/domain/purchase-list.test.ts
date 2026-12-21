@@ -143,17 +143,17 @@ describe("purchase list", () => {
 	test("a line's shop becomes its purchase's shop, and a moved line keeps it (DD-238)", () => {
 		const l = list({
 			lines: [
-				{ cardId: "a", amount: 100, made: true, merchant: "Central" },
+				{ cardId: "a", amount: 100, made: true, shopId: "Central" },
 				{ cardId: "b", amount: 200, made: true },
-				{ cardId: "c", amount: 300, made: false, merchant: "Shell" },
+				{ cardId: "c", amount: 300, made: false, shopId: "Shell" },
 			],
 		})
 		const r = saveReply(l, opts)
 		if (!r.ok) throw new Error("expected ok")
-		expect(r.purchases.map((p) => p.merchant)).toEqual(["Central", undefined])
-		expect("merchant" in (r.purchases[1] ?? {})).toBe(false)
-		expect(r.saved.lines[0]?.merchant).toBe("Central")
-		expect(r.draft?.lines).toEqual([{ cardId: "c", amount: 300, merchant: "Shell" }])
+		expect(r.purchases.map((p) => p.shopId)).toEqual(["Central", undefined])
+		expect("shopId" in (r.purchases[1] ?? {})).toBe(false)
+		expect(r.saved.lines[0]?.shopId).toBe("Central")
+		expect(r.draft?.lines).toEqual([{ cardId: "c", amount: 300, shopId: "Shell" }])
 	})
 })
 
@@ -306,9 +306,9 @@ describe("duplicating a list", () => {
 	})
 
 	test("keeps a line's shop", () => {
-		const shop = list({ status: "draft", lines: [{ cardId: "a", amount: 100, merchant: "Central" }] })
+		const shop = list({ status: "draft", lines: [{ cardId: "a", amount: 100, shopId: "Central" }] })
 		expect(duplicateList(shop, { id: "l2", date: "2026-12-07" }).lines).toEqual([
-			{ cardId: "a", amount: 100, merchant: "Central" },
+			{ cardId: "a", amount: 100, shopId: "Central" },
 		])
 	})
 

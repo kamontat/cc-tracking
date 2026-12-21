@@ -69,11 +69,12 @@ test("a line with a shop names it after its amount, in the text and the image's 
 	const shopped = {
 		date: "2026-10-31",
 		lines: [
-			{ cardId: "KB-F", amount: 1_000_00, merchant: "Central", note: "gift" },
+			{ cardId: "KB-F", amount: 1_000_00, shopId: "s1", note: "gift" },
 			{ cardId: "UOB-K", amount: 4_800_00 },
 		],
 	}
-	const table = shareTable(shopped, cards)
+	const shopCards = [{ ...(cards[0] as Card), shops: [{ id: "s1", name: "Central" }] }, cards[1] as Card]
+	const table = shareTable(shopped, shopCards)
 	expect(table.rows[0]).toEqual(["KB-F", "KBank Fuel (4412) · at Central", "฿1,000.00"])
 	expect(table.rows[1]).toEqual(["UOB-K", "UOB Krabi (7765)", "฿4,800.00"])
 	expect(shareText(table).split("\n").slice(2, 4)).toEqual([
@@ -81,7 +82,9 @@ test("a line with a shop names it after its amount, in the text and the image's 
 		"UOB-K) UOB Krabi (7765) — ฿4,800.00",
 	])
 	setLocale("th")
-	expect(shareText(shareTable(shopped, cards)).split("\n")[2]).toBe("KB-F) KBank Fuel (4412) — ฿1,000.00 · ที่ Central")
+	expect(shareText(shareTable(shopped, shopCards)).split("\n")[2]).toBe(
+		"KB-F) KBank Fuel (4412) — ฿1,000.00 · ที่ Central",
+	)
 })
 
 test("images are named by the list date", () => {

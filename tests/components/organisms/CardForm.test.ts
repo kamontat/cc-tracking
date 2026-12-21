@@ -686,6 +686,26 @@ describe("the annual fee section (DD-237)", () => {
 		await settle()
 	}
 	const addRule = () => press('[data-action="add-rule"]')
+	const shopRow = (index: number) => document.body.querySelectorAll("[data-shop]")[index]
+	const nameShop = async (index: number, value: string) => {
+		const input = shopRow(index)?.querySelector<HTMLInputElement>('[name="shopName"]')
+		if (!input) throw new Error(`no shop ${index}`)
+		input.value = value
+		input.dispatchEvent(new Event("input", { bubbles: true }))
+		await settle()
+	}
+	const addShop = async (name: string) => {
+		await press('[data-action="add-shop"]')
+		await nameShop(document.body.querySelectorAll("[data-shop]").length - 1, name)
+	}
+	const pickShop = async (index: number, label: string) => {
+		const select = rule(index)?.querySelector<HTMLSelectElement>('[name="ruleShop"]')
+		const option = [...(select?.options ?? [])].find((o) => o.textContent?.trim() === label)
+		if (!select || !option) throw new Error(`no shop ${label} on rule ${index}`)
+		select.value = option.value
+		select.dispatchEvent(new Event("change", { bubbles: true }))
+		await settle()
+	}
 
 	const ready = async () => {
 		const shown = await show()
@@ -761,7 +781,8 @@ describe("the annual fee section (DD-237)", () => {
 		expect(first?.querySelector("label")?.textContent).toContain("Times a year")
 		expect(first?.querySelector('[name="ruleTarget"]')?.getAttribute("inputmode")).toBe("numeric")
 		expect(first?.querySelector('[name="ruleShop"]')?.closest("label")?.textContent).toContain("Only at shop")
-		expect(first?.querySelector('[name="ruleShop"]')?.getAttribute("placeholder")).toBe("Any shop")
+		const shops = [...(first?.querySelectorAll<HTMLOptionElement>('[name="ruleShop"] option') ?? [])]
+		expect(shops.map((o) => [o.value, o.textContent?.trim()])).toEqual([["", "Any shop"]])
 		expect(first?.querySelector('[name="ruleMinEach"]')?.closest("label")?.textContent).toContain("Each at least (฿)")
 		expect(first?.querySelector('[name="ruleMinEach"]')?.getAttribute("placeholder")).toBe("Any amount")
 		await press('[data-rule="0"] [data-goal="spend"]')
@@ -772,29 +793,94 @@ describe("the annual fee section (DD-237)", () => {
 
 	test("฿1,000 at shop A, or 10 times at shop B: two rules, Needs any, saved as typed", async () => {
 		const { saves } = await ready()
+		await addShop(" Shop A ")
+		await addShop("Shop B")
 		await addRule()
 		await press('[data-rule="0"] [data-goal="spend"]')
 		await typeIn(0, "ruleTarget", "1,000")
-		await typeIn(0, "ruleShop", " Shop A ")
+		await pickShop(0, "Shop A")
 		expect($("[data-match]")).toBeNull()
 		await addRule()
 		expect(rule(1)?.querySelector(".cond-head")?.textContent?.trim()).toBe("Condition 2")
 		await typeIn(1, "ruleTarget", "10")
-		await typeIn(1, "ruleShop", "Shop B")
+		await pickShop(1, "Shop B")
 		expect($('[data-match="all"]')?.getAttribute("aria-pressed")).toBe("true")
 		await press('[data-match="any"]')
 		await submit()
+		const [a, b] = saves[0]?.shops ?? []
+		expect([a?.name, b?.name]).toEqual(["Shop A", "Shop B"])
 		expect(saves[0]?.annualFee).toEqual({
 			amount: 200_000,
 			month: 11,
 			waive: {
 				rules: [
-					{ goal: "spend", target: 100_000, shop: "Shop A" },
-					{ goal: "times", target: 10, shop: "Shop B" },
+					{ goal: "spend", target: 100_000, shopId: a?.id },
+					{ goal: "times", target: 10, shopId: b?.id },
 				],
 				match: "any",
 			},
 		})
+	})
+
+	test("Shops: added and named, offered to each rule, renamed in place; removing one sets its rules to any shop (DD-238)", async () => {
+		const { saves } = await ready()
+		expect($('[data-action="add-shop"]')?.textContent?.trim()).toBe("Add a shop")
+		await addShop("Shell")
+		await addShop("Central")
+		await addRule()
+		await pickShop(0, "Central")
+		await nameShop(1, "Central World")
+		const labels = [...document.body.querySelectorAll<HTMLOptionElement>('[data-rule="0"] [name="ruleShop"] option')]
+		expect(labels.map((o) => o.textContent?.trim())).toEqual(["Any shop", "Shell", "Central World"])
+		expect(shopRow(1)?.querySelector('[data-action="remove-shop"]')?.getAttribute("aria-label")).toBe("Remove shop 2")
+		await press('[data-shop]:nth-child(2) [data-action="remove-shop"]')
+		await typeIn(0, "ruleTarget", "3")
+		await submit()
+		expect(saves[0]?.shops?.map((shop) => shop.name)).toEqual(["Shell"])
+		expect(saves[0]?.annualFee?.waive?.rules).toEqual([{ goal: "times", target: 3 }])
+	})
+
+	test("Shops come after the conditions, folded under a summary of their names (DD-238)", async () => {
+		await ready()
+		const shops = $<HTMLDetailsElement>("details.shops")
+		const waive = $("fieldset.waive")
+		if (!shops || !waive) throw new Error("no shops or conditions")
+		expect(waive.compareDocumentPosition(shops) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+		expect(shops.open).toBe(false)
+		const names = () => shops.querySelector(".shops-names")?.textContent?.trim()
+		expect(shops.querySelector(".shops-title")?.textContent?.trim()).toBe("Shops")
+		expect(names()).toBe("None yet")
+		await addShop("Shell")
+		await addShop(" Central ")
+		expect(names()).toBe("Shell, Central")
+		expect(shops.querySelector(".shop-panel > [data-action='add-shop']")).not.toBeNull()
+	})
+
+	test("a save refused for a shop's name unfolds the shops", async () => {
+		await ready()
+		const shops = $<HTMLDetailsElement>("details.shops")
+		await press('[data-action="add-shop"]')
+		if (shops) shops.open = false
+		await settle()
+		await submit()
+		expect(shops?.open).toBe(true)
+	})
+
+	test("a blank or repeated shop name is named on that shop", async () => {
+		const { saves } = await ready()
+		await addShop("Shell")
+		await addShop(" shell ")
+		await press('[data-action="add-shop"]')
+		await submit()
+		expect(saves).toHaveLength(0)
+		const messageOf = (index: number) => {
+			const input = shopRow(index)?.querySelector('[name="shopName"]')
+			expect(input?.getAttribute("aria-invalid")).toBe("true")
+			return document.getElementById(input?.getAttribute("aria-describedby") ?? "")?.textContent?.trim()
+		}
+		expect(shopRow(0)?.querySelector('[name="shopName"]')?.getAttribute("aria-invalid")).toBeNull()
+		expect(messageOf(1)).toBe("Another shop already has this name.")
+		expect(messageOf(2)).toBe("Name the shop, or remove it.")
 	})
 
 	test("5 times at ฿1,000 or more each", async () => {
@@ -881,20 +967,24 @@ describe("the annual fee section (DD-237)", () => {
 					waive: {
 						rules: [
 							{ goal: "times", target: 6, minEach: 50_000 },
-							{ goal: "spend", target: 100_000, shop: "Lazada" },
+							{ goal: "spend", target: 100_000, shopId: "s1" },
 						],
 						match: "all",
 					},
 				},
+				shops: [{ id: "s1", name: "Lazada" }],
 			}),
 		)
+		expect(shopRow(0)?.querySelector<HTMLInputElement>('[name="shopName"]')?.value).toBe("Lazada")
 		expect($<HTMLInputElement>('[name="feeOn"]')?.checked).toBe(true)
 		expect($<HTMLInputElement>('[name="feeAmount"]')?.value).toBe("1500")
 		expect($<HTMLSelectElement>('[name="feeMonth"]')?.value).toBe("4")
 		expect(rule(0)?.querySelector<HTMLInputElement>('[name="ruleTarget"]')?.value).toBe("6")
 		expect(rule(0)?.querySelector<HTMLInputElement>('[name="ruleMinEach"]')?.value).toBe("500")
 		expect(rule(1)?.querySelector('[data-goal="spend"]')?.getAttribute("aria-pressed")).toBe("true")
-		expect(rule(1)?.querySelector<HTMLInputElement>('[name="ruleShop"]')?.value).toBe("Lazada")
+		const picked = rule(1)?.querySelector<HTMLSelectElement>('[name="ruleShop"]')
+		expect(picked?.value).toBe("s1")
+		expect(picked?.selectedOptions[0]?.textContent?.trim()).toBe("Lazada")
 		expect($('[data-match="all"]')?.getAttribute("aria-pressed")).toBe("true")
 	})
 })

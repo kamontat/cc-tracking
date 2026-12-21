@@ -9,6 +9,7 @@
 	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import Sheet from "#components/molecules/Sheet.svelte"
+	import { shopName } from "#lib/domain/annual-fee"
 	import { addDays, headerDate } from "#lib/domain/date"
 	import { lineAmount, withNote } from "#lib/domain/list-entry"
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
@@ -136,6 +137,9 @@
 	const rowProblemId = (index: number) => `${check.id(answerField(index))}-row`
 
 	const byId = $derived(new Map(cards.map((card) => [card.id, card])))
+
+	/** The name of a line's shop on its card (DD-238), if it names one the card still lists. */
+	const lineShop = (line: ListLine | undefined) => (line ? shopName(byId.get(line.cardId), line.shopId) : undefined)
 	const answered = $derived(answers.filter((a) => a.made !== undefined).length)
 	const allAnswered = $derived(answered === list.lines.length)
 	const madeIndexes = $derived(list.lines.flatMap((_, i) => (answers[i]?.made === true ? [i] : [])))
@@ -170,7 +174,8 @@
 		if (bad) parts.push(tr("purchaseList.row.bad"))
 		else if (diff !== 0) parts.push(diffText(diff))
 		// Where to buy (DD-238): the spender reads it, never changes it.
-		const shops = [...new Set(indexes.map((i) => list.lines[i]?.merchant ?? ""))].filter(Boolean)
+		const named = indexes.map((i) => lineShop(list.lines[i]) ?? "")
+		const shops = [...new Set(named)].filter(Boolean)
 		if (shops.length > 0) parts.push(tr("merchant.at", { name: shops.join(", ") }))
 		const noted = indexes.map((i) => answers[i]?.note.trim() ?? "").filter(Boolean)
 		if (noted.length > 0) parts.push(noted.join(", "))
@@ -287,7 +292,7 @@
 					? { cardId: line.cardId, amount: line.amount, made, actual: amount }
 					: { cardId: line.cardId, amount: line.amount, made }
 			const answered = withNote(reply, answers[i]?.note)
-			return line.merchant ? { ...answered, merchant: line.merchant } : answered
+			return line.shopId ? { ...answered, shopId: line.shopId } : answered
 		})
 		onsavereply({ lines, moveUnmade })
 	}
@@ -434,8 +439,8 @@
 						<span class="state">{tr("reply.row.unanswered")}</span>
 					{/if}
 				</div>
-				{#if line?.merchant}
-					<p class="line-shop" data-field="merchant">{tr("merchant.at", { name: line.merchant })}</p>
+				{#if lineShop(line)}
+					<p class="line-shop" data-field="merchant">{tr("merchant.at", { name: lineShop(line) ?? "" })}</p>
 				{/if}
 				<label class="line-note">
 					{tr("purchaseList.noteLabel")}

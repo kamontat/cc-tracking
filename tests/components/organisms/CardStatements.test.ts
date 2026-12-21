@@ -499,22 +499,29 @@ test("a narrow panel gives the buttons their own line; a wide one keeps them on 
 	expect(css).toMatch(/@container statements \(min-width: [\d.]+rem\)[\s\S]*\.pactions\s*{[^}]*grid-column: auto;/)
 })
 
-test("a purchase's shop shows beside its note, muted", async () => {
+test("a purchase's shop shows by name beside its note, muted; a logged fee reads Annual fee", async () => {
 	const shopped = statement({
 		...dueSoon,
 		purchases: [
-			purchase({ merchant: "Big C" }),
-			purchase({ id: "p2", date: "2026-09-20", note: "", amount: 300_00, merchant: "Tops" }),
-			purchase({ id: "p3", date: "2026-09-21", note: "plain", amount: 0 }),
+			purchase({ shopId: "s1" }),
+			purchase({ id: "p2", date: "2026-09-20", note: "", amount: 300_00, shopId: "s2" }),
+			purchase({ id: "p3", date: "2026-09-21", note: "plain", amount: 0, shopId: "gone" }),
+			purchase({ id: "p4", date: "2026-09-22", note: "", amount: 500_00, annualFee: true }),
 		],
 	})
-	const { root } = await show({ statements: [shopped] })
+	const shops = [
+		{ id: "s1", name: "Big C" },
+		{ id: "s2", name: "Tops" },
+	]
+	const { root } = await show({ statements: [shopped] }, { shops })
 	await unfold(root, "2026-10")
 	const line = (id: string) => root.querySelector(`[data-purchase="${id}"]`)
 	expect(text(line("p1")?.querySelector(".pnote"))).toBe("fuel at Big C")
 	expect(text(line("p1")?.querySelector('[data-field="merchant"]'))).toBe("at Big C")
 	expect(text(line("p2")?.querySelector(".pnote"))).toBe("at Tops")
 	expect(line("p3")?.querySelector('[data-field="merchant"]')).toBeNull()
+	expect(text(line("p4")?.querySelector(".pnote"))).toBe("Annual fee")
+	expect(line("p4")?.hasAttribute("data-annual-fee")).toBe(true)
 	const source = await readFile("src/components/organisms/CardStatements.svelte", "utf8")
 	expect(source).toMatch(/\.pshop\s*\{[^}]*color: var\(--cc-text-muted\)/)
 })

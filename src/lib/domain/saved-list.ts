@@ -45,13 +45,13 @@ export function liveLists(lists: readonly PurchaseList[], purchases: readonly Pu
 			if (!line.made || !line.purchaseId) return line
 			const purchase = byId.get(`${list.id}/${line.purchaseId}`)
 			if (!purchase) return { ...line, gone: true }
-			const { actual: _actual, note: _note, merchant: _merchant, ...rest } = line
+			const { actual: _actual, note: _note, shopId: _shopId, ...rest } = line
 			return {
 				...rest,
 				cardId: purchase.cardId,
 				...(purchase.amount !== line.amount ? { actual: purchase.amount } : {}),
 				...(purchase.note ? { note: purchase.note } : {}),
-				...(purchase.merchant ? { merchant: purchase.merchant } : {}),
+				...(purchase.shopId ? { shopId: purchase.shopId } : {}),
 				...(purchase.date !== list.date ? { on: purchase.date } : {}),
 			}
 		})

@@ -6,6 +6,7 @@ import { createRepository } from "#lib/storage/index"
 import { linkSavedLists } from "#lib/storage/link-saved-lists"
 import { migrateLocations } from "#lib/storage/migrate-locations"
 import { migrateOwners } from "#lib/storage/migrate-owners"
+import { migrateShopIds } from "#lib/storage/migrate-shop-ids"
 import { seedLocations } from "#lib/storage/seed-locations"
 import { seedOwners } from "#lib/storage/seed-owners"
 
@@ -56,6 +57,13 @@ export async function openRepository(options: StartupOptions = {}): Promise<Open
 	// A missing colour is cosmetic and the step runs again on the next load.
 	try {
 		await migrateGroupColors(repo, storage)
+	} catch (failure) {
+		console.error(failure)
+	}
+
+	// A shop still saved by name only fails to show or count, and the step runs again next load.
+	try {
+		await migrateShopIds(repo, storage)
 	} catch (failure) {
 		console.error(failure)
 	}

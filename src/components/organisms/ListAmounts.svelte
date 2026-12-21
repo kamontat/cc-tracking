@@ -16,7 +16,7 @@
 	import UsageChart from "#components/molecules/UsageChart.svelte"
 	import ListCardPicker from "#components/organisms/ListCardPicker.svelte"
 	import { datePassed, lineWarnings } from "#lib/domain/amount-warnings"
-	import { merchantsOf, sameMerchant } from "#lib/domain/annual-fee"
+	import { shopName, shopsOf } from "#lib/domain/annual-fee"
 	import { dayMonth, displayDate, headerDate, isValidDate } from "#lib/domain/date"
 	import { draftLines, lineAmount, roomAfter } from "#lib/domain/list-entry"
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
@@ -74,8 +74,8 @@
 		entries: Record<string, string[]>
 		/** The notes' first texts, by card, one per order; a card's new value replaces what was typed. */
 		notes: Record<string, string[]>
-		/** The shops' first picks, by card, one per order ("" for none); a card's new value replaces what was picked. */
-		merchants?: Record<string, string[]>
+		/** The shops' first picks, by card, one per order (the card's shop id, "" for none); a card's new value replaces what was picked. */
+		shopIds?: Record<string, string[]>
 		/** The open sheet: the picker, one card, or none. */
 		sheet: ListSheet
 		/** Asks the page to open, change or close the sheet. */
@@ -84,7 +84,7 @@
 			date: PlainDate
 			entries: Record<string, string[]>
 			notes: Record<string, string[]>
-			merchants: Record<string, string[]>
+			shopIds: Record<string, string[]>
 		}) => void
 		/** *Mark as sent*, once every amount is money and one is more than 0. */
 		onsend: (detail: { date: PlainDate }) => void
@@ -110,7 +110,7 @@
 		date,
 		entries,
 		notes,
-		merchants = {},
+		shopIds = {},
 		sheet,
 		onsheet,
 		onentrychange,
@@ -132,7 +132,7 @@
 	// What the reader typed lives here, so a parent re-render keeps it.
 	let typed = $state<Record<string, string[]>>(untrack(() => ({ ...entries })))
 	let typedNotes = $state<Record<string, string[]>>(untrack(() => ({ ...notes })))
-	let typedShops = $state<Record<string, string[]>>(untrack(() => ({ ...merchants })))
+	let typedShops = $state<Record<string, string[]>>(untrack(() => ({ ...shopIds })))
 	let dateText = $state<string>(untrack(() => date))
 	let sheetRef = $state<ReturnType<typeof Sheet> | undefined>()
 	let stepRoot = $state<HTMLElement | undefined>()
@@ -150,7 +150,7 @@
 	// copy of the same values after every reload, and that must keep what was typed.
 	let seenEntries = untrack(() => ({ ...entries }))
 	let seenNotes = untrack(() => ({ ...notes }))
-	let seenShops = untrack(() => ({ ...merchants }))
+	let seenShops = untrack(() => ({ ...shopIds }))
 	let seenDate = untrack(() => date)
 	$effect.pre(() => {
 		const next = entries
@@ -169,7 +169,7 @@
 		})
 	})
 	$effect.pre(() => {
-		const next = merchants
+		const next = shopIds
 		untrack(() => {
 			const changed = changedKeys(next, seenShops)
 			seenShops = { ...next }
@@ -193,7 +193,7 @@
 			date: effectiveDate,
 			entries: { ...typed },
 			notes: { ...typedNotes },
-			merchants: { ...typedShops },
+			shopIds: { ...typedShops },
 		})
 	}
 
@@ -219,17 +219,18 @@
 		changed()
 	}
 
-	const setShop = (cardId: string, order: number, name: string) => {
+	const setShop = (cardId: string, order: number, id: string) => {
 		const next = padded(typedShops[cardId], orderCount(cardId))
-		next[order] = name
+		next[order] = id
 		typedShops = { ...typedShops, [cardId]: next }
 		changed()
 	}
 
-	/** An order's shop choices: the card's shops, and the one it holds if the card no longer names it. */
+	/** An order's shop choices: the card's shops while it has a fee, and the one it holds if not among them. */
 	const shopChoices = (card: Card, held: string) => {
-		const names = merchantsOf(card)
-		return held.trim() && !names.some((name) => sameMerchant(name, held)) ? [...names, held] : names
+		const listed = shopsOf(card)
+		const own = card.shops?.find((shop) => shop.id === held)
+		return own && !listed.includes(own) ? [...listed, own] : listed
 	}
 
 	const addOrder = async (cardId: string) => {
@@ -482,9 +483,8 @@
 		else if (view.warnings.length === 1) parts.push(tr("purchaseList.row.warn.one"))
 		else if (view.warnings.length > 1) parts.push(tr("purchaseList.row.warn.many", { count: view.warnings.length }))
 		else parts.push(tr("purchaseList.row.after", { amount: view.after }))
-		const shops = [...new Set(padded(typedShops[view.card.id], view.orders.length).map((n) => n.trim()))].filter(
-			Boolean,
-		)
+		const picked = padded(typedShops[view.card.id], view.orders.length).map((id) => shopName(view.card, id) ?? "")
+		const shops = [...new Set(picked)].filter(Boolean)
 		if (shops.length > 0) parts.push(tr("merchant.at", { name: shops.join(", ") }))
 		const noted = padded(typedNotes[view.card.id], view.orders.length)
 			.map((n) => n.trim())
@@ -693,8 +693,8 @@
 								value={shop}
 								onchange={(e) => setShop(card.id, order, e.currentTarget.value)}>
 								<option value="">{tr("merchant.none")}</option>
-								{#each choices as name (name)}
-									<option value={name}>{name}</option>
+								{#each choices as choice (choice.id)}
+									<option value={choice.id}>{choice.name}</option>
 								{/each}
 							</select>
 						{/if}

@@ -104,7 +104,8 @@ describe("filterEntries", () => {
 		expect(f({ q: "savings" })).toEqual(["m2"])
 	})
 	test("search finds a purchase by its shop, ignoring case", () => {
-		const shopped = ledgerEntries(cards, [buy("p3", { note: "milk", merchant: "Big C" }), buy("p4", { note: "" })], [])
+		const shopCards = cards.map((c) => ({ ...c, shops: [{ id: "s1", name: "Big C" }] }))
+		const shopped = ledgerEntries(shopCards, [buy("p3", { note: "milk", shopId: "s1" }), buy("p4", { note: "" })], [])
 		expect(ids(filterEntries(shopped, { ...DEFAULT_TX_FILTER, q: "big c" }, TODAY))).toEqual(["p3"])
 	})
 	test("type and card narrow", () => {
@@ -312,11 +313,14 @@ describe("listGroups", () => {
 })
 
 describe("filterLists", () => {
-	const cards = [mk("A", { name: "SCB Krabi", last4: "1029" }), mk("B", { name: "KBank Fuel", last4: "4412" })]
+	const cards = [
+		mk("A", { name: "SCB Krabi", last4: "1029", shops: [{ id: "s1", name: "Central" }] }),
+		mk("B", { name: "KBank Fuel", last4: "4412" }),
+	]
 	const list = (id: string, date: string, status: PurchaseList["status"], lines: PurchaseList["lines"]) =>
 		({ id, date, status, lines }) as PurchaseList
 	const lists = [
-		list("d1", "2026-10-31", "draft", [{ cardId: "A", amount: 100, merchant: "Central" }]),
+		list("d1", "2026-10-31", "draft", [{ cardId: "A", amount: 100, shopId: "s1" }]),
 		list("w1", "2026-10-28", "sent", [{ cardId: "B", amount: 100, note: "diesel" }]),
 		list("s1", "2026-09-30", "saved", [
 			{ cardId: "A", amount: 100, made: true },

@@ -42,7 +42,7 @@ const base = (patch: Partial<MergeSnapshot> = {}): MergeSnapshot => ({
 })
 
 const file = (patch: Partial<MergeSnapshot> = {}): Backup => ({
-	version: 7,
+	version: 8,
 	exportedAt: T3,
 	...base(patch),
 })

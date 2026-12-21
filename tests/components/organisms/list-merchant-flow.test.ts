@@ -34,20 +34,24 @@ const withShops = async (repo: Repository) => {
 				month: 3,
 				waive: {
 					rules: [
-						{ goal: "times" as const, target: 1, shop: "Central" },
-						{ goal: "times" as const, target: 1, shop: "Lotus" },
+						{ goal: "times" as const, target: 1, shopId: "c" },
+						{ goal: "times" as const, target: 1, shopId: "l" },
 					],
 					match: "any",
 				},
 			},
+			shops: [
+				{ id: "c", name: "Central" },
+				{ id: "l", name: "Lotus" },
+			],
 		}),
 	)
 }
 
-const pickShop = async (cardId: string, name: string, order = 0) => {
+const pickShop = async (cardId: string, id: string, order = 0) => {
 	const select = (await openCard(cardId)).querySelectorAll<HTMLSelectElement>('[data-field="merchant"]')[order]
 	if (!select) throw new Error(`no shop ${order} for ${cardId}`)
-	select.value = name
+	select.value = id
 	select.dispatchEvent(new Event("change", { bubbles: true }))
 	await settle()
 	await closeCard()
@@ -86,21 +90,21 @@ test("a card without shops has no shop box", async () => {
 test("a picked shop is saved on a draft's line, and the draft reopens with it picked", async () => {
 	const repo = new InMemoryRepository()
 	const entry = await entryPage(repo, "new", "?cards=A&cards=B")
-	await pickShop("A", "Lotus")
+	await pickShop("A", "l")
 	await typeField("B", "amount", "50")
 	await click(entry.root, "save-draft")
 	expect((await stored(repo))[0]?.lines).toEqual([
-		{ cardId: "A", amount: 0, merchant: "Lotus" },
+		{ cardId: "A", amount: 0, shopId: "l" },
 		{ cardId: "B", amount: 50_00 },
 	])
 
 	await entryPage(repo, "draft", "?list=l1")
-	expect(await shopsOf("A")).toEqual(["Lotus"])
+	expect(await shopsOf("A")).toEqual(["l"])
 	await closeCard()
 	await typeField("A", "amount", "120")
 	await click(document, "mark-sent")
 	expect((await stored(repo))[0]?.lines).toEqual([
-		{ cardId: "A", amount: 120_00, merchant: "Lotus" },
+		{ cardId: "A", amount: 120_00, shopId: "l" },
 		{ cardId: "B", amount: 50_00 },
 	])
 })
@@ -110,9 +114,9 @@ test("a sent line's shop shows on the panel and to the spender, and goes onto it
 	const entry = await entryPage(repo, "new", "?cards=A")
 	await typeField("A", "amount", "125")
 	await typeField("A", "note", "gift")
-	await pickShop("A", "Central")
+	await pickShop("A", "c")
 	await click(entry.root, "mark-sent")
-	expect((await stored(repo))[0]?.lines).toEqual([{ cardId: "A", amount: 125_00, note: "gift", merchant: "Central" }])
+	expect((await stored(repo))[0]?.lines).toEqual([{ cardId: "A", amount: 125_00, note: "gift", shopId: "c" }])
 
 	// The waiting list's panel names the shop before the note.
 	let close = await showPanel(repo, "l1")
@@ -122,7 +126,7 @@ test("a sent line's shop shows on the panel and to the spender, and goes onto it
 	close()
 
 	// The spender sees where to buy, on the row and in the card's sheet, and the reply keeps it.
-	await setupPage(ListReplyPage, { repo, search: "?list=l1" })
+	await setupPage(ListReplyPage, { repo, search: "?list=l1", before: withShops })
 	expect(flatText(document.querySelector('.lines > .line[data-card="A"] .what small'))).toContain("at Central · gift")
 	const sheet = await openCard("A")
 	expect(flatText(sheet.querySelector('[data-order="0"] [data-field="merchant"]'))).toBe("at Central")
@@ -131,7 +135,7 @@ test("a sent line's shop shows on the panel and to the spender, and goes onto it
 	await closeCard()
 	document.querySelector<HTMLElement>('[data-action="save-reply"]')?.click()
 	await settle()
-	expect((await repo.listPurchases("A")).map((p) => p.merchant)).toEqual(["Central"])
+	expect((await repo.listPurchases("A")).map((p) => p.shopId)).toEqual(["c"])
 
 	close = await showPanel(repo, "l1")
 	expect(flatText(document.querySelector('.list-lines [data-card="A"]'))).toContain("at Central")
