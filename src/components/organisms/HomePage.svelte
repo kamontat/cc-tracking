@@ -157,8 +157,8 @@
 			current={panel.record?.kind === "list" ? panel.record.id : null}
 			onmarkpaid={mark}
 			ondeletepayment={removePlan}
-			onopenlist={(list) => panel.show({ kind: "list", id: list.id })}
-			onopencard={(id) => panel.show({ kind: "card", id })}
+			onopenlist={(list) => panel.toggle({ kind: "list", id: list.id })}
+			onopencard={(id) => panel.toggle({ kind: "card", id })}
 			onpay={pay} />
 	</div>
 	<ListPanel {panel} open={openOnce} {clock} onchange={() => void page.load()} />

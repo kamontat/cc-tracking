@@ -96,6 +96,39 @@ describe("RecordPanel", () => {
 		expect(setup("/cards?card=K1").panel.view).toBeNull()
 	})
 
+	test("toggle: the open record's own row again closes it; another row shows that one", () => {
+		const { history, panel } = setup("/cards?q=a")
+		panel.toggle(card("5"))
+		expect(panel.view).toEqual({ kind: "card", id: "5", form: null })
+		panel.toggle(card("7"))
+		expect(panel.view).toEqual({ kind: "card", id: "7", form: null })
+		panel.toggle(card("7"))
+		expect(panel.view).toBeNull()
+		expect(history.now()).toBe("/cards?q=a")
+	})
+
+	test("toggle on a record with a form open closes it, asking first once a field changed", () => {
+		const { panel, asked } = setup("/cards", false)
+		panel.show(card("5"))
+		panel.openForm({ name: "edit" })
+		panel.touch()
+		panel.toggle(card("5"))
+		expect(asked()).toBe(1)
+		expect(panel.view?.form).toEqual({ name: "edit" })
+	})
+
+	test("toggleBlank: Add again closes the blank form it opened, else opens one", () => {
+		const { history, panel } = setup("/cards")
+		panel.toggleBlank("card")
+		expect(panel.view).toEqual({ kind: "card", id: null, form: { name: "new" } })
+		panel.toggleBlank("card")
+		expect(panel.view).toBeNull()
+		expect(history.now()).toBe("/cards")
+		panel.show(card("5"))
+		panel.toggleBlank("card")
+		expect(panel.view).toEqual({ kind: "card", id: null, form: { name: "new" } })
+	})
+
 	test("opening from nothing pushes, so Back closes it", () => {
 		const { history, panel } = setup("/cards?q=a")
 		panel.show(card("5"))

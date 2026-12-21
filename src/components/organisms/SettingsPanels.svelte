@@ -103,7 +103,7 @@
 	const onRow = (name: PanelName) => (event: MouseEvent) => {
 		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
 		event.preventDefault()
-		panel.show({ kind: "panel", id: name })
+		panel.toggle({ kind: "panel", id: name })
 	}
 
 	/** One opening of the store, shared with the panel's editor. */

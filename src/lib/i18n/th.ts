@@ -870,7 +870,7 @@ export const th: Catalog = {
 	"purchaseList.removeOrderFor": "เอารายการที่ {n} ของ {card} ออก",
 	"purchaseList.amountForOrder": "จำนวนเงินของ {card} รายการที่ {n}",
 	"purchaseList.noteForOrder": "หมายเหตุของ {card} รายการที่ {n}",
-	"purchaseList.noCards": "ยังไม่มีบัตรในใบรายการนี้ เลือกบัตรเพื่อดู 12 รอบบิลล่าสุดแล้วใส่จำนวนเงิน",
+	"purchaseList.noCards": "ยังไม่มีบัตรในใบรายการนี้",
 	"purchaseList.total.one": "รวม · 1 ใบ",
 	"purchaseList.total.many": "รวม · {count} ใบ",
 	"purchaseList.total.orders.one": "รวม · 1 ใบ · {orders} รายการ",

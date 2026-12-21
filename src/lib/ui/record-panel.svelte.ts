@@ -180,6 +180,22 @@ export class RecordPanel {
 		else this.#push(view)
 	}
 
+	/**
+	 * A row or tile's click: shows `ref`, or closes the panel when `ref` is the one already open
+	 * (with or without a form over it; `close` asks first about a changed form).
+	 */
+	toggle(ref: RecordRef): void {
+		if (this.open && sameRef(this.record, ref)) this.close()
+		else this.show(ref)
+	}
+
+	/** An _+ Add_ button's click: opens a blank form of `kind`, or closes the one it opened. */
+	toggleBlank(kind: RecordKind, form: PanelForm = { name: "new" }): void {
+		const view = this.view
+		if (view && view.kind === kind && view.id === null) this.close()
+		else this.blank(kind, form)
+	}
+
 	/** Goes deeper to another record from inside the panel (a group's card): pushes, so Back returns. */
 	deeper(ref: RecordRef, form: PanelForm | null = null): void {
 		if (!this.#mayLeave()) return

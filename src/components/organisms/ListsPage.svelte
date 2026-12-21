@@ -73,7 +73,11 @@
 	let view = $state.raw<ListsView>(untrack(() => readListsView(address.search())))
 	/** _+ Add list_: a new list's builder in the panel (`?list=new`, DD-245), with no cards yet. */
 	const addList = () => {
-		if (panel.view?.id === NEW_LIST) return
+		// The builder already open: the button closes it again (asking first about a changed list).
+		if (panel.view?.id === NEW_LIST) {
+			panel.close()
+			return
+		}
 		panel.setKey("cards", [])
 		panel.show({ kind: "list", id: NEW_LIST })
 	}
@@ -187,8 +191,10 @@
 				placeholder={tr("tx.lists.search.placeholder")}
 				onsearch={(q: string) => setFilter({ q })}
 				onopen={(tab: SheetTab) => {
+					// The control for the tab on show closes the filter again.
+					const same = sheetTab === tab
 					sheetTab = tab
-					side.openFilter()
+					side.toggleFilter(same)
 				}}
 				count={chips.length}
 				group={groupLabel}
@@ -208,7 +214,7 @@
 				by={view.by}
 				today={now}
 				current={panel.record?.kind === "list" ? panel.record.id : null}
-				onopenlist={(list) => panel.show({ kind: "list", id: list.id })} />
+				onopenlist={(list) => panel.toggle({ kind: "list", id: list.id })} />
 			{#if side.filter}
 				{@const money = data}
 				<ListsFilter

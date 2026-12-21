@@ -870,7 +870,7 @@ export const en = {
 	"purchaseList.removeOrderFor": "Remove order {n} of {card}",
 	"purchaseList.amountForOrder": "Amount for {card}, order {n}",
 	"purchaseList.noteForOrder": "Note for {card}, order {n}",
-	"purchaseList.noCards": "No cards on this list yet. Pick one to see its last 12 statements and enter the amount.",
+	"purchaseList.noCards": "No cards on this list yet.",
 	"purchaseList.total.one": "Total · 1 card",
 	"purchaseList.total.many": "Total · {count} cards",
 	"purchaseList.total.orders.one": "Total · 1 card · {orders} orders",

@@ -132,6 +132,17 @@ test("+ Add list opens a new list's builder in the panel, pushing ?list=new; Bac
 	expect($(".detail-panel")).toBeNull()
 })
 
+test("+ Add list again closes the builder it opened", async () => {
+	const { history } = await open()
+	$('.tx-ctl [data-action="add-list"]')?.click()
+	await settle()
+	expect($(".detail-panel__title h2")?.textContent).toBe("New purchase list")
+	$('.tx-ctl [data-action="add-list"]')?.click()
+	await settle()
+	expect($(".detail-panel")).toBeNull()
+	expect(history.now()).toBe("/transactions/lists")
+})
+
 test("searching writes ?q= in place", async () => {
 	const { history } = await open()
 	await type("toner")

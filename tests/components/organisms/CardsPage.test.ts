@@ -261,6 +261,29 @@ describe("the card panel (RD-23, RD-24)", () => {
 		expect(address.now()).toBe("/cards")
 	})
 
+	test("the open card's tile again closes the panel, as × does", async () => {
+		const { address } = await setup("/cards", withPanelCards)
+		await press(tile("12.3"))
+		await press(tile("12.3"))
+		await exit()
+		expect(address.calls.at(-1)).toBe("back")
+		expect(panel()).toBeNull()
+	})
+
+	test("Filter again closes the filter panel; Add card again closes the blank form", async () => {
+		const { address } = await setup("/cards", withPanelCards)
+		await press('[data-action="filter"]')
+		expect(filterSheet()).not.toBeNull()
+		await press('[data-action="filter"]')
+		expect(filterSheet()).toBeNull()
+		await press('button[data-action="add-card"]')
+		expect(panelTitle()).toBe("New card")
+		await press('button[data-action="add-card"]')
+		await exit()
+		expect(address.calls.at(-1)).toBe("back")
+		expect(panel()).toBeNull()
+	})
+
 	test("× closes it by stepping back over its entry", async () => {
 		const { address } = await setup("/cards", withPanelCards)
 		await press(tile("12.3"))

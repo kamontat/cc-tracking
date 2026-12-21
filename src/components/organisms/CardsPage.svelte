@@ -300,8 +300,10 @@
 					placeholder={tr("cards.searchPlaceholder")}
 					onsearch={(q: string) => change({ q })}
 					onopen={(tab: SheetTab) => {
+						// The control for the tab on show closes the filter again.
+						const same = sheetTab === tab
 						sheetTab = tab
-						side.openFilter()
+						side.toggleFilter(same)
 					}}
 					count={chips.length}
 					sort={sortLabel}
@@ -313,7 +315,7 @@
 							class="tx-fbtn"
 							data-variant="quiet"
 							data-action="add-card"
-							onclick={() => panel.blank("card")}>
+							onclick={() => panel.toggleBlank("card")}>
 							<SvgIcon name="plus" />{tr("cards.page.add")}
 						</button>
 					{/snippet}
@@ -333,7 +335,7 @@
 					total={data.money.cards.length}
 					today={now}
 					current={panel.record?.id ?? null}
-					onopen={(id: string) => panel.show({ kind: "card", id })} />
+					onopen={(id: string) => panel.toggle({ kind: "card", id })} />
 				{#if side.filter}
 					<CardsFilter
 						tab={sheetTab}
