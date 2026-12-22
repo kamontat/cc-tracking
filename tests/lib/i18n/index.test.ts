@@ -39,21 +39,25 @@ test("every Thai entry substitutes the same placeholders as its English counterp
 	}
 })
 
-test("a saved choice wins over the browser's languages", () => {
-	expect(detectLocale("en", ["th-TH"])).toBe("en")
-	expect(detectLocale("th", ["en-GB"])).toBe("th")
+test("a saved choice wins", () => {
+	expect(detectLocale("en")).toBe("en")
+	expect(detectLocale("th")).toBe("th")
 })
 
-test("follows the browser's first supported language when nothing is saved", () => {
-	expect(detectLocale(null, ["en-GB", "th-TH"])).toBe("en")
-	expect(detectLocale(null, ["th-TH", "en-US"])).toBe("th")
-	expect(detectLocale(null, ["ja-JP", "EN"])).toBe("en")
+test("with nothing saved the language is Thai, whatever the browser prefers (DD-26)", () => {
+	expect(detectLocale(null)).toBe("th")
+	expect(detectLocale("de")).toBe("th")
+	expect(detectLocale("")).toBe("th")
 })
 
-test("falls back to Thai when the browser names no supported language", () => {
-	expect(detectLocale(null, ["ja-JP"])).toBe("th")
-	expect(detectLocale(null, [])).toBe("th")
-	expect(detectLocale("de", ["ja-JP"])).toBe("th")
+test("an English browser with nothing saved still opens in Thai", () => {
+	const originalLanguages = globalThis.navigator.languages
+	try {
+		Object.defineProperty(globalThis.navigator, "languages", { value: ["en-US", "en"], configurable: true })
+		expect(getLocale()).toBe("th")
+	} finally {
+		Object.defineProperty(globalThis.navigator, "languages", { value: originalLanguages, configurable: true })
+	}
 })
 
 test("setting a locale persists it and notifies subscribers", () => {
@@ -74,24 +78,13 @@ test("setting a locale persists it and notifies subscribers", () => {
 
 test("the resolved locale survives a storage that throws", () => {
 	const original = globalThis.localStorage.getItem
-	const originalLanguages = globalThis.navigator.languages
 	try {
 		globalThis.localStorage.getItem = () => {
 			throw new Error("blocked")
 		}
-		// Isolate the behaviour under test (a blocked store must not throw or crash
-		// resolution) from browser-language detection, which is covered separately above.
-		Object.defineProperty(globalThis.navigator, "languages", {
-			value: [],
-			configurable: true,
-		})
 		expect(getLocale()).toBe("th")
 	} finally {
 		globalThis.localStorage.getItem = original
-		Object.defineProperty(globalThis.navigator, "languages", {
-			value: originalLanguages,
-			configurable: true,
-		})
 	}
 })
 

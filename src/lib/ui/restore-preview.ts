@@ -12,11 +12,11 @@ import { cardName } from "#lib/ui/card-label"
 /** How many records a kind lists in a tab before it counts the rest. */
 export const PREVIEW_ITEM_LIMIT = 50
 
-/** How the copy goes in (DD-248). */
+/** How the copy goes in (DD-249). */
 export type RestoreStrategy = "merge" | "replace"
 
 /**
- * What restoring does to one record, the same five words for Merge and Replace (DD-249): the
+ * What restoring does to one record, the same five words for Merge and Replace (DD-250): the
  * copy's record is added, it updates the one here, the one here is deleted, the one here is
  * kept as it is (Merge only), or both sides are the same.
  */
@@ -315,7 +315,7 @@ function replaceAction(change: MergeChange): Sorted {
 const emptyCounts = (): Record<RestoreAction, number> => ({ add: 0, update: 0, delete: 0, keep: 0, same: 0 })
 
 /**
- * What restoring the copy does with every record (FR-30, DD-241, DD-249): for Merge or Replace,
+ * What restoring the copy does with every record (FR-30, DD-241, DD-250): for Merge or Replace,
  * each record sorted into add, update, delete, keep or same, named, with why and each field that
  * differs. Both read from the one plan Merge writes (`planMerge`). In the reader's language;
  * call it again after a language switch.

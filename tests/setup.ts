@@ -10,12 +10,12 @@ import { desktop } from "./viewport"
 /**
  * Runs before every test in the suite, in every file: the locale singleton and
  * localStorage are both module-level state that would otherwise leak between tests.
- * Resetting the locale (rather than forcing "en") makes the next `getLocale()` re-detect,
- * which resolves to "en" here because happy-dom's `navigator.languages` is hardcoded to
- * `["en-US", "en"]`.
+ * The app opens in Thai with nothing saved (DD-26); the suite reads in English, as if the
+ * reader had picked it, without writing that pick to the store. A test of the default calls
+ * `resetLocale()` to re-detect.
  */
 beforeEach(() => {
-	resetLocale()
+	resetLocale("en")
 	// Developer mode lives in module memory for the visit, so it would leak between tests too.
 	setDeveloperMode(false)
 	try {

@@ -50,7 +50,7 @@
 	 * browser (no records, and locations only the untouched starting places) the copy goes in
 	 * straight away, its locations over the seeded ones; otherwise the sheet asks the
 	 * question: a *Merge* or *Replace* switch at the top (Merge picked), what the picked way does
-	 * under it (`RestorePreview`, the same for both: action tabs over a closed row per kind, DD-249),
+	 * under it (`RestorePreview`, the same for both: action tabs over a closed row per kind, DD-250),
 	 * then *Cancel* and the picked way's button at the foot. After any
 	 * write the starting locations are seeded and every card is pointed at a stored location, then the sheet slides away and `onrestored` runs.
 	 * Close, Escape, the backdrop and *Cancel* call `onclose`; the page takes the sheet away, so

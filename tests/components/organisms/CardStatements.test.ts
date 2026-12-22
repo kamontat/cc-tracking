@@ -401,14 +401,39 @@ test("an unfolded statement lists its payment parts among its purchases, newest 
 	expect(text(split?.querySelector(".ppart"))).toBe("(part of ฿900.00)")
 })
 
-test("a payment part has no Edit or Delete", async () => {
+test("a payment has a two-step Delete, no Edit, asking with the whole payment's amount", async () => {
+	const deletedPayments: string[] = []
+	const { root } = await show(
+		{ statements: [withPayments] },
+		{ ondeletepayment: ({ payment }) => deletedPayments.push(payment.id) },
+	)
+	await unfold(root, "2026-10")
+	const line = () => root.querySelector('[data-payment="y2"]')
+	const tap = async (action: string) => {
+		line()?.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)?.click()
+		await settle()
+	}
+	expect(line()?.querySelector('[data-action="edit-purchase"]')).toBeNull()
+	const del = line()?.querySelector('[data-action="delete-payment"]')
+	expect(del?.getAttribute("data-variant")).toBe("danger")
+	expect(del?.getAttribute("aria-label")).toBe("Delete the ฿900.00 payment of 20 Oct 2026")
+
+	await tap("delete-payment")
+	expect(text(line()?.querySelector(".ask"))).toBe("Delete ฿900.00?")
+	expect(document.activeElement).toBe(line()?.querySelector('[data-action="confirm-delete"]') ?? null)
+	await tap("keep")
+	expect(document.activeElement).toBe(line()?.querySelector('[data-action="delete-payment"]') ?? null)
+	expect(deletedPayments).toEqual([])
+
+	await tap("delete-payment")
+	await tap("confirm-delete")
+	expect(deletedPayments).toEqual(["y2"])
+})
+
+test("a payment without ondeletepayment has no buttons", async () => {
 	const { root } = await show({ statements: [withPayments] })
 	await unfold(root, "2026-10")
-	for (const id of ["y1", "y2"]) {
-		const line = root.querySelector(`[data-payment="${id}"]`)
-		expect(line).not.toBeNull()
-		expect(line?.querySelector("button")).toBeNull()
-	}
+	expect(root.querySelector('[data-payment="y1"] button')).toBeNull()
 })
 
 test("two parts of one payment on one statement read as one line", async () => {

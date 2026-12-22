@@ -10,6 +10,7 @@
 		LimitGroup,
 		OwnerRecord,
 		PlainDate,
+		Purchase,
 		PurchaseList,
 	} from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
@@ -23,6 +24,7 @@
 	import { displayDate, headerDate } from "#lib/domain/date"
 	import { formatAmount, MINUS } from "#lib/domain/money"
 	import { listTotal } from "#lib/domain/purchase-list"
+	import { isLocked } from "#lib/domain/saved-list"
 	import { entryAmount, entryDate, type TxEntry } from "#lib/domain/transactions"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { cardLine, groupColor } from "#lib/ui/card-label"
@@ -40,7 +42,8 @@
 	 * in place, one row at a time across Upcoming and every day, to a drawer of one sentence and
 	 * its buttons (DD-165). A purchase opens to its statement's billing cycle line and what that
 	 * statement holds, with *Open card* (the card's panel over the page, `onopencard`) and, when
-	 * from a list, *Open list* (its panel on the Lists tab); a paid payment to how
+	 * from a list, *Open list* (its panel on the Lists tab), then *Edit* (`oneditpurchase`) and a
+	 * two-step *Delete* (`ondeletepurchase`) unless it is locked to its saved list (DD-224); a paid payment to how
 	 * much reached each statement and any credit kept, with a two-step *Delete* (DD-77). In
 	 * Upcoming a waiting list opens to its lines, *Record reply* and a two-step *Confirm*
 	 * (`onconfirmlist`); a planned payment to its date, *Paid* (`onmarkpaid`) and a two-step
@@ -75,6 +78,12 @@
 		onshowmore?: (() => void) | undefined
 		/** A purchase's *Open card*: the card's panel, by id. */
 		onopencard?: ((cardId: string) => void) | undefined
+		/** A purchase's *Edit*: the card's panel on its purchase form. */
+		oneditpurchase?: ((purchase: Purchase) => void) | undefined
+		/** The second *Delete* on a purchase. */
+		ondeletepurchase?: ((purchase: Purchase) => void) | undefined
+		/** Developer mode unlocks a saved list's purchases (DD-224). */
+		developerMode?: boolean
 	}
 
 	const {
@@ -93,6 +102,9 @@
 		ondeletepayment,
 		onshowmore,
 		onopencard,
+		oneditpurchase,
+		ondeletepurchase,
+		developerMode = false,
 	}: Props = $props()
 
 	/** The reader's language; reading it makes a translation follow a switch. */
@@ -244,6 +256,26 @@
 						>{tr("row.openList")}</a
 					>
 				{/if}
+				{#if !isLocked(entry.purchase, lists, developerMode)}
+					{@const bought = entry.purchase}
+					{#if oneditpurchase}
+						<button
+							type="button"
+							data-variant="quiet"
+							data-action="edit-purchase"
+							onclick={() => oneditpurchase(bought)}>
+							{tr("common.edit")}
+						</button>
+					{/if}
+					{#if ondeletepurchase}
+						<TwoStepButtons
+							{steps}
+							kind="buy"
+							purchase={bought}
+							card={entry.card}
+							onremove={() => ondeletepurchase(bought)} />
+					{/if}
+				{/if}
 			{:else}
 				{@const payment = entry.payment}
 				<TwoStepButtons {steps} kind="paid" {payment} card={entry.card} onremove={() => ondeletepayment?.(payment)} />
@@ -275,13 +307,12 @@
 						parts={words.parts}
 						say={words.say}>
 						{#snippet actions()}
-							<TwoStepButtons {steps} kind="list" {list} onconfirm={() => onconfirmlist?.(list)} />
-							<!-- While All bought asks, only its Save and Cancel show. -->
+							<!-- Record reply leads; All bought is quiet (DD-248). While All bought asks, only its
+							     Save and Cancel show. -->
 							{#if steps.list !== list.id}
-								<a class="btn" data-variant="quiet" data-action="record-reply" href={listPanelAddress(list.id)}
-									>{tr("row.recordReply")}</a
-								>
+								<a class="btn" data-action="record-reply" href={listPanelAddress(list.id)}>{tr("row.recordReply")}</a>
 							{/if}
+							<TwoStepButtons {steps} kind="list" {list} onconfirm={() => onconfirmlist?.(list)} />
 						{/snippet}
 					</ActionRow>
 				{/each}

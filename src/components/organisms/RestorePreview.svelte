@@ -7,7 +7,7 @@
 	import { previewTab, RESTORE_ACTIONS, tabCount } from "#lib/ui/restore-preview"
 
 	/**
-	 * What restoring a copy does, the same for Merge and Replace (FR-30, DD-249): a row of action
+	 * What restoring a copy does, the same for Merge and Replace (FR-30, DD-250): a row of action
 	 * tabs (All, Add, Update, Delete, Keep, Same, each with its count; one with none is off), then
 	 * a row per kind holding records in the tab, closed, its counts as the subtitle. A row opens
 	 * (`ActionRow`, one at a time) on its records, each marked with its action, why, and each field
