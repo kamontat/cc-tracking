@@ -16,7 +16,7 @@ import { type BackupCounts, exportBackup } from "#lib/storage/transfer-backup"
 
 /**
  * *Restore a copy*, clipboard first, in a sheet: an empty browser takes the copy at once, one
- * with records asks Merge or Replace with both counts.
+ * with records asks Merge or Replace on a switch, showing what the picked one does.
  */
 let mounted: ReturnType<typeof mount> | undefined
 
@@ -203,15 +203,81 @@ test("without a readable clipboard, From a link under the text area is a quiet b
 	})
 })
 
-test("on the question Merge stays primary, with no icons", async () => {
+/** The strategy switch's choices, each with whether it is pressed. */
+const strategies = (root: HTMLElement) =>
+	[...root.querySelectorAll<HTMLElement>(".strategy button")].map((button) => [
+		button.getAttribute("data-action"),
+		button.getAttribute("aria-pressed"),
+	])
+
+test("the question opens on a Merge or Replace switch, Merge picked, then Cancel and Merge at the foot", async () => {
 	const text = await oneCardBackup()
 	await withClipboard({ readText: async () => text }, async () => {
 		const sheet = await show(await populated())
 		await sheet.click("paste-clipboard")
 		expect(sheet.step()).toBe("question")
-		expect(sheet.action("merge-import")?.hasAttribute("data-variant")).toBe(false)
+		const step = sheet.root.querySelector<HTMLElement>('[data-step="question"]')
+		// The switch comes first, a named group.
+		expect(step?.querySelector(".strategy")?.matches("fieldset[aria-label]")).toBe(true)
+		expect(strategies(sheet.root)).toEqual([
+			["pick-merge", "true"],
+			["pick-replace", "false"],
+		])
+		expect(step?.querySelector("[data-strategy-info]")?.getAttribute("data-strategy-info")).toBe("merge")
+		const foot = [...(step?.querySelectorAll<HTMLElement>(".foot > button") ?? [])].map((button) => [
+			button.getAttribute("data-action"),
+			button.getAttribute("data-variant"),
+			button.textContent?.trim(),
+		])
+		expect(foot).toEqual([
+			["cancel", "quiet", "Cancel"],
+			["apply", null, "Merge"],
+		])
 		// The answers carry no icons; the preview's rows keep their chevrons.
-		expect(sheet.root.querySelector('[data-step="question"] > button svg.icon')).toBeNull()
+		expect(step?.querySelector(".foot svg.icon")).toBeNull()
+	})
+})
+
+test("picking Replace shows what Replace does in the same tabs and makes the foot's button Replace, in danger", async () => {
+	const text = await oneCardBackup()
+	await withClipboard({ readText: async () => text }, async () => {
+		const repo = await populated()
+		const sheet = await show(repo)
+		await sheet.click("paste-clipboard")
+		await sheet.click("pick-replace")
+
+		expect(strategies(sheet.root)).toEqual([
+			["pick-merge", "false"],
+			["pick-replace", "true"],
+		])
+		const info = sheet.root.querySelector<HTMLElement>("[data-strategy-info]")
+		expect(info?.getAttribute("data-strategy-info")).toBe("replace")
+		// The same tabs: Replace keeps nothing, so Keep is off.
+		expect(tabs(sheet.root)).toEqual([
+			["all", "10", "true", false],
+			["add", "6", "false", false],
+			["update", "0", "false", true],
+			["delete", "4", "false", false],
+			["keep", "0", "false", true],
+			["same", "3", "false", false],
+		])
+		expect(kindRows(sheet.root).map((row) => [row[0], row[1]])).toEqual([
+			["card", "2"],
+			["purchase", "3"],
+			["limitGroup", "2"],
+			["owner", "3"],
+		])
+		expect(info?.querySelector(".r-loss")?.textContent?.trim()).toBe("4 records here are deleted.")
+		const apply = sheet.action("apply")
+		expect(apply?.getAttribute("data-variant")).toBe("danger")
+		expect(apply?.textContent?.trim()).toBe("Replace")
+		// Nothing is written by the switch.
+		expect(sheet.restored).toEqual([])
+		expect(await repo.listPurchases("k1")).toHaveLength(2)
+
+		await sheet.click("pick-merge")
+		expect(sheet.root.querySelector("[data-strategy-info]")?.getAttribute("data-strategy-info")).toBe("merge")
+		expect(sheet.action("apply")?.hasAttribute("data-variant")).toBe(false)
 	})
 })
 
@@ -267,13 +333,31 @@ test("with no cards but a renamed location here, the sheet asks merge or replace
 		await sheet.click("paste-clipboard")
 
 		expect(sheet.step()).toBe("question")
-		await sheet.click("merge-import")
+		await sheet.click("apply")
 		// Merge keeps what is here.
 		expect((await repo.listLocations()).find((r) => r.id === "krabi")?.name).toBe("Ao Nang")
 	})
 })
 
-test("with data here, the clipboard asks first, showing what Merge does with each kind", async () => {
+/** The preview's action tabs, each with its count and whether it is picked or off. */
+const tabs = (root: HTMLElement) =>
+	[...root.querySelectorAll<HTMLButtonElement>("[data-tab]")].map((tab) => [
+		tab.getAttribute("data-tab"),
+		tab.querySelector(".r-n")?.textContent?.trim(),
+		tab.getAttribute("aria-pressed"),
+		tab.disabled,
+	])
+
+/** Each kind's row in the preview: its kind, count, title, and whether it is open. */
+const kindRows = (root: HTMLElement) =>
+	[...root.querySelectorAll<HTMLElement>("[data-preview-kind]")].map((row) => [
+		row.getAttribute("data-preview-kind"),
+		row.querySelector(".r-count")?.textContent?.trim(),
+		row.querySelector(".a-title")?.textContent?.trim(),
+		row.querySelector("button.a-hit")?.getAttribute("aria-expanded"),
+	])
+
+test("with data here, the clipboard asks first: action tabs over every kind, each kind closed, no hint", async () => {
 	const text = await oneCardBackup()
 	await withClipboard({ readText: async () => text }, async () => {
 		const repo = await populated()
@@ -281,55 +365,61 @@ test("with data here, the clipboard asks first, showing what Merge does with eac
 		await sheet.click("paste-clipboard")
 
 		expect(sheet.step()).toBe("question")
-		const rows = [...sheet.root.querySelectorAll<HTMLElement>("[data-preview-kind]")].map((row) => [
-			row.getAttribute("data-preview-kind"),
-			row.querySelector(".a-title")?.textContent?.trim(),
-			row.querySelector(".a-sub")?.textContent?.trim(),
+		expect(tabs(sheet.root)).toEqual([
+			["all", "10", "true", false],
+			["add", "6", "false", false],
+			["update", "0", "false", true],
+			["delete", "0", "false", true],
+			["keep", "4", "false", false],
+			["same", "3", "false", false],
 		])
-		expect(rows).toEqual(
-			expect.arrayContaining([
-				["card", "Cards", "1 added · 1 only here"],
-				["purchase", "Purchases", "1 added · 2 only here"],
-				["limitGroup", "Limit groups", "1 added · 1 only here"],
-			]),
-		)
-		expect(sheet.root.querySelector(".m-total")?.textContent).toMatch(/^\d+ added · \d+ only here$/)
-		expect(sheet.action("merge-import")?.hasAttribute("data-variant")).toBe(false)
-		expect(sheet.action("replace-import")?.getAttribute("data-variant")).toBe("danger")
+		expect(kindRows(sheet.root)).toEqual([
+			["card", "2", "Cards", "false"],
+			["purchase", "3", "Purchases", "false"],
+			["limitGroup", "2", "Limit groups", "false"],
+			// The copy carries the three starting owners; none is stored here.
+			["owner", "3", "Owners", "false"],
+		])
+		// Compact: no line explaining the way under the switch, and no counts line under a kind.
+		expect(sheet.root.querySelector("[data-strategy-info] .hint")).toBeNull()
+		expect(sheet.root.querySelector("[data-preview-kind] .a-sub")?.textContent?.trim()).toBe("")
+		expect(sheet.action("apply")?.hasAttribute("data-variant")).toBe(false)
 		expect(sheet.restored).toEqual([])
 		expect(await repo.listPurchases("s1")).toEqual([])
 	})
 })
 
-test("a kind's row opens on its records, named, under what Merge does with them", async () => {
+test("a kind's row opens on its records, each marked with its action and why", async () => {
 	const text = await oneCardBackup()
 	await withClipboard({ readText: async () => text }, async () => {
 		const sheet = await show(await populated())
 		await sheet.click("paste-clipboard")
 		const row = sheet.root.querySelector<HTMLElement>('[data-preview-kind="card"]')
 		const head = row?.querySelector<HTMLButtonElement>("button.a-hit")
-		expect(head?.getAttribute("aria-expanded")).toBe("false")
 		head?.click()
 		await settle()
 		expect(head?.getAttribute("aria-expanded")).toBe("true")
-		const groups = [...(row?.querySelectorAll<HTMLElement>("[data-outcome]") ?? [])].map((group) => [
-			group.getAttribute("data-outcome"),
-			group.querySelector(".m-head")?.textContent?.trim(),
-			[...group.querySelectorAll(".m-label")].map((label) => label.textContent?.trim()),
+		const items = [...(row?.querySelectorAll<HTMLElement>("[data-act]") ?? [])].map((item) => [
+			item.getAttribute("data-act"),
+			item.querySelector(".r-label")?.textContent?.trim(),
+			item.querySelector(".r-reason")?.textContent?.trim() ?? null,
+			item.querySelector(".r-badge")?.textContent?.trim(),
 		])
-		expect(groups).toEqual([
-			["added", "Added from the copy", [`SCB ·${sampleCard.last4}`]],
-			["onlyHere", "Kept: only here", [`${sampleCard.name} ·${sampleCard.last4}`]],
+		expect(items).toEqual([
+			["add", `SCB ·${sampleCard.last4}`, null, "Add"],
+			["keep", `${sampleCard.name} ·${sampleCard.last4}`, "Only here", "Keep"],
 		])
 	})
 })
 
-test("Replace says how many records here it would lose", async () => {
+test("a tab shows only its action's records, still by kind", async () => {
 	const text = await oneCardBackup()
 	await withClipboard({ readText: async () => text }, async () => {
 		const sheet = await show(await populated())
 		await sheet.click("paste-clipboard")
-		expect(sheet.action("replace-import")?.textContent).toMatch(/\d+ records only here or newer here will be lost/)
+		sheet.root.querySelector<HTMLButtonElement>('[data-tab="same"]')?.click()
+		await settle()
+		expect(kindRows(sheet.root).map((row) => [row[0], row[1]])).toEqual([["location", "3"]])
 	})
 })
 
@@ -339,7 +429,7 @@ test("merge keeps what is here and adds the copy", async () => {
 		const repo = await populated()
 		const sheet = await show(repo)
 		await sheet.click("paste-clipboard")
-		await sheet.click("merge-import")
+		await sheet.click("apply")
 
 		expect((await repo.listCards()).map((card) => card.id).sort()).toEqual(["k1", "s1"])
 		expect(await repo.listLimitGroups()).toHaveLength(2)
@@ -353,7 +443,8 @@ test("replace leaves only what the copy carries", async () => {
 		const repo = await populated()
 		const sheet = await show(repo)
 		await sheet.click("paste-clipboard")
-		await sheet.click("replace-import")
+		await sheet.click("pick-replace")
+		await sheet.click("apply")
 
 		expect((await repo.listCards()).map((card) => card.id)).toEqual(["s1"])
 		expect((await repo.listLimitGroups()).map((group) => group.id)).toEqual(["scb"])
@@ -457,14 +548,14 @@ test("a language switch on the question keeps the question", async () => {
 	await withClipboard({ readText: async () => text }, async () => {
 		const sheet = await show(await populated())
 		await sheet.click("paste-clipboard")
-		expect(sheet.text()).toContain("What Merge does")
+		expect(sheet.text()).toContain("Purchases")
 
 		setLocale("th")
 		await settle()
 		expect(sheet.step()).toBe("question")
-		expect(sheet.text()).not.toContain("What Merge does")
-		expect(sheet.text()).toContain("สิ่งที่การรวมจะทำ")
-		expect(sheet.action("merge-import")).not.toBeNull()
+		expect(sheet.text()).not.toContain("Purchases")
+		expect(sheet.root.querySelector('[data-tab="all"]')?.textContent).toContain("ทั้งหมด")
+		expect(sheet.action("apply")).not.toBeNull()
 	})
 })
 
@@ -703,7 +794,7 @@ test("a link with data here asks merge or replace about the link's file", async 
 
 				expect(sheet.step()).toBe("question")
 				expect(sheet.text()).toContain("Restore b.json?")
-				await sheet.click("merge-import")
+				await sheet.click("apply")
 				expect((await repo.listCards()).map((card) => card.id).sort()).toEqual(["k1", "s1"])
 			},
 		)

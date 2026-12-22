@@ -76,6 +76,12 @@ test("an opened row is a drawer: parts, then a foot of one sentence and the butt
 	expect(details.querySelector(".a-btns [data-action='paid']")).not.toBeNull()
 })
 
+test("a drawer with nothing to say and no buttons has no foot, so no empty gap closes it", () => {
+	const body = raw(`<p class="mine">Records</p>`)
+	const { details } = draw({ expanded: true, say: "", actions: undefined, body })
+	expect([...details.children].map((el) => el.className.split(" ")[0])).toEqual(["mine"])
+})
+
 test("a cycle line sits above the foot", () => {
 	const { details } = draw({
 		expanded: true,

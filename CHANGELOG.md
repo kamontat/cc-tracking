@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-22: Fix records where you see them, safer list buttons, Thai by default, and shorter headings in What's new
+## 2026-12-22: Fix records where you see them, safer list buttons, Thai by default, and a clearer restore
 
 ### BREAKING CHANGES
 
@@ -46,10 +46,53 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - In Thai the list buttons have shorter names: _ซื้อตามแผน_, _แก้คำตอบ_ and _ส่งใบรายการ_.
 - Each update in _What's new_ has a short heading again, about two lines, naming the day's main
   changes instead of listing every one. Six long headings were rewritten.
+- _Restore a copy_ now asks how to restore with a _Merge_ or _Replace_ switch at the top. Under
+  it is what that choice does, and at the bottom _Cancel_ and one button named after your pick
+  (_Replace_ in red). Nothing is written until you press it.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  <img src="docs/changelog/2026-12-22/restore-merge-en.png" width="360" alt="Restore a copy with Merge picked, the action tabs, and Cards open on records marked Add, Update, Delete and Keep">
+
+  </details>
+
+- _Merge_ and _Replace_ now show what they do the same way: every record is _Add_, _Update_,
+  _Delete_, _Keep_ or _Same_, with a short reason where it isn't obvious (_Only here_,
+  _Deleted in the copy_, _Changed here more recently_). Tabs with counts show one action at a
+  time, so _Delete_ lists everything that goes. Each kind (cards, purchases and so on) is
+  closed until you open it, so the sheet stays short.
+- _Replace_ never keeps anything here. It warns on each record where it writes over a newer
+  change made here, and a red box at the bottom says how many records it deletes and how many
+  newer changes it overwrites.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  <img src="docs/changelog/2026-12-22/restore-replace-en.png" width="360" alt="Restore a copy with Replace picked and the Delete tab showing three cards to delete, above a red box counting deletes and overwrites">
+
+  </details>
+
+### Decisions
+
+- One look for both ways, so switching between _Merge_ and _Replace_ shows at once what changes.
+  _Keep_ was picked over _Ignore_ because it says what happens to the record here. Of three
+  designs, the one that filters by action won, since the question before a restore is "what
+  will I lose?".
 
 ### Technical
 
 - PRD DD-248 (new), with DD-26, DD-108, DD-164, DD-165, DD-220, DD-228 and FR-34 updated.
+- PRD DD-249 (restore switch) and DD-250 (one action preview) are new; FR-30 updated and DD-241's
+  look superseded. Main took DD-248 first, so these were renumbered.
+- `mergePreview` became `restorePreview(plan, strategy)` with `previewTab` and `tabCount`
+  (`src/lib/ui/restore-preview.ts`); `MergePreview` became `RestorePreview`. Replace reads the
+  same `planMerge` plan with the copy always winning; `newerHere` compares `updatedAt`.
+- `ActionRow` leaves out its foot when it has no sentence and no buttons, so an empty foot no
+  longer adds a gap under the drawer.
+- The `backup.outcome*`, `backup.preview.title`, `backup.replaceLoses*`, `backup.mergeHint` and
+  `backup.replaceHint` keys are gone; `backup.action.*`, `backup.reason.*`, `backup.loss.*`,
+  `backup.tab.all`, `backup.tabs`, `backup.strategy` and `backup.warn.overwritesNewer` are new.
 - `CardStatements` takes `ondeletepayment`; `TxLedger` takes `oneditpurchase`,
   `ondeletepurchase` and `developerMode`, using `isLocked` and `TwoStepButtons` `buy`.
 - `TwoStepButtons`' _All bought_ is always `data-variant="quiet"`; the list panel's ask is

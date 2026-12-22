@@ -1,7 +1,7 @@
 import type { RecordOf } from "#lib/domain/record-key"
 import type { Card, CycleRule, LimitGroup, ListLine, LocationRecord, OwnerRecord, RecordKind } from "#lib/domain/types"
 import type { MessageKey } from "#lib/i18n/catalog"
-import type { MergeChange, MergeOutcome, MergePlan } from "#lib/storage/merge-plan"
+import type { MergeChange, MergePlan } from "#lib/storage/merge-plan"
 
 import { displayDate, monthName, periodLabel } from "#lib/domain/date"
 import { formatAmount } from "#lib/domain/money"
@@ -9,26 +9,56 @@ import { describeCycleText, locationName } from "#lib/i18n/format"
 import { getLocale, t } from "#lib/i18n/index"
 import { cardName } from "#lib/ui/card-label"
 
-/** How many records a group lists before it counts the rest. */
+/** How many records a kind lists in a tab before it counts the rest. */
 export const PREVIEW_ITEM_LIMIT = 50
 
-/** One record in the preview: what it is, and for one on both sides what differs. */
-export type PreviewItem = { key: string; label: string; diffs: string[] }
+/** How the copy goes in (DD-249). */
+export type RestoreStrategy = "merge" | "replace"
 
-/** A kind's records that share an outcome, under a heading saying what Merge does with them. */
-export type PreviewGroup = { outcome: MergeOutcome; heading: string; items: PreviewItem[]; more: number }
+/**
+ * What restoring does to one record, the same five words for Merge and Replace (DD-250): the
+ * copy's record is added, it updates the one here, the one here is deleted, the one here is
+ * kept as it is (Merge only), or both sides are the same.
+ */
+export type RestoreAction = "add" | "update" | "delete" | "keep" | "same"
 
-/** One row of the preview: a kind, its counts, and its records by outcome. */
-export type PreviewKind = { kind: RecordKind; title: string; summary: string; groups: PreviewGroup[] }
+/** The actions in the order the tabs and a kind's records show them. */
+export const RESTORE_ACTIONS: readonly RestoreAction[] = ["add", "update", "delete", "keep", "same"]
 
-export type MergePreview = {
+/** One record: what it is, what happens to it and why, and for one on both sides what differs. */
+export type PreviewItem = {
+	key: string
+	action: RestoreAction
+	label: string
+	/** Why, where the action alone does not say it ("Only here"). */
+	reason?: string
+	/** What the reader loses by it: a newer change here that Replace writes over. */
+	warning?: string
+	diffs: string[]
+}
+
+/** A kind's records, in action order. */
+export type PreviewKind = { kind: RecordKind; title: string; items: PreviewItem[] }
+
+export type RestorePreview = {
+	strategy: RestoreStrategy
 	kinds: PreviewKind[]
-	/** Every kind's counts together, unchanged aside ("3 added · 1 deleted"). */
-	total: string
-	/** Merge would write nothing. */
+	counts: Record<RestoreAction, number>
+	/** Nothing is added, updated or deleted. */
 	nothing: boolean
-	/** How many records Replace would lose: those only here, and those newer here. */
-	replaceLoses: number
+	/** Records here that go. */
+	deletes: number
+	/** Records here changed more recently than the copy's, which Replace writes over. */
+	overwrites: number
+}
+
+/** One kind in a tab: its records with that action (all but the same ones in All), at most the limit. */
+export type PreviewTabKind = {
+	kind: RecordKind
+	title: string
+	count: number
+	items: PreviewItem[]
+	more: number
 }
 
 /** The kinds in the order the preview shows them: what the reader works with most first. */
@@ -42,21 +72,6 @@ const SHOWN: readonly RecordKind[] = [
 	"location",
 	"owner",
 ]
-
-/** The outcomes in the order a kind lists them; unchanged records are counted, not listed. */
-const OUTCOMES: readonly MergeOutcome[] = [
-	"added",
-	"updated",
-	"deleted",
-	"keptNewer",
-	"inUse",
-	"keptDeleted",
-	"onlyHere",
-	"unchanged",
-]
-
-/** The outcomes that write to this browser. */
-const WRITES: ReadonlySet<MergeOutcome> = new Set(["added", "updated", "deleted"])
 
 type Names = {
 	cards: Map<string, Card>
@@ -224,7 +239,7 @@ function labelOf(kind: RecordKind, record: RecordOf[RecordKind], names: Names): 
 }
 
 /** For a record on both sides, each differing field: what it becomes, or both sides when kept. */
-function diffsOf(change: MergeChange, names: Names): string[] {
+function diffsOf(change: MergeChange, names: Names, kept: boolean): string[] {
 	if (!change.here || !change.file) return []
 	const here = change.here as Record<string, unknown>
 	const file = change.file as Record<string, unknown>
@@ -238,57 +253,129 @@ function diffsOf(change: MergeChange, names: Names): string[] {
 		const shown = (value: unknown) => (name === "shopId" ? shopOf(value) : value)
 		const ours = valueText(name, shown(here[name]), names)
 		const theirs = valueText(name, shown(file[name]), names)
-		return change.outcome === "keptNewer"
+		return kept
 			? t("backup.diff.kept", { field, here: ours, file: theirs })
 			: t("backup.diff.change", { field, from: ours, to: theirs })
 	})
 }
 
-const countText = (outcome: MergeOutcome, count: number): string =>
-	t(`backup.outcome.${outcome}` as MessageKey, { count })
+/** The record here carries a later stamp than the copy's (or the copy's has none). */
+function newerHere(change: MergeChange): boolean {
+	const here = change.here?.updatedAt
+	if (here === undefined) return false
+	const file = change.file?.updatedAt
+	return file === undefined || Date.parse(here) > Date.parse(file)
+}
 
-/** How many of each outcome, in order, as "1 added · 2 updated". */
-const countsLine = (changes: MergeChange[], outcomes: readonly MergeOutcome[]): string =>
-	outcomes
-		.flatMap((outcome) => {
-			const count = changes.filter((change) => change.outcome === outcome).length
-			return count > 0 ? [countText(outcome, count)] : []
-		})
-		.join(" · ")
+type Sorted = { action: RestoreAction; reason?: MessageKey; warning?: MessageKey; kept?: boolean }
+
+/** What Merge does with a record, in the five words, and why (DD-239, DD-240). */
+function mergeAction(change: MergeChange): Sorted {
+	switch (change.outcome) {
+		case "added":
+			return { action: "add" }
+		case "updated":
+			return { action: "update" }
+		case "deleted":
+			return { action: "delete", reason: "backup.reason.deletedInCopy" }
+		case "keptNewer":
+			return {
+				action: "keep",
+				reason: newerHere(change) ? "backup.reason.newerHere" : "backup.reason.keptLocal",
+				kept: true,
+			}
+		case "inUse":
+			return { action: "keep", reason: "backup.reason.inUse" }
+		case "keptDeleted":
+			return { action: "keep", reason: "backup.reason.deletedHere" }
+		case "onlyHere":
+			return { action: "keep", reason: "backup.reason.onlyHere" }
+		default:
+			return { action: "same" }
+	}
+}
+
+/** What Replace does with a record: the copy's side always wins. */
+function replaceAction(change: MergeChange): Sorted {
+	if (change.here && change.file) {
+		if (change.fields.length === 0) return { action: "same" }
+		return newerHere(change) ? { action: "update", warning: "backup.warn.overwritesNewer" } : { action: "update" }
+	}
+	if (change.file) {
+		return change.outcome === "keptDeleted" ? { action: "add", reason: "backup.reason.comesBack" } : { action: "add" }
+	}
+	return {
+		action: "delete",
+		reason: change.outcome === "onlyHere" ? "backup.reason.onlyHere" : "backup.reason.deletedInCopy",
+	}
+}
+
+const emptyCounts = (): Record<RestoreAction, number> => ({ add: 0, update: 0, delete: 0, keep: 0, same: 0 })
 
 /**
- * The restore question's preview of a Merge (FR-30, DD-241): for each kind with records on
- * either side, its counts and its records grouped by what Merge does with them, each named,
- * and each field that differs as it changes. In the reader's language; call it again after a
- * language switch.
+ * What restoring the copy does with every record (FR-30, DD-241, DD-250): for Merge or Replace,
+ * each record sorted into add, update, delete, keep or same, named, with why and each field that
+ * differs. Both read from the one plan Merge writes (`planMerge`). In the reader's language;
+ * call it again after a language switch.
  */
-export function mergePreview(plan: MergePlan): MergePreview {
+export function restorePreview(plan: MergePlan, strategy: RestoreStrategy): RestorePreview {
 	const names = namesOf(plan.changes)
+	const counts = emptyCounts()
+	let overwrites = 0
 	const kinds = SHOWN.flatMap((kind): PreviewKind[] => {
 		const changes = plan.changes.filter((change) => change.kind === kind)
 		if (changes.length === 0) return []
-		const groups = OUTCOMES.filter((outcome) => outcome !== "unchanged").flatMap((outcome): PreviewGroup[] => {
-			const matching = changes.filter((change) => change.outcome === outcome)
-			if (matching.length === 0) return []
-			const items = matching.slice(0, PREVIEW_ITEM_LIMIT).map((change) => ({
+		const items = changes.map((change): PreviewItem => {
+			const sorted = strategy === "merge" ? mergeAction(change) : replaceAction(change)
+			counts[sorted.action] += 1
+			if (sorted.warning) overwrites += 1
+			const item: PreviewItem = {
 				key: change.key,
+				action: sorted.action,
 				label: labelOf(kind, (change.here ?? change.file) as RecordOf[RecordKind], names),
-				diffs: diffsOf(change, names),
-			}))
-			const heading = t(`backup.outcomeHead.${outcome}` as MessageKey)
-			return [{ outcome, heading, items, more: matching.length - items.length }]
+				diffs: sorted.action === "update" || sorted.kept ? diffsOf(change, names, sorted.kept === true) : [],
+			}
+			if (sorted.reason) item.reason = t(sorted.reason)
+			if (sorted.warning) item.warning = t(sorted.warning)
+			return item
 		})
-		return [{ kind, title: t(`backup.kind.${kind}` as MessageKey), summary: countsLine(changes, OUTCOMES), groups }]
+		const order = (item: PreviewItem) => RESTORE_ACTIONS.indexOf(item.action)
+		items.sort((a, b) => order(a) - order(b))
+		return [{ kind, title: t(`backup.kind.${kind}` as MessageKey), items }]
 	})
 	return {
+		strategy,
 		kinds,
-		total: countsLine(
-			plan.changes,
-			OUTCOMES.filter((outcome) => outcome !== "unchanged"),
-		),
-		nothing: !plan.changes.some((change) => WRITES.has(change.outcome)),
-		replaceLoses: plan.changes.filter(
-			(change) => change.outcome === "onlyHere" || change.outcome === "keptNewer" || change.outcome === "inUse",
-		).length,
+		counts,
+		nothing: counts.add + counts.update + counts.delete === 0,
+		deletes: counts.delete,
+		overwrites,
 	}
+}
+
+/** "All" is every record but the same ones. */
+export type PreviewTab = RestoreAction | "all"
+
+/** How many records a tab holds. */
+export const tabCount = (preview: RestorePreview, tab: PreviewTab): number =>
+	tab === "all"
+		? preview.counts.add + preview.counts.update + preview.counts.delete + preview.counts.keep
+		: preview.counts[tab]
+
+/** The kinds a tab shows, each with its records in it (at most the limit) and how many. */
+export function previewTab(preview: RestorePreview, tab: PreviewTab): PreviewTabKind[] {
+	return preview.kinds.flatMap((kind): PreviewTabKind[] => {
+		const matching = kind.items.filter((item) => (tab === "all" ? item.action !== "same" : item.action === tab))
+		if (matching.length === 0) return []
+		const items = matching.slice(0, PREVIEW_ITEM_LIMIT)
+		return [
+			{
+				kind: kind.kind,
+				title: kind.title,
+				count: matching.length,
+				items,
+				more: matching.length - items.length,
+			},
+		]
+	})
 }
