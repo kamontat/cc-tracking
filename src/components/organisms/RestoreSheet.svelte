@@ -2,15 +2,16 @@
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { MergePlan } from "#lib/storage/merge-plan"
 	import type { Repository } from "#lib/storage/repository"
-	import type { Backup, BackupCounts } from "#lib/storage/transfer-backup"
+	import type { Backup } from "#lib/storage/transfer-backup"
 	import type { RestoredDetail, RestoreStep } from "#lib/ui/restore"
+	import type { RestoreStrategy } from "#lib/ui/restore-preview"
 
 	import { onMount } from "svelte"
 
 	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import ModalPanel from "#components/molecules/ModalPanel.svelte"
-	import MergePreview from "#components/organisms/MergePreview.svelte"
+	import RestorePreview from "#components/organisms/RestorePreview.svelte"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { linkSavedLists } from "#lib/storage/link-saved-lists"
 	import { planMerge, snapshotOf } from "#lib/storage/merge-plan"
@@ -28,7 +29,6 @@
 		replaceWithBackup,
 	} from "#lib/storage/transfer-backup"
 	import { FormCheck } from "#lib/ui/form-check.svelte"
-	import { mergePreview } from "#lib/ui/merge-preview"
 	import {
 		canReadClipboard,
 		fetchBackupText,
@@ -39,6 +39,7 @@
 		pasteProblem,
 		restoreFailureText,
 	} from "#lib/ui/restore"
+	import { restorePreview } from "#lib/ui/restore-preview"
 
 	/**
 	 * *Restore a copy*, clipboard first, in a sheet. The start offers *Paste from clipboard*
@@ -49,8 +50,8 @@
 	 * browser (no records, and locations only the untouched starting places) the copy goes in
 	 * straight away, its locations over the seeded ones; otherwise the sheet asks the
 	 * question: a *Merge* or *Replace* switch at the top (Merge picked), what the picked way does
-	 * under it (Merge: `MergePreview`, DD-241; Replace: each kind here and in the copy, and how many
-	 * records here it would lose), then *Cancel* and the picked way's button at the foot. After any
+	 * under it (`RestorePreview`, the same for both: action tabs over a closed row per kind, DD-249),
+	 * then *Cancel* and the picked way's button at the foot. After any
 	 * write the starting locations are seeded and every card is pointed at a stored location, then the sheet slides away and `onrestored` runs.
 	 * Close, Escape, the backdrop and *Cancel* call `onclose`; the page takes the sheet away, so
 	 * a reopened one starts fresh. The text box and the link field are checked through `FormCheck`
@@ -71,19 +72,7 @@
 	const { repo, storage = globalThis.localStorage, onrestored, onclose }: Props = $props()
 
 	/** A parsed copy waiting on the merge-or-replace answer. No `file` means it was pasted. */
-	type Pending = { file: string | undefined; backup: Backup; plan: MergePlan; here: BackupCounts }
-
-	/** How the copy goes in, picked on the question's switch: Merge unless the reader picks Replace. */
-	type Strategy = "merge" | "replace"
-
-	/** The kinds Replace's information counts, here and in the copy, in the order they show. */
-	const REPLACE_KINDS: readonly { key: keyof BackupCounts; label: MessageKey }[] = [
-		{ key: "cards", label: "backup.kind.card" },
-		{ key: "purchases", label: "backup.kind.purchase" },
-		{ key: "payments", label: "backup.kind.payment" },
-		{ key: "limitGroups", label: "backup.kind.limitGroup" },
-		{ key: "lists", label: "backup.kind.list" },
-	]
+	type Pending = { file: string | undefined; backup: Backup; plan: MergePlan }
 
 	/** The reader's language; reading it makes a translation follow a switch. */
 	let lang = $state(getLocale())
@@ -106,7 +95,7 @@
 	let failure = $state.raw<unknown>(null)
 	let pending = $state.raw<Pending | null>(null)
 	/** The question's switch; nothing is written until the foot's button. */
-	let strategy = $state<Strategy>("merge")
+	let strategy = $state<RestoreStrategy>("merge")
 	/** A read or write is under way: buttons wait and the sheet holds open. */
 	let busy = $state(false)
 	/** The copy is in and the sheet is sliding away: it stays busy until it is gone. */
@@ -124,10 +113,10 @@
 		return linkHintParts()
 	})
 
-	/** What Merge would do, in the reader's language. */
+	/** What the picked way would do, in the reader's language. */
 	const preview = $derived.by(() => {
 		void lang
-		return pending ? mergePreview(pending.plan) : null
+		return pending ? restorePreview(pending.plan, strategy) : null
 	})
 
 	const failureText = $derived.by(() => {
@@ -183,7 +172,7 @@
 		if (empty) {
 			await finish(file, backup, (store, copy) => importBackup(store, copy, { overSeeded: true }))
 		} else {
-			pending = { file, backup, plan: planMerge(await snapshotOf(repo), backup), here: existing }
+			pending = { file, backup, plan: planMerge(await snapshotOf(repo), backup) }
 			step = "question"
 		}
 	}
@@ -297,44 +286,12 @@
 					</button>
 				{/each}
 			</fieldset>
-			{#if strategy === "merge"}
-				<div class="info" data-strategy-info="merge">
-					<p class="hint">{tr("backup.mergeHint")}</p>
-					{#if preview}
-						<MergePreview
-							{preview}
-							heading={tr("backup.preview.title")}
-							nothingText={tr("backup.preview.nothing")}
-							moreText={(count) => tr("backup.preview.more", { count })} />
-					{/if}
-				</div>
-			{:else}
-				<section class="info" data-strategy-info="replace" aria-label={tr("backup.replacePreview.title")}>
-					<p class="r-title">{tr("backup.replacePreview.title")}</p>
-					<p class="hint">{tr("backup.replaceHint")}</p>
-					<div class="row-panel r-panel">
-						<div class="r-row r-head">
-							<span></span>
-							<span>{tr("backup.replacePreview.here")}</span>
-							<span>{tr("backup.replacePreview.copy")}</span>
-						</div>
-						{#each REPLACE_KINDS as kind (kind.key)}
-							<div class="r-row" data-replace-kind={kind.key}>
-								<span>{tr(kind.label)}</span>
-								<span class="r-here" data-numeric>{pending.here[kind.key]}</span>
-								<span class="r-copy" data-numeric>{backupCounts(pending.backup)[kind.key]}</span>
-							</div>
-						{/each}
-					</div>
-					{#if preview && preview.replaceLoses > 0}
-						<p class="loses">
-							{preview.replaceLoses === 1
-								? tr("backup.replaceLoses.one")
-								: tr("backup.replaceLoses.many", { count: preview.replaceLoses })}
-						</p>
-					{/if}
-				</section>
-			{/if}
+			<div class="info" data-strategy-info={strategy}>
+				<p class="hint">{tr(strategy === "merge" ? "backup.mergeHint" : "backup.replaceHint")}</p>
+				{#if preview}
+					<RestorePreview {preview} {tr} />
+				{/if}
+			</div>
 			<div class="foot">
 				<button type="button" data-variant="quiet" data-action="cancel" disabled={busy} onclick={onCancel}>
 					{tr("common.cancel")}
@@ -662,45 +619,5 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--cc-space-2);
-	}
-
-	/* Headed as Merge's preview is. */
-	.r-title {
-		font-size: var(--cc-text-xs);
-		font-weight: 650;
-		letter-spacing: var(--cc-tracking-caps);
-		text-transform: uppercase;
-		color: var(--cc-text-muted);
-	}
-
-	.r-panel {
-		display: flex;
-		flex-direction: column;
-	}
-
-	/* A kind, then how many are here now and how many the copy brings. */
-	.r-row {
-		display: grid;
-		grid-template-columns: 1fr auto auto;
-		gap: var(--cc-space-4);
-		padding-block: var(--cc-space-2);
-		font-size: var(--cc-text-sm);
-	}
-
-	.r-row > span + span {
-		min-inline-size: var(--cc-space-7);
-		text-align: end;
-	}
-
-	.r-head {
-		font-size: var(--cc-text-xs);
-		font-weight: 600;
-		color: var(--cc-text-muted);
-	}
-
-	.loses {
-		font-size: var(--cc-text-sm);
-		font-weight: 600;
-		color: var(--cc-danger);
 	}
 </style>
