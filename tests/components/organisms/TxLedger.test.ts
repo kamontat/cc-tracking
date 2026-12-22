@@ -720,7 +720,7 @@ test("Confirm swaps in place for Save and Cancel, and Cancel writes nothing", as
 	expect(saved).toEqual([])
 	expect(root.querySelector(".confirm")).toBeNull()
 	expect(root.querySelector("[data-confirming=w1] [data-action=save-list]")?.getAttribute("aria-label")).toBe(
-		"Save all 4 as bought? Each becomes a purchase on its card, and the list can't go back to waiting.",
+		"Save 4 purchases? The list can't go back.",
 	)
 	expect(root.querySelector("[data-action=confirm-list]")).toBeNull()
 	// While it asks, Record reply steps aside.

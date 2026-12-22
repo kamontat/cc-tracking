@@ -803,9 +803,8 @@ export const en = {
 	"row.ago.one": "1 day ago",
 	"row.ago.many": "{days} days ago",
 	"row.confirm": "All bought",
-	"row.confirmAsk.one": "Save it as bought? It becomes a purchase on its card, and the list can't go back to waiting.",
-	"row.confirmAsk.many":
-		"Save all {count} as bought? Each becomes a purchase on its card, and the list can't go back to waiting.",
+	"row.confirmAsk.one": "Save 1 purchase? The list can't go back.",
+	"row.confirmAsk.many": "Save {count} purchases? The list can't go back.",
 	"row.save": "Save",
 	"row.paid": "Paid",
 	"row.openCard": "Open card",
@@ -920,7 +919,7 @@ export const en = {
 	"purchaseList.error.noAmount": "Nothing on this list has an amount yet, so it was not sent. Add amounts with Edit.",
 	"purchaseList.error.send": "Could not mark the list as sent.",
 	"purchaseList.sendAsk":
-		"Sent it to the spender already? Mark it sent only after sending: it then holds room on its cards until you record the reply.",
+		"Mark it sent only after you've sent it. The list holds room on its cards until you record the reply.",
 	"purchaseList.sendNeedsAmount": "Add an amount with Edit list to mark it sent.",
 	"purchaseList.editList": "Edit list",
 	"purchaseList.missing": "This list no longer exists.",

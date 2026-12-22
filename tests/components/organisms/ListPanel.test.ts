@@ -239,7 +239,7 @@ describe("Mark as sent on a draft", () => {
 		const { changes } = await show(repo, "/transactions/lists?list=d1")
 		await press('[data-action="send-list"]')
 		expect(text($(".ask-banner"))).toBe(
-			"Sent it to the spender already? Mark it sent only after sending: it then holds room on its cards until you record the reply.",
+			"Mark it sent only after you've sent it. The list holds room on its cards until you record the reply.",
 		)
 		// The question is a warning banner over its buttons, read before them; nothing else is
 		// offered while it asks.
@@ -315,9 +315,7 @@ test("a waiting list offers Record reply (primary) and a two-step All bought (qu
 	expect(actions()).toEqual([null])
 	expect($('[data-action="record-reply"]')).toBeNull()
 	expect(text($('[data-action="save-list"]'))).toBe("Save 1 purchase")
-	expect(text($(".ask-banner"))).toBe(
-		"Save it as bought? It becomes a purchase on its card, and the list can't go back to waiting.",
-	)
+	expect(text($(".ask-banner"))).toBe("Save 1 purchase? The list can't go back.")
 	expect($(".ask-banner")?.getAttribute("role")).toBe("alert")
 	expect($(".ask-banner")?.nextElementSibling?.classList.contains("list-actions")).toBe(true)
 	await press('[data-action="cancel-confirm"]')
