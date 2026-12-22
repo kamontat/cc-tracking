@@ -609,7 +609,7 @@ test("restoring from the clipboard over data here takes Restore, Paste from clip
 		const root = await show(repo)
 
 		await inRestore(root, "paste-clipboard")
-		await inRestore(root, "merge-import")
+		await inRestore(root, "apply")
 		await exit()
 
 		expect(restoreSheet(root)).toBeNull()

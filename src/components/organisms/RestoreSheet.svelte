@@ -2,7 +2,7 @@
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { MergePlan } from "#lib/storage/merge-plan"
 	import type { Repository } from "#lib/storage/repository"
-	import type { Backup } from "#lib/storage/transfer-backup"
+	import type { Backup, BackupCounts } from "#lib/storage/transfer-backup"
 	import type { RestoredDetail, RestoreStep } from "#lib/ui/restore"
 
 	import { onMount } from "svelte"
@@ -47,10 +47,11 @@
 	 * the address typed in and names the copy by the link's file. The clipboard and a file are
 	 * parsed at once. Into an empty
 	 * browser (no records, and locations only the untouched starting places) the copy goes in
-	 * straight away, its locations over the seeded ones; otherwise the sheet shows what Merge
-	 * would do with each kind of record (`MergePreview`, DD-241) and asks *Merge* or *Replace*,
-	 * Replace saying how many records here it would lose. After any write the starting locations are seeded and every
-	 * card is pointed at a stored location, then the sheet slides away and `onrestored` runs.
+	 * straight away, its locations over the seeded ones; otherwise the sheet asks the
+	 * question: a *Merge* or *Replace* switch at the top (Merge picked), what the picked way does
+	 * under it (Merge: `MergePreview`, DD-241; Replace: each kind here and in the copy, and how many
+	 * records here it would lose), then *Cancel* and the picked way's button at the foot. After any
+	 * write the starting locations are seeded and every card is pointed at a stored location, then the sheet slides away and `onrestored` runs.
 	 * Close, Escape, the backdrop and *Cancel* call `onclose`; the page takes the sheet away, so
 	 * a reopened one starts fresh. The text box and the link field are checked through `FormCheck`
 	 * (UI-23): *Restore* pressed on a blank box or on a link that is not a web address names it
@@ -70,7 +71,19 @@
 	const { repo, storage = globalThis.localStorage, onrestored, onclose }: Props = $props()
 
 	/** A parsed copy waiting on the merge-or-replace answer. No `file` means it was pasted. */
-	type Pending = { file: string | undefined; backup: Backup; plan: MergePlan }
+	type Pending = { file: string | undefined; backup: Backup; plan: MergePlan; here: BackupCounts }
+
+	/** How the copy goes in, picked on the question's switch: Merge unless the reader picks Replace. */
+	type Strategy = "merge" | "replace"
+
+	/** The kinds Replace's information counts, here and in the copy, in the order they show. */
+	const REPLACE_KINDS: readonly { key: keyof BackupCounts; label: MessageKey }[] = [
+		{ key: "cards", label: "backup.kind.card" },
+		{ key: "purchases", label: "backup.kind.purchase" },
+		{ key: "payments", label: "backup.kind.payment" },
+		{ key: "limitGroups", label: "backup.kind.limitGroup" },
+		{ key: "lists", label: "backup.kind.list" },
+	]
 
 	/** The reader's language; reading it makes a translation follow a switch. */
 	let lang = $state(getLocale())
@@ -92,6 +105,8 @@
 	/** Why the last parse or write failed, kept raw so a language switch re-translates it. */
 	let failure = $state.raw<unknown>(null)
 	let pending = $state.raw<Pending | null>(null)
+	/** The question's switch; nothing is written until the foot's button. */
+	let strategy = $state<Strategy>("merge")
 	/** A read or write is under way: buttons wait and the sheet holds open. */
 	let busy = $state(false)
 	/** The copy is in and the sheet is sliding away: it stays busy until it is gone. */
@@ -168,7 +183,7 @@
 		if (empty) {
 			await finish(file, backup, (store, copy) => importBackup(store, copy, { overSeeded: true }))
 		} else {
-			pending = { file, backup, plan: planMerge(await snapshotOf(repo), backup) }
+			pending = { file, backup, plan: planMerge(await snapshotOf(repo), backup), here: existing }
 			step = "question"
 		}
 	}
@@ -213,9 +228,11 @@
 		step = next
 	}
 
-	const answer = (replace: boolean) => {
+	/** The foot's button: writes the copy the way the switch says. */
+	const apply = () => {
 		const waiting = pending
 		if (!waiting) return
+		const replace = strategy === "replace"
 		return run(() =>
 			finish(waiting.file, waiting.backup, (store, backup) =>
 				replace ? replaceWithBackup(store, backup) : importBackup(store, backup),
@@ -267,37 +284,70 @@
 			<p class="ask">
 				{pending.file === undefined ? tr("backup.question.pasted") : tr("backup.question.file", { file: pending.file })}
 			</p>
-			{#if preview}
-				<MergePreview
-					{preview}
-					heading={tr("backup.preview.title")}
-					nothingText={tr("backup.preview.nothing")}
-					moreText={(count) => tr("backup.preview.more", { count })} />
+			<fieldset class="strategy" aria-label={tr("backup.strategy")} disabled={busy}>
+				{#each ["merge", "replace"] as const as option (option)}
+					<button
+						type="button"
+						data-action={`pick-${option}`}
+						aria-pressed={strategy === option ? "true" : "false"}
+						onclick={() => {
+							strategy = option
+						}}>
+						{tr(option === "merge" ? "backup.merge" : "backup.replace")}
+					</button>
+				{/each}
+			</fieldset>
+			{#if strategy === "merge"}
+				<div class="info" data-strategy-info="merge">
+					<p class="hint">{tr("backup.mergeHint")}</p>
+					{#if preview}
+						<MergePreview
+							{preview}
+							heading={tr("backup.preview.title")}
+							nothingText={tr("backup.preview.nothing")}
+							moreText={(count) => tr("backup.preview.more", { count })} />
+					{/if}
+				</div>
+			{:else}
+				<section class="info" data-strategy-info="replace" aria-label={tr("backup.replacePreview.title")}>
+					<p class="r-title">{tr("backup.replacePreview.title")}</p>
+					<p class="hint">{tr("backup.replaceHint")}</p>
+					<div class="row-panel r-panel">
+						<div class="r-row r-head">
+							<span></span>
+							<span>{tr("backup.replacePreview.here")}</span>
+							<span>{tr("backup.replacePreview.copy")}</span>
+						</div>
+						{#each REPLACE_KINDS as kind (kind.key)}
+							<div class="r-row" data-replace-kind={kind.key}>
+								<span>{tr(kind.label)}</span>
+								<span class="r-here" data-numeric>{pending.here[kind.key]}</span>
+								<span class="r-copy" data-numeric>{backupCounts(pending.backup)[kind.key]}</span>
+							</div>
+						{/each}
+					</div>
+					{#if preview && preview.replaceLoses > 0}
+						<p class="loses">
+							{preview.replaceLoses === 1
+								? tr("backup.replaceLoses.one")
+								: tr("backup.replaceLoses.many", { count: preview.replaceLoses })}
+						</p>
+					{/if}
+				</section>
 			{/if}
-			<button type="button" class="choice" data-action="merge-import" disabled={busy} onclick={() => answer(false)}>
-				<strong>{tr("backup.merge")}</strong>
-				<span>{tr("backup.mergeHint")}</span>
-			</button>
-			<button
-				type="button"
-				class="choice"
-				data-variant="danger"
-				data-action="replace-import"
-				disabled={busy}
-				onclick={() => answer(true)}>
-				<strong>{tr("backup.replace")}</strong>
-				<span>{tr("backup.replaceHint")}</span>
-				{#if preview && preview.replaceLoses > 0}
-					<span class="loses">
-						{preview.replaceLoses === 1
-							? tr("backup.replaceLoses.one")
-							: tr("backup.replaceLoses.many", { count: preview.replaceLoses })}
-					</span>
-				{/if}
-			</button>
-			<button type="button" data-variant="quiet" data-action="cancel" disabled={busy} onclick={onCancel}>
-				{tr("common.cancel")}
-			</button>
+			<div class="foot">
+				<button type="button" data-variant="quiet" data-action="cancel" disabled={busy} onclick={onCancel}>
+					{tr("common.cancel")}
+				</button>
+				<button
+					type="button"
+					data-action="apply"
+					data-variant={strategy === "replace" ? "danger" : undefined}
+					disabled={busy}
+					onclick={apply}>
+					{tr(strategy === "replace" ? "backup.replace" : "backup.merge")}
+				</button>
+			</div>
 		</div>
 	{:else if step === "paste"}
 		<div class="step" data-step="paste" data-slide={slide} bind:this={stepRoot}>
@@ -511,7 +561,8 @@
 		gap: var(--cc-space-2);
 	}
 
-	.foot > [data-action^="import"] {
+	.foot > [data-action^="import"],
+	.foot > [data-action="apply"] {
 		flex: 1;
 	}
 
@@ -566,22 +617,90 @@
 		font-weight: 600;
 	}
 
-	/* Each answer is a whole button carrying its consequence, so nobody picks Replace without
-	   reading what it does. */
-	.step > .choice {
+	/* Merge or Replace, the question's first choice: the segmented look of Settings' choices. A
+	   fieldset, so it is named as a group; it keeps none of a fieldset's own frame. */
+	.strategy {
+		display: grid;
+		grid-auto-columns: 1fr;
+		grid-auto-flow: column;
+		min-inline-size: 0;
+		padding: calc(var(--cc-space-1) * 0.75);
+		margin: 0;
+		background: var(--cc-surface-sunken);
+		border: 0;
+		border-radius: var(--cc-radius-sm);
+	}
+
+	.strategy button {
+		padding: var(--cc-space-2) var(--cc-space-3);
+		font-weight: 600;
+		color: var(--cc-text-muted);
+		text-align: center;
+		background: transparent;
+		border: 0;
+		border-radius: calc(var(--cc-radius-sm) - var(--cc-space-1) * 0.75);
+	}
+
+	.strategy button:hover {
+		color: var(--cc-text);
+		background: transparent;
+	}
+
+	.strategy button[aria-pressed="true"] {
+		color: var(--cc-text);
+		background: var(--cc-surface);
+		box-shadow: var(--cc-shadow-sm);
+	}
+
+	/* Replace picked, its word turns the danger colour, as its button at the foot does. */
+	.strategy button[data-action="pick-replace"][aria-pressed="true"] {
+		color: var(--cc-danger);
+	}
+
+	/* What the picked way does: it changes with the switch. */
+	.info {
 		display: flex;
 		flex-direction: column;
-		gap: var(--cc-space-1);
-		text-align: start;
-		white-space: normal;
+		gap: var(--cc-space-2);
 	}
 
-	.choice span {
+	/* Headed as Merge's preview is. */
+	.r-title {
+		font-size: var(--cc-text-xs);
+		font-weight: 650;
+		letter-spacing: var(--cc-tracking-caps);
+		text-transform: uppercase;
+		color: var(--cc-text-muted);
+	}
+
+	.r-panel {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* A kind, then how many are here now and how many the copy brings. */
+	.r-row {
+		display: grid;
+		grid-template-columns: 1fr auto auto;
+		gap: var(--cc-space-4);
+		padding-block: var(--cc-space-2);
 		font-size: var(--cc-text-sm);
-		font-weight: 400;
 	}
 
-	.choice .loses {
+	.r-row > span + span {
+		min-inline-size: var(--cc-space-7);
+		text-align: end;
+	}
+
+	.r-head {
+		font-size: var(--cc-text-xs);
 		font-weight: 600;
+		color: var(--cc-text-muted);
+	}
+
+	.loses {
+		font-size: var(--cc-text-sm);
+		font-weight: 600;
+		color: var(--cc-danger);
 	}
 </style>
