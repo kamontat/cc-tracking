@@ -149,7 +149,7 @@ The card panel is a card's detail panel (`/cards?card=<id>`, RD-23), opened from
 
 ### Language and presentation
 
-- **FR-34** The interface is in Thai and English, picked under _Display_ in Settings. Switching re-renders in place without losing typed input, and the choice is remembered. With nothing saved, the app follows the first of the browser's languages that it speaks, in the browser's order, else Thai. Serves: BR-09.
+- **FR-34** The interface is in Thai and English, picked under _Display_ in Settings. Switching re-renders in place without losing typed input, and the choice is remembered. With nothing saved, the app is in Thai, whatever the browser's languages (DD-26). Serves: BR-09.
 - **FR-35** Dates read `dd MMM yyyy`, zero-padded, with Gregorian years in both languages; amounts read `฿1,234.56` in both. Text the user typed is never translated. Serves: BR-09.
 - **FR-36** The theme is picked under _Display_ in Settings: _Light_, _Dark_ or _Device_ (follows the device), remembered per browser. Urgency and limit usage are shown in words as well as colour. Every view stays readable at phone width. Serves: BR-10.
 - **FR-38** Every page works offline once one visit has cached the site: pages, scripts and styles come from the browser, and the data is already there. After a deploy the new version downloads in the background; a bar says _New update is available_ with _Reload_ (centred on a phone, at the right end of the page under the tabs from 900px), and nothing changes until the user taps it (DD-181). Serves: BR-10.
@@ -454,7 +454,7 @@ What the app does on purpose and why. Change one only on purpose.
 - **DD-18** Moving data between deploys (preview to production) is copy and paste of the backup. Why: storage is per origin, and an iframe gets partitioned storage. Not: a popup and `postMessage` bridge.
 - **DD-24** Date ranges filter on the purchase date, and archived cards count, tagged _Archived_. Why: a range answers "what was bought then", and archiving later must not change it.
 - **DD-25** Purchases stored before `addedAt` existed have no entry time. Why: a guessed time would order them wrongly.
-- **DD-26** With no saved choice, the language is the browser's first supported one (`en` or `th`), else Thai. Why: Thai company cards, baht and Bangkok dates make Thai the likely daily language, but a browser that prefers English should get it.
+- **DD-26** With no saved choice, the language is Thai, whatever the browser prefers; English is a pick under _Display_ (`cc:lang`). Why: Thai company cards, baht and Bangkok dates make Thai the daily language. Changed 2026-12-22 at the user's request: it used to follow the browser's first supported language, so an English browser opened in English.
 - **DD-27** Language and theme are kept in browser storage (`cc:lang`, `cc:theme`), outside the repository and backups. Why: they must apply before any data loads, and they belong to the reader, not the records.
 - **DD-29** Translations are a hand-written catalog (`src/lib/i18n/en.ts`, `th.ts`), and switching language re-renders in place. Why: two languages don't need an extraction tool, and a reload would lose half-filled forms.
 - **DD-30** Dates and ids sort by code-unit order; location and card names sort with `localeCompare` in the reader's language (DD-132). Why: ISO dates sort correctly as text, which avoids `Intl.Collator`'s Buddhist Era handling, while names need the language's own order.

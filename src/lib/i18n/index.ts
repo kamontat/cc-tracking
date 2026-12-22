@@ -14,17 +14,11 @@ const listeners = new Set<() => void>()
 let current: Locale | null = null
 
 /**
- * A saved pick wins; otherwise the first of the browser's languages that the app speaks,
- * in the browser's own order of preference. Thai is the fallback: the cards are Thai
- * company cards in baht on Asia/Bangkok dates, so Thai is the likely daily language.
+ * A saved pick wins; otherwise Thai, whatever the browser prefers (DD-26): the cards are Thai
+ * company cards in baht on Asia/Bangkok dates, so Thai is the daily language.
  */
-export function detectLocale(saved: string | null, languages: readonly string[]): Locale {
-	if (saved === "en" || saved === "th") return saved
-	for (const language of languages) {
-		const primary = language.toLowerCase().split("-")[0]
-		if (primary === "en" || primary === "th") return primary
-	}
-	return "th"
+export function detectLocale(saved: string | null): Locale {
+	return saved === "en" || saved === "th" ? saved : "th"
 }
 
 function readSaved(): string | null {
@@ -41,7 +35,7 @@ export function getLocale(): Locale {
 	// DD-171); an island's built frame then agrees with the copy around it until it runs.
 	if (typeof document === "undefined") return current ?? "en"
 	if (current === null) {
-		current = detectLocale(readSaved(), globalThis.navigator?.languages ?? [])
+		current = detectLocale(readSaved())
 	}
 	return current
 }
@@ -81,7 +75,10 @@ export function t(key: MessageKey, params?: Params): string {
 	return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole))
 }
 
-/** Tests only: forget the resolved locale so the next read re-detects it. */
-export function resetLocale(): void {
-	current = null
+/**
+ * Tests only: forget the resolved locale so the next read re-detects it, or, with `to`, resolve
+ * it to `to` as if the reader had picked it, without writing the pick to the store.
+ */
+export function resetLocale(to: Locale | null = null): void {
+	current = to
 }
