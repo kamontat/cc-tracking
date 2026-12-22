@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { SortDir } from "#lib/domain/sort"
-	import type { CardPayment, PurchaseList } from "#lib/domain/types"
+	import type { CardPayment, Purchase, PurchaseList } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
 	import type { AddressBar } from "#lib/ui/address-bar"
@@ -40,6 +40,7 @@
 	import { createPageState } from "#lib/ui/page-state"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
 	import { confirmWaitingList, deletePlannedPayment, markPlanPaid } from "#lib/ui/row-actions"
+	import { deletePurchaseRecord } from "#lib/ui/saved-list-actions"
 	import { SidePanels } from "#lib/ui/side-panels.svelte"
 	import { sortOrderLabel } from "#lib/ui/sort-label"
 	import { openRepository } from "#lib/ui/startup"
@@ -134,6 +135,11 @@
 	const confirmList = (list: PurchaseList) =>
 		write((store) => confirmWaitingList(store, list.id, clock()), "tx.error.confirmList")
 	const remove = (payment: CardPayment) => write((store) => deletePlannedPayment(store, payment), "tx.error.delete")
+	const removePurchase = (purchase: Purchase) =>
+		write((store, money) => deletePurchaseRecord(store, purchase, money.developerMode), "card.error.deletePurchase")
+	/** A purchase's _Edit_: its card's panel, straight on the purchase form. */
+	const editPurchase = (purchase: Purchase) =>
+		panel.show({ kind: "card", id: purchase.cardId }, { name: "purchase", arg: purchase.id })
 
 	type Chip = { key: string; label: string; short?: string; clear: () => void }
 
@@ -322,6 +328,9 @@
 				onmarkpaid={mark}
 				onconfirmlist={confirmList}
 				ondeletepayment={remove}
+				oneditpurchase={editPurchase}
+				ondeletepurchase={removePurchase}
+				developerMode={data.developerMode}
 				onopencard={(id: string) => panel.toggle({ kind: "card", id })} />
 			{#if side.filter}
 				{@const money = data}

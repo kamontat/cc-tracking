@@ -844,34 +844,29 @@
 										<p>{sendText}</p>
 									</div>
 								{:else}
+									<!-- Editing leads; Mark as sent moves the list on, so it is the quiet one. -->
+									<button type="button" data-action="edit" onclick={() => panel.openForm({ name: "edit" })}>
+										{tr("purchaseList.editList")}
+									</button>
 									<button
 										type="button"
+										data-variant="quiet"
 										data-action="send-list"
 										data-for={current.id}
 										disabled={!canSend || busy}
 										onclick={() => startSend(current)}>
 										{tr("purchaseList.markSent")}
 									</button>
-									<button
-										type="button"
-										data-variant="quiet"
-										data-action="edit"
-										onclick={() => panel.openForm({ name: "edit" })}>
-										{tr("purchaseList.editList")}
-									</button>
 								{/if}
 							{:else}
-								<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
-								<!-- While All bought asks, only its Save and Cancel show. -->
+								<!-- Record reply leads; All bought saves at once and can't be undone, so it is quiet.
+								     While All bought asks, only its Save and Cancel show. -->
 								{#if steps.list !== current.id}
-									<button
-										type="button"
-										data-variant="quiet"
-										data-action="record-reply"
-										onclick={() => panel.openForm({ name: "reply" })}>
+									<button type="button" data-action="record-reply" onclick={() => panel.openForm({ name: "reply" })}>
 										{tr("row.recordReply")}
 									</button>
 								{/if}
+								<TwoStepButtons {steps} kind="list" list={current} quiet onconfirm={() => void confirm(current)} />
 							{/if}
 						</div>
 						{#if current.status === "sent" && steps.list === current.id}

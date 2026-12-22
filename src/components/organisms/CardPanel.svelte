@@ -36,7 +36,7 @@
 	import { listPanelAddress, newListAddress } from "#lib/ui/list-address"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
-	import { savePayment } from "#lib/ui/record-payment"
+	import { deletePayment, savePayment } from "#lib/ui/record-payment"
 	import { deletePurchaseRecord, saveEditedPurchase } from "#lib/ui/saved-list-actions"
 	import { openRepository } from "#lib/ui/startup"
 
@@ -353,6 +353,16 @@
 		)
 	}
 
+	const removePayment = (payment: CardPayment) => {
+		overRoom = 0
+		return write(
+			(store) => deletePayment(store, payment),
+			"tx.error.delete",
+			() => {},
+			false,
+		)
+	}
+
 	const onMenu = (action: string) => {
 		const current = card
 		if (!current || writing) return
@@ -656,6 +666,7 @@
 					panel.openForm({ name: "purchase", arg: purchase.id })
 				}}
 				ondeletepurchase={({ purchase }) => deletePurchase(purchase)}
+				ondeletepayment={({ payment }) => removePayment(payment)}
 				{lockedBy}
 				{deleteNote} />
 			{#if hasOlder}

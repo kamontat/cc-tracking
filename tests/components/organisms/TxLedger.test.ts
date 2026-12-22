@@ -84,6 +84,7 @@ interface Shown {
 	today?: string
 	filtered?: boolean
 	limit?: number
+	developerMode?: boolean
 }
 
 const DEFAULTS: Required<Shown> = {
@@ -96,6 +97,7 @@ const DEFAULTS: Required<Shown> = {
 	today: "2026-10-31",
 	filtered: false,
 	limit: 50,
+	developerMode: false,
 }
 
 /**
@@ -112,6 +114,8 @@ const show = async (initial: Shown = {}) => {
 		deleted: [] as CardPayment[],
 		confirmed: [] as PurchaseList[],
 		cards: [] as string[],
+		edited: [] as Purchase[],
+		removed: [] as Purchase[],
 		more: 0,
 	}
 	const props: Record<string, unknown> = {
@@ -119,6 +123,8 @@ const show = async (initial: Shown = {}) => {
 		ondeletepayment: (p: CardPayment) => calls.deleted.push(p),
 		onconfirmlist: (l: PurchaseList) => calls.confirmed.push(l),
 		onopencard: (id: string) => calls.cards.push(id),
+		oneditpurchase: (p: Purchase) => calls.edited.push(p),
+		ondeletepurchase: (p: Purchase) => calls.removed.push(p),
 		onshowmore: () => {
 			calls.more++
 		},
@@ -244,7 +250,7 @@ test("an opened purchase on an open statement draws its billing cycle and says t
 	expect(sentence(root)).toBe("On the November statement: ฿1,000.00 so far, closes in 18 days.")
 	expect([...(shown(root)?.querySelectorAll(".a-say .a-money") ?? [])].map((e) => e.textContent)).toEqual(["฿1,000.00"])
 	const plain = [...(shown(root)?.querySelectorAll(".a-btns > *") ?? [])]
-	expect(plain.map((b) => b.getAttribute("data-action"))).toEqual(["open-card"])
+	expect(plain.map((b) => b.getAttribute("data-action"))).toEqual(["open-card", "edit-purchase", "delete"])
 	// The card opens in its panel over the ledger (RD-23): a button, not a page.
 	expect(plain[0]?.localName).toBe("button")
 	expect(plain[0]?.getAttribute("data-variant")).toBe("quiet")
@@ -392,7 +398,6 @@ test("a purchase named like a list id opens to its card alone when no such list 
 	await tap("buy:A/1:L9-1")
 	expect(root.querySelector("[data-action=open-list]")).toBeNull()
 	expect(shown(root)?.querySelector("[data-action=open-card]")).not.toBeNull()
-	expect(root.querySelector("[data-action=delete]")).toBeNull()
 })
 
 test("an opened payment says how much went to each statement, oldest first", async () => {
@@ -527,6 +532,40 @@ test("an empty ledger names the way on", async () => {
 	expect(text(filtered.root, ".empty")).toContain("Clear the search")
 })
 
+test("a purchase's Edit asks the page to edit it; its Delete asks twice", async () => {
+	const { root, calls } = await show({ entries: [purchase("x", 1_000_00)] })
+	const right = () => shown(root) as HTMLElement
+	await tap("buy:A:x")
+	const edit = right().querySelector("[data-action=edit-purchase]") as HTMLElement
+	expect(edit.getAttribute("data-variant")).toBe("quiet")
+	expect(edit.textContent?.trim()).toBe("Edit")
+	edit.click()
+	expect(calls.edited.map((p) => p.id)).toEqual(["x"])
+
+	const del = right().querySelector("[data-action=delete]") as HTMLElement
+	expect(del.getAttribute("data-variant")).toBe("danger")
+	del.click()
+	await settle()
+	expect(calls.removed).toEqual([])
+	const confirm = right().querySelector("[data-action=confirm-delete]") as HTMLElement
+	expect(confirm.getAttribute("aria-label")).toBe("Delete ฿1,000.00 on Card A?")
+	expect(document.activeElement).toBe(confirm)
+	confirm.click()
+	await settle()
+	expect(calls.removed.map((p) => p.id)).toEqual(["x"])
+})
+
+test("a purchase locked to its saved list has no Edit or Delete, except in Developer mode", async () => {
+	const entry = onList(purchase("x", 1_000_00), "L1")
+	const { root, set } = await show({ entries: [entry], lists: [list("L1")] })
+	await tap("buy:A:x")
+	const actions = () =>
+		[...(shown(root)?.querySelectorAll(".a-btns > *") ?? [])].map((b) => b.getAttribute("data-action"))
+	expect(actions()).toEqual(["open-card", "open-list"])
+	await set({ developerMode: true })
+	expect(actions()).toEqual(["open-card", "open-list", "edit-purchase", "delete"])
+})
+
 test("a payment's Delete waits in its opened row and swaps in place for Delete and Cancel", async () => {
 	const { root, calls } = await show({
 		entries: [payEntry("p1", 700_00)],
@@ -557,12 +596,6 @@ test("a payment's Delete waits in its opened row and swaps in place for Delete a
 	;(right().querySelector("[data-action=confirm-delete]") as HTMLElement).click()
 	expect(deleted.length).toBe(1)
 	expect(deleted[0]?.id).toBe("p1")
-})
-
-test("a purchase row has no Delete", async () => {
-	const { root } = await show({ entries: [purchase("x1", 100_00)] })
-	await tap("buy:A:x1")
-	expect(root.querySelector("[data-action=delete]")).toBeNull()
 })
 
 test("Upcoming rows open in place: a waiting list with Confirm and Modify, a plan with Paid and Delete", async () => {
@@ -687,7 +720,7 @@ test("Confirm swaps in place for Save and Cancel, and Cancel writes nothing", as
 	expect(saved).toEqual([])
 	expect(root.querySelector(".confirm")).toBeNull()
 	expect(root.querySelector("[data-confirming=w1] [data-action=save-list]")?.getAttribute("aria-label")).toBe(
-		"Save all 4 as made?",
+		"Save all 4 as bought? Each becomes a purchase on its card, and the list can't go back to waiting.",
 	)
 	expect(root.querySelector("[data-action=confirm-list]")).toBeNull()
 	// While it asks, Record reply steps aside.

@@ -17,7 +17,8 @@
 	 * row with purchases or payments is a button with `aria-expanded` that unfolds them: date,
 	 * note, amount, *Edit* and *Delete*. *Delete* swaps in place for *Delete ฿X?* with *Delete* and
 	 * *Keep* (UI-09), and focus follows the swap. Calls `oneditpurchase` and `ondeletepurchase`,
-	 * each with `{ purchase }`. A purchase locked to a saved list (DD-224) has neither: a quiet
+	 * each with `{ purchase }`. A payment line has the same two-step *Delete* (no *Edit*), asking with
+	 * the whole payment's amount, and calls `ondeletepayment` with `{ payment }`. A purchase locked to a saved list (DD-224) has neither: a quiet
 	 * *From list · D* link to the list stands in their place.
 	 */
 	interface Props {
@@ -29,6 +30,8 @@
 		oneditpurchase?: ((detail: { purchase: Purchase }) => void) | undefined
 		/** The second *Delete* on a purchase: the page deletes it and reloads the statements. */
 		ondeletepurchase?: ((detail: { purchase: Purchase }) => void) | undefined
+		/** The second *Delete* on a payment: the page deletes the whole payment and reloads. */
+		ondeletepayment?: ((detail: { payment: CardPayment }) => void) | undefined
 		/** The saved list a purchase is locked to, its day and address; null when it is not locked. */
 		lockedBy?: ((purchase: Purchase) => { date: string; href: string } | null) | undefined
 		/** What else deleting a purchase does (its list, credit), said under the second *Delete*. */
@@ -41,6 +44,7 @@
 		today = "",
 		oneditpurchase,
 		ondeletepurchase,
+		ondeletepayment,
 		lockedBy = () => null,
 		deleteNote = () => "",
 	}: Props = $props()
@@ -150,13 +154,20 @@
 	async function swap(next: { id: string; period: string } | null, action: string, id: string) {
 		asking = next
 		await tick()
-		panel?.querySelector<HTMLElement>(`[data-purchase="${CSS.escape(id)}"] [data-action="${action}"]`)?.focus()
+		const line = `[data-purchase="${CSS.escape(id)}"], [data-payment="${CSS.escape(id)}"]`
+		panel?.querySelector<HTMLElement>(`:is(${line}) [data-action="${action}"]`)?.focus()
 	}
 
 	function confirmDelete(purchase: Purchase, period: string) {
 		asking = null
 		deleted = { id: purchase.id, period }
 		ondeletepurchase?.({ purchase })
+	}
+
+	function confirmDeletePayment(payment: CardPayment, period: string) {
+		asking = null
+		deleted = { id: payment.id, period }
+		ondeletepayment?.({ payment })
 	}
 
 	/**
@@ -169,7 +180,8 @@
 		const pending = deleted
 		if (!pending || !panel) return
 		deleted = null
-		if (panel.querySelector(`[data-purchase="${CSS.escape(pending.id)}"]`)) return
+		const id = CSS.escape(pending.id)
+		if (panel.querySelector(`[data-purchase="${id}"], [data-payment="${id}"]`)) return
 		;(
 			panel.querySelector<HTMLElement>(`[data-period="${CSS.escape(pending.period)}"] button.head`) ??
 			panel.querySelector<HTMLElement>("button.head")
@@ -211,9 +223,12 @@
 	</span>
 {/snippet}
 
-{#snippet paymentLine(line: PaymentLine)}
-	<li class="purchase payment" data-payment={line.payment.id}>
-		<span class="pdate">{displayDate(line.payment.date, lang)}</span>
+{#snippet paymentLine(line: PaymentLine, period: string)}
+	{@const payment = line.payment}
+	{@const amount = formatAmount(payment.amount)}
+	{@const date = displayDate(payment.date, lang)}
+	<li class="purchase payment" data-payment={payment.id}>
+		<span class="pdate">{date}</span>
 		<span class="pnote"
 			><span>{tr("statements.payment")}</span>
 			{#if line.amount < line.payment.amount}
@@ -221,6 +236,36 @@
 			{/if}</span
 		>
 		<span class="pamount in" data-numeric>+{formatAmount(line.amount)}</span>
+		{#if ondeletepayment}
+			<span class="pactions">
+				{#if asking?.id === payment.id}
+					<span class="ask">{tr("card.purchase.deleteAsk", { amount })}</span>
+					<button
+						type="button"
+						data-variant="danger"
+						data-action="confirm-delete"
+						onclick={() => confirmDeletePayment(payment, period)}>
+						{tr("common.delete")}
+					</button>
+					<button
+						type="button"
+						data-variant="quiet"
+						data-action="keep"
+						onclick={() => swap(null, "delete-payment", payment.id)}>
+						{tr("card.purchase.keep")}
+					</button>
+				{:else}
+					<button
+						type="button"
+						data-variant="danger"
+						data-action="delete-payment"
+						aria-label={tr("card.payment.deleteOne", { amount, date })}
+						onclick={() => swap({ id: payment.id, period }, "confirm-delete", payment.id)}>
+						{tr("common.delete")}
+					</button>
+				{/if}
+			</span>
+		{/if}
 	</li>
 {/snippet}
 
@@ -312,7 +357,7 @@
 					{#if line.kind === "purchase"}
 						{@render purchaseLine(line.purchase, statement.period)}
 					{:else}
-						{@render paymentLine(line)}
+						{@render paymentLine(line, statement.period)}
 					{/if}
 				{/each}
 			</ul>

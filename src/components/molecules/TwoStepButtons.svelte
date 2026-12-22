@@ -17,13 +17,14 @@
 	 * waiting list's *Confirm* (`list`). *Delete* swaps in place for an asking *Delete* (its label
 	 * "Delete ฿X to NAME?") and *Cancel*; *Confirm* swaps for *Save* and *Cancel*. Only the second
 	 * step calls back. The buttons are bare, for the row's `.a-btns`; a swap's pair sits in a
-	 * `.a-swap` span (`display: contents`) that carries `data-confirming`.
+	 * `.a-swap` span (`display: contents`) that carries `data-confirming`. A list's *All bought* is
+	 * quiet (`quiet`) where another button leads, as in the list panel.
 	 */
 	type Props = { steps: TwoStep } & (
 		| { kind: "plan"; payment: CardPayment; card: Card | undefined; onpaid: () => void; onremove: () => void }
 		| { kind: "paid"; payment: CardPayment; card: Card | undefined; onremove: () => void }
 		| { kind: "buy"; purchase: Purchase; card: Card | undefined; onremove: () => void }
-		| { kind: "list"; list: PurchaseList; onconfirm: () => void }
+		| { kind: "list"; list: PurchaseList; onconfirm: () => void; quiet?: boolean }
 	)
 
 	const props: Props = $props()
@@ -42,11 +43,13 @@
 </script>
 
 {#if props.kind === "list"}
-	{@const { steps, list, onconfirm } = props}
+	{@const { steps, list, onconfirm, quiet } = props}
 	{#if steps.list !== list.id}
-		<!-- Confirm is the list's primary step (DD-164): most lists come back as planned. -->
+		<!-- Confirm is a row's primary step (DD-164): most lists come back as planned. The list
+		     panel leads with Record reply instead (DD-220), so there it is quiet. -->
 		<button
 			type="button"
+			data-variant={quiet ? "quiet" : undefined}
 			data-action="confirm-list"
 			data-for={list.id}
 			onclick={() =>

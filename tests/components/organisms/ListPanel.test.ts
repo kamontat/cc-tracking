@@ -165,12 +165,13 @@ test("a draft: its date, status and cards in the head; its lines and total; Edit
 	expect(text(lines[0])).toContain("฿1,000.00")
 	expect(text(lines[1])).toContain("No amount yet")
 	expect(text($(".list-total"))).toBe("Total ฿1,000.00")
-	expect(actions()).toEqual(["send-list", "edit"])
-	expect($('[data-action="send-list"]')?.hasAttribute("data-variant")).toBe(false)
+	// Editing leads; marking it sent, which moves it on, is the quiet one (DD-228).
+	expect(actions()).toEqual(["edit", "send-list"])
+	expect($('[data-action="send-list"]')?.getAttribute("data-variant")).toBe("quiet")
 	const go = $('[data-action="edit"]')
 	expect(go?.localName).toBe("button")
 	expect(text(go)).toBe("Edit list")
-	expect(go?.getAttribute("data-variant")).toBe("quiet")
+	expect(go?.hasAttribute("data-variant")).toBe(false)
 	await openMenu()
 	expect(menu()).toEqual(["duplicate", "delete-draft"])
 	expect($('.more-menu [data-action="delete-draft"]')?.getAttribute("data-variant")).toBe("danger")
@@ -237,7 +238,9 @@ describe("Mark as sent on a draft", () => {
 		const repo = await stocked()
 		const { changes } = await show(repo, "/transactions/lists?list=d1")
 		await press('[data-action="send-list"]')
-		expect(text($(".send-ask p"))).toBe("Mark this list as sent? It waits for the spender's reply.")
+		expect(text($(".send-ask p"))).toBe(
+			"Sent it to the spender already? Mark it sent only after sending: it then holds room on its cards until you record the reply.",
+		)
 		// The question sits under its buttons, and nothing else is offered while it asks.
 		expect($(".send-ask")?.lastElementChild?.localName).toBe("p")
 		expect(actions()).toEqual([null])
@@ -291,25 +294,27 @@ describe("Mark as sent on a draft", () => {
 	})
 })
 
-test("a waiting list offers a two-step All bought (primary) and Record reply (quiet)", async () => {
+test("a waiting list offers Record reply (primary) and a two-step All bought (quiet)", async () => {
 	const repo = await stocked()
 	const { changes } = await show(repo, "/transactions/lists?list=w1")
 	expect(detail()).toBe("Waiting for the spender · 1 card")
-	expect(actions()).toEqual(["confirm-list", "record-reply"])
-	expect($('[data-action="confirm-list"]')?.hasAttribute("data-variant")).toBe(false)
+	expect(actions()).toEqual(["record-reply", "confirm-list"])
+	expect($('[data-action="confirm-list"]')?.getAttribute("data-variant")).toBe("quiet")
 	const modify = $('[data-action="record-reply"]')
 	expect(modify?.localName).toBe("button")
 	expect(modify?.textContent?.trim()).toBe("Record reply")
-	expect(modify?.getAttribute("data-variant")).toBe("quiet")
+	expect(modify?.hasAttribute("data-variant")).toBe(false)
 	expect(text($('[data-action="confirm-list"]'))).toBe("All bought")
 	// While it asks, only its Save and Cancel show, the question under them.
 	await press('[data-action="confirm-list"]')
 	expect(actions()).toEqual([null])
 	expect($('[data-action="record-reply"]')).toBeNull()
 	expect(text($('[data-action="save-list"]'))).toBe("Save 1 purchase")
-	expect(text($(".list-ask"))).toBe("Save it as made?")
+	expect(text($(".list-ask"))).toBe(
+		"Save it as bought? It becomes a purchase on its card, and the list can't go back to waiting.",
+	)
 	await press('[data-action="cancel-confirm"]')
-	expect(actions()).toEqual(["confirm-list", "record-reply"])
+	expect(actions()).toEqual(["record-reply", "confirm-list"])
 	expect($(".list-ask")).toBeNull()
 	await openMenu()
 	expect(menu()).toEqual(["duplicate", "to-draft", "cancel-list"])
@@ -513,7 +518,7 @@ test("Merge joins the other same-day lists of its status, a filtered-out one inc
 	const other: PurchaseList = { ...WAITING, id: "w2", lines: [{ cardId: "12.3", amount: 50_00 }] }
 	const repo = await stocked([DRAFT, WAITING, other])
 	const { changes } = await show(repo, "/transactions/lists?list=w1")
-	expect(actions()).toEqual(["confirm-list", "record-reply"])
+	expect(actions()).toEqual(["record-reply", "confirm-list"])
 	await openMenu()
 	expect(menu()).toEqual(["duplicate", "merge", "to-draft", "cancel-list"])
 	expect(text($('.more-menu [data-action="merge"]'))).toBe("Merge with 1 other list")

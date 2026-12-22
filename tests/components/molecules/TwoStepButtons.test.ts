@@ -77,7 +77,9 @@ test("a waiting list's Confirm swaps for Save and Cancel; only Save calls back",
 	flushSync()
 	await tick()
 	expect(confirmed).toBe(0)
-	expect(button("save-list")?.getAttribute("aria-label")).toBe("Save it as made?")
+	expect(button("save-list")?.getAttribute("aria-label")).toBe(
+		"Save it as bought? It becomes a purchase on its card, and the list can't go back to waiting.",
+	)
 	expect(button("save-list")?.textContent?.trim()).toBe("Save 1 purchase")
 	expect(document.activeElement).toBe(button("save-list"))
 	button("cancel-confirm")?.click()
@@ -94,4 +96,11 @@ test("a waiting list's Confirm swaps for Save and Cancel; only Save calls back",
 	steps.reset()
 	flushSync()
 	expect(button("save-list")).toBeNull()
+})
+
+test("a waiting list's All bought can be the quiet button, where another leads", () => {
+	draw({ kind: "list", list, quiet: true, onconfirm: () => {} })
+	expect(button("confirm-list")?.getAttribute("data-variant")).toBe("quiet")
+	draw({ kind: "list", list, onconfirm: () => {} })
+	expect(document.querySelectorAll('[data-action="confirm-list"]')[1]?.hasAttribute("data-variant")).toBe(false)
 })
