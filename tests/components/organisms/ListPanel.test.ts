@@ -238,15 +238,20 @@ describe("Mark as sent on a draft", () => {
 		const repo = await stocked()
 		const { changes } = await show(repo, "/transactions/lists?list=d1")
 		await press('[data-action="send-list"]')
-		expect(text($(".send-ask p"))).toBe(
+		expect(text($(".ask-banner"))).toBe(
 			"Sent it to the spender already? Mark it sent only after sending: it then holds room on its cards until you record the reply.",
 		)
-		// The question sits under its buttons, and nothing else is offered while it asks.
-		expect($(".send-ask")?.lastElementChild?.localName).toBe("p")
+		// The question is a warning banner over its buttons, read before them; nothing else is
+		// offered while it asks.
+		const banner = $(".ask-banner")
+		expect(banner?.getAttribute("role")).toBe("alert")
+		expect(banner?.querySelector("svg")).not.toBeNull()
+		expect(banner?.nextElementSibling?.classList.contains("list-actions")).toBe(true)
 		expect(actions()).toEqual([null])
 		expect(document.activeElement).toBe($('[data-action="confirm-send"]'))
 		await press('[data-action="cancel-send"]')
 		expect($(".send-ask")).toBeNull()
+		expect($(".ask-banner")).toBeNull()
 		expect(document.activeElement).toBe($('[data-action="send-list"]'))
 
 		await press('[data-action="send-list"]')
@@ -270,7 +275,7 @@ describe("Mark as sent on a draft", () => {
 		const repo = await stocked([DRAFT, sameDay])
 		const { history } = await show(repo, "/transactions/lists?list=d1")
 		await press('[data-action="send-list"]')
-		expect(text($(".send-ask p"))).toBe(
+		expect(text($(".ask-banner"))).toBe(
 			"A list for 31 Oct 2026 is already waiting for the spender. Add these orders to it?",
 		)
 		expect(document.activeElement).toBe($('.send-ask [data-action="merge-send"]'))
@@ -310,12 +315,14 @@ test("a waiting list offers Record reply (primary) and a two-step All bought (qu
 	expect(actions()).toEqual([null])
 	expect($('[data-action="record-reply"]')).toBeNull()
 	expect(text($('[data-action="save-list"]'))).toBe("Save 1 purchase")
-	expect(text($(".list-ask"))).toBe(
+	expect(text($(".ask-banner"))).toBe(
 		"Save it as bought? It becomes a purchase on its card, and the list can't go back to waiting.",
 	)
+	expect($(".ask-banner")?.getAttribute("role")).toBe("alert")
+	expect($(".ask-banner")?.nextElementSibling?.classList.contains("list-actions")).toBe(true)
 	await press('[data-action="cancel-confirm"]')
 	expect(actions()).toEqual(["record-reply", "confirm-list"])
-	expect($(".list-ask")).toBeNull()
+	expect($(".ask-banner")).toBeNull()
 	await openMenu()
 	expect(menu()).toEqual(["duplicate", "to-draft", "cancel-list"])
 	await openMenu()
@@ -676,4 +683,21 @@ describe("the list's forms, in its panel", () => {
 		expect(panel.view).toBe(form)
 		expect(title()).toBe("Draft list")
 	})
+})
+
+test("Mark as sent's ask reads in Thai", async () => {
+	const repo = await stocked()
+	await show(repo, "/transactions/lists?list=d1")
+	setLocale("th")
+	await settle()
+	await press('[data-action="send-list"]')
+	expect(text($(".ask-banner"))).toBe("กดส่งใบรายการหลังส่งแล้วเท่านั้น ใบรายการจะกันวงเงินในบัตรไว้จนกว่าจะบันทึกคำตอบ")
+})
+
+test("All bought's ask reads in Thai", async () => {
+	await show(await stocked(), "/transactions/lists?list=w1")
+	setLocale("th")
+	await settle()
+	await press('[data-action="confirm-list"]')
+	expect(text($(".ask-banner"))).toBe("จะบันทึก 1 รายการหรือไม่ ใบรายการไม่สามารถย้อนกลับได้")
 })
