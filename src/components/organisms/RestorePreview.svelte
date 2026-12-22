@@ -222,8 +222,10 @@
 		padding-block: var(--cc-space-2);
 	}
 
+	/* With the head's own padding: about a line's gap above the first record, a little more below
+	   the last before the next kind. */
 	.r-panel :global(.a-details) {
-		padding-block: 0 var(--cc-space-2);
+		padding-block: var(--cc-space-1) var(--cc-space-3);
 	}
 
 	/* In front of each row, how many records it holds in the tab, where an icon would sit. */
@@ -254,7 +256,7 @@
 		flex-direction: row;
 		gap: var(--cc-space-2);
 		align-items: flex-start;
-		padding-block: var(--cc-space-1);
+		padding-block: var(--cc-space-2);
 		font-size: var(--cc-text-sm);
 	}
 
@@ -283,6 +285,7 @@
 		display: flex;
 		flex: 1;
 		flex-direction: column;
+		gap: calc(var(--cc-space-1) / 2);
 		min-inline-size: 0;
 	}
 
