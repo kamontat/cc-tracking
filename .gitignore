@@ -10,8 +10,9 @@ dist
 coverage
 *.lcov
 
-# mock backups (pnpm run mock)
+# mock backups (pnpm run mock, pnpm run mock:restore)
 cc-tracking-mock-*.json
+cc-tracking-restore-mocks/
 
 # logs
 logs

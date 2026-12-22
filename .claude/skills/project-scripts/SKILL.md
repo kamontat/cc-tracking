@@ -22,6 +22,7 @@ Arguments pass through: `pnpm run test tests/lib/gtm.test.ts`, `pnpm run dev --p
 | `format` | `biome check --unsafe --write`; read the diff after, unsafe fixes can change behaviour |
 | `astro` | passthrough: `pnpm run astro add <integration>`, `pnpm run astro sync` |
 | `mock` | writes `cc-tracking-mock-<today>-<seed>.json`, a version 4 backup with every scenario and over three years of history, built around today; names, ids, amounts, history lengths and extra cards, groups, owners, places, lists and plans are drawn from a random seed it prints (`--seed <text>` draws the same file again, `--today YYYY-MM-DD`, `--out <file>`); restore it from Settings |
+| `mock:restore` | writes `cc-tracking-restore-mocks/` (`--out <dir>`): `00-here.json` to restore into a new browser first, then one file per state of the restore question (every Merge outcome, nothing changes, Replace losing one, _and N more_, not a copy, an unknown version) and a `README.md` saying what each shows; `tests/scripts/mock-restore.test.ts` holds each file to it |
 
 **Every script runs on Node.js** (PRD DD-219), at the version `package.json` `devEngines`
 pins (mise installs it, with pnpm). Tests read files with `node:fs` (`readFile`,
