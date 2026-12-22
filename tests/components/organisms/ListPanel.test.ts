@@ -241,12 +241,12 @@ describe("Mark as sent on a draft", () => {
 		expect(text($(".ask-banner"))).toBe(
 			"Mark it sent only after you've sent it. The list holds room on its cards until you record the reply.",
 		)
-		// The question is a warning banner over its buttons, read before them; nothing else is
+		// The question is a warning banner under its buttons; nothing else is
 		// offered while it asks.
 		const banner = $(".ask-banner")
 		expect(banner?.getAttribute("role")).toBe("alert")
 		expect(banner?.querySelector("svg")).not.toBeNull()
-		expect(banner?.nextElementSibling?.classList.contains("list-actions")).toBe(true)
+		expect(banner?.previousElementSibling?.classList.contains("list-actions")).toBe(true)
 		expect(actions()).toEqual([null])
 		expect(document.activeElement).toBe($('[data-action="confirm-send"]'))
 		await press('[data-action="cancel-send"]')
@@ -317,7 +317,7 @@ test("a waiting list offers Record reply (primary) and a two-step All bought (qu
 	expect(text($('[data-action="save-list"]'))).toBe("Save 1 purchase")
 	expect(text($(".ask-banner"))).toBe("Save 1 purchase? The list can't go back.")
 	expect($(".ask-banner")?.getAttribute("role")).toBe("alert")
-	expect($(".ask-banner")?.nextElementSibling?.classList.contains("list-actions")).toBe(true)
+	expect($(".ask-banner")?.previousElementSibling?.classList.contains("list-actions")).toBe(true)
 	await press('[data-action="cancel-confirm"]')
 	expect(actions()).toEqual(["record-reply", "confirm-list"])
 	expect($(".ask-banner")).toBeNull()

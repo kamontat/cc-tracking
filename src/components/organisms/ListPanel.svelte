@@ -813,10 +813,6 @@
 								</p>
 							</div>
 						{/if}
-						<!-- While a step asks, its question is a warning banner over its buttons, read first. -->
-						{#if ask}
-							<p class="ask-banner" role="alert"><SvgIcon name="alert" /><span>{ask}</span></p>
-						{/if}
 						<div class="list-actions">
 							{#if current.status === "draft"}
 								{#if sendAsk}
@@ -882,6 +878,10 @@
 								<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
 							{/if}
 						</div>
+						<!-- While a step asks, its question is a warning banner under its buttons. -->
+						{#if ask}
+							<p class="ask-banner" role="alert"><SvgIcon name="alert" /><span>{ask}</span></p>
+						{/if}
 						{#if current.status === "draft" && !canSend}
 							<p class="send-hint">{tr("purchaseList.sendNeedsAmount")}</p>
 						{/if}
