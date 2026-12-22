@@ -866,7 +866,7 @@
 										{tr("row.recordReply")}
 									</button>
 								{/if}
-								<TwoStepButtons {steps} kind="list" list={current} quiet onconfirm={() => void confirm(current)} />
+								<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
 							{/if}
 						</div>
 						{#if current.status === "sent" && steps.list === current.id}

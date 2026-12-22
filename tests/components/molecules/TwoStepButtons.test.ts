@@ -98,9 +98,7 @@ test("a waiting list's Confirm swaps for Save and Cancel; only Save calls back",
 	expect(button("save-list")).toBeNull()
 })
 
-test("a waiting list's All bought can be the quiet button, where another leads", () => {
-	draw({ kind: "list", list, quiet: true, onconfirm: () => {} })
-	expect(button("confirm-list")?.getAttribute("data-variant")).toBe("quiet")
+test("a waiting list's All bought is quiet: Record reply leads wherever the pair shows (DD-248)", () => {
 	draw({ kind: "list", list, onconfirm: () => {} })
-	expect(document.querySelectorAll('[data-action="confirm-list"]')[1]?.hasAttribute("data-variant")).toBe(false)
+	expect(button("confirm-list")?.getAttribute("data-variant")).toBe("quiet")
 })

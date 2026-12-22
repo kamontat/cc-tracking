@@ -829,7 +829,7 @@ export const en = {
 	"row.say.paid": "Statement {total} paid.",
 	"row.say.paidOn": "Paid {date}.",
 	"row.say.credit": "Credit goes to the next statement first.",
-	"row.say.sent": "Sent {date}. Confirm saves every line as made.",
+	"row.say.sent": "Sent {date}. Record reply to change it; All bought saves every line as planned.",
 	"row.say.draft": "Not sent yet.",
 	"row.say.saved": "Saved. {total} bought.",
 	"row.say.planned": "Planned for {date}.",

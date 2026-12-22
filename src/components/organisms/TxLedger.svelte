@@ -307,13 +307,12 @@
 						parts={words.parts}
 						say={words.say}>
 						{#snippet actions()}
-							<TwoStepButtons {steps} kind="list" {list} onconfirm={() => onconfirmlist?.(list)} />
-							<!-- While All bought asks, only its Save and Cancel show. -->
+							<!-- Record reply leads; All bought is quiet (DD-248). While All bought asks, only its
+							     Save and Cancel show. -->
 							{#if steps.list !== list.id}
-								<a class="btn" data-variant="quiet" data-action="record-reply" href={listPanelAddress(list.id)}
-									>{tr("row.recordReply")}</a
-								>
+								<a class="btn" data-action="record-reply" href={listPanelAddress(list.id)}>{tr("row.recordReply")}</a>
 							{/if}
+							<TwoStepButtons {steps} kind="list" {list} onconfirm={() => onconfirmlist?.(list)} />
 						{/snippet}
 					</ActionRow>
 				{/each}

@@ -638,16 +638,16 @@ test("Upcoming rows open in place: a waiting list with Confirm and Modify, a pla
 		["A) Card A (1029)", "฿100.00"],
 		["B) —", "฿50.00"],
 	])
-	expect(sentence(root)).toBe("Sent 30 Oct. Confirm saves every line as made.")
+	expect(sentence(root)).toBe("Sent 30 Oct. Record reply to change it; All bought saves every line as planned.")
 	const reply = shown(root)?.querySelector("[data-action=record-reply]")
 	expect(reply?.getAttribute("href")).toBe("/transactions/lists?list=w1")
 	expect(reply?.textContent?.trim()).toBe("Record reply")
-	expect(reply?.getAttribute("data-variant")).toBe("quiet")
+	expect(reply?.hasAttribute("data-variant")).toBe(false)
 	expect(text(shown(root) as HTMLElement, "[data-action=confirm-list]")).toBe("All bought")
-	// Confirm is the primary step, first in the row.
+	// Record reply leads; All bought, which saves at once and can't be undone, is quiet (DD-248).
 	const listButtons = [...(shown(root)?.querySelectorAll(".a-btns > a, .a-btns > button") ?? [])]
-	expect(listButtons.map((b) => b.getAttribute("data-action"))).toEqual(["confirm-list", "record-reply"])
-	expect(listButtons[0]?.hasAttribute("data-variant")).toBe(false)
+	expect(listButtons.map((b) => b.getAttribute("data-action"))).toEqual(["record-reply", "confirm-list"])
+	expect(listButtons[1]?.getAttribute("data-variant")).toBe("quiet")
 
 	const row = root.querySelector('[data-row="plan:A:pl1"]') as HTMLElement
 	expect(text(row, ".a-title")).toBe("Planned: pay Card A (KC)")
@@ -753,6 +753,7 @@ test("Upcoming reads in Thai", async () => {
 	expect(text(root, ".a-title")).toBe("รอคำตอบรายการรูดบัตรวันที่ 30 ต.ค. 2026")
 	expect(root.querySelector(".tag")).toBeNull()
 	expect(text(root, "[data-action=confirm-list]")).toBe("ซื้อตามแผน")
+	expect(text(root, "[data-action=record-reply]")).toBe("แก้คำตอบ")
 })
 
 test("no Upcoming section when nothing is upcoming", async () => {
