@@ -475,6 +475,16 @@
 		return t(waitingSameDay === 1 ? "purchaseList.merge.sent.one" : "purchaseList.merge.sent.many", params)
 	})
 
+	/** The question a step asks while it waits for its second press: Mark as sent's, or All bought's. */
+	const ask = $derived.by(() => {
+		void lang
+		if (!list) return ""
+		if (list.status === "draft") return sendText
+		if (list.status !== "sent" || steps.list !== list.id) return ""
+		const count = list.lines.length
+		return count === 1 ? t("row.confirmAsk.one") : t("row.confirmAsk.many", { count })
+	})
+
 	const ready = $derived(view !== null && data !== null && readFor === wanted && list !== null)
 
 	/** The head: the list's date over its status and how many cards are on it. */
@@ -841,45 +851,36 @@
 											onclick={() => cancelSend(current)}>
 											{tr("common.cancel")}
 										</button>
-										<p>{sendText}</p>
 									</div>
 								{:else}
+									<!-- Editing leads; Mark as sent moves the list on, so it is the quiet one. -->
+									<button type="button" data-action="edit" onclick={() => panel.openForm({ name: "edit" })}>
+										{tr("purchaseList.editList")}
+									</button>
 									<button
 										type="button"
+										data-variant="quiet"
 										data-action="send-list"
 										data-for={current.id}
 										disabled={!canSend || busy}
 										onclick={() => startSend(current)}>
 										{tr("purchaseList.markSent")}
 									</button>
-									<button
-										type="button"
-										data-variant="quiet"
-										data-action="edit"
-										onclick={() => panel.openForm({ name: "edit" })}>
-										{tr("purchaseList.editList")}
-									</button>
 								{/if}
 							{:else}
-								<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
-								<!-- While All bought asks, only its Save and Cancel show. -->
+								<!-- Record reply leads; All bought saves at once and can't be undone, so it is quiet.
+								     While All bought asks, only its Save and Cancel show. -->
 								{#if steps.list !== current.id}
-									<button
-										type="button"
-										data-variant="quiet"
-										data-action="record-reply"
-										onclick={() => panel.openForm({ name: "reply" })}>
+									<button type="button" data-action="record-reply" onclick={() => panel.openForm({ name: "reply" })}>
 										{tr("row.recordReply")}
 									</button>
 								{/if}
+								<TwoStepButtons {steps} kind="list" list={current} onconfirm={() => void confirm(current)} />
 							{/if}
 						</div>
-						{#if current.status === "sent" && steps.list === current.id}
-							<p class="list-ask">
-								{current.lines.length === 1
-									? tr("row.confirmAsk.one")
-									: tr("row.confirmAsk.many", { count: current.lines.length })}
-							</p>
+						<!-- While a step asks, its question is a warning banner under its buttons. -->
+						{#if ask}
+							<p class="ask-banner" role="alert"><SvgIcon name="alert" /><span>{ask}</span></p>
 						{/if}
 						{#if current.status === "draft" && !canSend}
 							<p class="send-hint">{tr("purchaseList.sendNeedsAmount")}</p>
@@ -952,12 +953,6 @@
 		gap: var(--cc-space-2);
 	}
 
-	.send-ask p {
-		flex-basis: 100%;
-		margin: 0;
-		font-weight: 600;
-	}
-
 	/* A draft's Copy text and Save image, under its next step. */
 	/* The next step: a draft's share row, ruled off, over its buttons, closer than the sections. */
 	.list-next {
@@ -1004,9 +999,29 @@
 	}
 
 	/* What All bought asks, under its Save and Cancel, as the draft's question is. */
-	.list-ask {
+	/* A step's question (Mark as sent, All bought): a warning banner, the alert icon at its start. */
+	.ask-banner {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		gap: var(--cc-space-2);
 		margin: 0;
+		padding: var(--cc-space-3);
+		font-size: var(--cc-text-sm);
 		font-weight: 600;
+		line-height: var(--cc-leading);
+		color: var(--cc-text);
+		background: var(--cc-warning-surface);
+		border: var(--cc-border-width) solid var(--cc-warning);
+		border-radius: var(--cc-radius-md);
+	}
+
+	.ask-banner :global(.icon) {
+		flex: none;
+		inline-size: var(--cc-icon-size-sm);
+		block-size: var(--cc-icon-size-sm);
+		margin-block-start: calc(var(--cc-space-1) / 2);
+		color: var(--cc-warning);
 	}
 
 	.send-hint {

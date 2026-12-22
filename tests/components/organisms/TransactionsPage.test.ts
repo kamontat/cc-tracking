@@ -386,6 +386,25 @@ test("deleting a payment needs the second step", async () => {
 	expect((await repo.listCardPayments("A")).map((p) => p.id)).toEqual(["c2"])
 })
 
+test("a purchase's Edit opens its card's panel on the purchase form", async () => {
+	const { history } = await open()
+	await press($('[data-row="buy:A:p1"] .a-hit'))
+	await press($(`${shown} [data-action="edit-purchase"]`))
+	expect(text($(".detail-panel__head h2"))).toBe("Edit purchase")
+	expect($<HTMLInputElement>('.detail-panel input[name="amount"]')?.value).toBe("1000")
+	expect(history.calls.at(-1)).toContain("card=A")
+})
+
+test("deleting a purchase needs the second step", async () => {
+	const { repo } = await open()
+	await press($('[data-row="buy:A:p1"] .a-hit'))
+	await press($(`${shown} [data-action="delete"]`))
+	expect(await repo.listPurchases("A")).toHaveLength(1)
+	await press($(`${shown} [data-action="confirm-delete"]`))
+	expect(await repo.listPurchases("A")).toEqual([])
+	expect($('[data-row="buy:A:p1"]')).toBeNull()
+})
+
 test("the address read on load restores the view", async () => {
 	await open("?q=lunch&dir=asc")
 	expect($<HTMLInputElement>('input[name="q"]')?.value).toBe("lunch")

@@ -35,16 +35,16 @@ test("the boot picks the same language as detectLocale", async () => {
 	const text = await bootText()
 	for (const saved of SAVED) {
 		for (const languages of LANGUAGES) {
-			expect(run(text, saved, languages), `${saved} ${languages.join(",")}`).toBe(detectLocale(saved, languages))
+			expect(run(text, saved, languages), `${saved} ${languages.join(",")}`).toBe(detectLocale(saved))
 		}
 	}
 })
 
-test("no navigator falls back as detectLocale does with no languages", async () => {
-	expect(run(await bootText(), null, undefined)).toBe(detectLocale(null, []))
+test("no navigator falls back to Thai", async () => {
+	expect(run(await bootText(), null, undefined)).toBe("th")
 })
 
-test("blocked storage still picks from the browser's languages", async () => {
+test("blocked storage falls back to Thai, whatever the browser prefers", async () => {
 	const root = document.createElement("html")
 	new Function("localStorage", "document", "location", "navigator", await bootText())(
 		{
@@ -56,5 +56,5 @@ test("blocked storage still picks from the browser's languages", async () => {
 		{ hostname: "localhost" },
 		{ languages: ["en-US"] },
 	)
-	expect(root.getAttribute("lang")).toBe("en")
+	expect(root.getAttribute("lang")).toBe("th")
 })
