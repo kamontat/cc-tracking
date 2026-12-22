@@ -17,8 +17,7 @@
 		"check:biome": "biome check",
 		"format": "biome check --unsafe --write",
 		"astro": "astro",
-		"mock": "node scripts/mock-data.ts",
-		"mock:restore": "node scripts/mock-restore.ts"
+		"mock": "node scripts/mock-data.ts"
 	},
 	"dependencies": {
 		"@astrojs/svelte": "9.1.7",
