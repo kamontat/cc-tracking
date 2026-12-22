@@ -172,12 +172,10 @@ describe("restorePreview", () => {
 })
 
 describe("previewTab", () => {
-	test("All shows each kind with something to do, its counts, records the same left out", () => {
+	test("All shows each kind with something to do, records the same left out", () => {
 		setLocale("en")
 		const kinds = previewTab(restorePreview(scene(), "merge"), "all")
-		expect(kinds.map((kind) => [kind.kind, kind.count, kind.summary])).toEqual([
-			["purchase", 5, "1 to add · 1 to delete · 3 kept"],
-		])
+		expect(kinds.map((kind) => [kind.kind, kind.count])).toEqual([["purchase", 5]])
 	})
 
 	test("an action's tab shows only its records, by kind", () => {

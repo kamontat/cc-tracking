@@ -252,7 +252,6 @@ test("picking Replace shows what Replace does in the same tabs and makes the foo
 		])
 		const info = sheet.root.querySelector<HTMLElement>("[data-strategy-info]")
 		expect(info?.getAttribute("data-strategy-info")).toBe("replace")
-		expect(info?.textContent).toContain("Delete what is here first")
 		// The same tabs: Replace keeps nothing, so Keep is off.
 		expect(tabs(sheet.root)).toEqual([
 			["all", "10", "true", false],
@@ -262,11 +261,11 @@ test("picking Replace shows what Replace does in the same tabs and makes the foo
 			["keep", "0", "false", true],
 			["same", "3", "false", false],
 		])
-		expect(kindRows(sheet.root).map((row) => [row[0], row[2]])).toEqual([
-			["card", "1 to add · 1 to delete"],
-			["purchase", "1 to add · 2 to delete"],
-			["limitGroup", "1 to add · 1 to delete"],
-			["owner", "3 to add"],
+		expect(kindRows(sheet.root).map((row) => [row[0], row[1]])).toEqual([
+			["card", "2"],
+			["purchase", "3"],
+			["limitGroup", "2"],
+			["owner", "3"],
 		])
 		expect(info?.querySelector(".r-loss")?.textContent?.trim()).toBe("4 records here are deleted.")
 		const apply = sheet.action("apply")
@@ -349,16 +348,16 @@ const tabs = (root: HTMLElement) =>
 		tab.disabled,
 	])
 
-/** Each kind's row in the preview: its kind, title, subtitle, and whether it is open. */
+/** Each kind's row in the preview: its kind, count, title, and whether it is open. */
 const kindRows = (root: HTMLElement) =>
 	[...root.querySelectorAll<HTMLElement>("[data-preview-kind]")].map((row) => [
 		row.getAttribute("data-preview-kind"),
+		row.querySelector(".r-count")?.textContent?.trim(),
 		row.querySelector(".a-title")?.textContent?.trim(),
-		row.querySelector(".a-sub")?.textContent?.trim(),
 		row.querySelector("button.a-hit")?.getAttribute("aria-expanded"),
 	])
 
-test("with data here, the clipboard asks first: action tabs over every kind, each kind closed", async () => {
+test("with data here, the clipboard asks first: action tabs over every kind, each kind closed, no hint", async () => {
 	const text = await oneCardBackup()
 	await withClipboard({ readText: async () => text }, async () => {
 		const repo = await populated()
@@ -375,12 +374,15 @@ test("with data here, the clipboard asks first: action tabs over every kind, eac
 			["same", "3", "false", false],
 		])
 		expect(kindRows(sheet.root)).toEqual([
-			["card", "Cards", "1 to add · 1 kept", "false"],
-			["purchase", "Purchases", "1 to add · 2 kept", "false"],
-			["limitGroup", "Limit groups", "1 to add · 1 kept", "false"],
+			["card", "2", "Cards", "false"],
+			["purchase", "3", "Purchases", "false"],
+			["limitGroup", "2", "Limit groups", "false"],
 			// The copy carries the three starting owners; none is stored here.
-			["owner", "Owners", "3 to add", "false"],
+			["owner", "3", "Owners", "false"],
 		])
+		// Compact: no line explaining the way under the switch, and no counts line under a kind.
+		expect(sheet.root.querySelector("[data-strategy-info] .hint")).toBeNull()
+		expect(sheet.root.querySelector("[data-preview-kind] .a-sub")?.textContent?.trim()).toBe("")
 		expect(sheet.action("apply")?.hasAttribute("data-variant")).toBe(false)
 		expect(sheet.restored).toEqual([])
 		expect(await repo.listPurchases("s1")).toEqual([])
@@ -417,7 +419,7 @@ test("a tab shows only its action's records, still by kind", async () => {
 		await sheet.click("paste-clipboard")
 		sheet.root.querySelector<HTMLButtonElement>('[data-tab="same"]')?.click()
 		await settle()
-		expect(kindRows(sheet.root).map((row) => [row[0], row[2]])).toEqual([["location", "3 the same"]])
+		expect(kindRows(sheet.root).map((row) => [row[0], row[1]])).toEqual([["location", "3"]])
 	})
 })
 
@@ -546,12 +548,12 @@ test("a language switch on the question keeps the question", async () => {
 	await withClipboard({ readText: async () => text }, async () => {
 		const sheet = await show(await populated())
 		await sheet.click("paste-clipboard")
-		expect(sheet.text()).toContain("1 to add · 1 kept")
+		expect(sheet.text()).toContain("Purchases")
 
 		setLocale("th")
 		await settle()
 		expect(sheet.step()).toBe("question")
-		expect(sheet.text()).not.toContain("1 to add · 1 kept")
+		expect(sheet.text()).not.toContain("Purchases")
 		expect(sheet.root.querySelector('[data-tab="all"]')?.textContent).toContain("ทั้งหมด")
 		expect(sheet.action("apply")).not.toBeNull()
 	})

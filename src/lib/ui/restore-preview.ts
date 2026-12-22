@@ -56,8 +56,6 @@ export type RestorePreview = {
 export type PreviewTabKind = {
 	kind: RecordKind
 	title: string
-	/** Each action's count in the tab, as "1 to add · 3 kept". */
-	summary: string
 	count: number
 	items: PreviewItem[]
 	more: number
@@ -364,21 +362,16 @@ export const tabCount = (preview: RestorePreview, tab: PreviewTab): number =>
 		? preview.counts.add + preview.counts.update + preview.counts.delete + preview.counts.keep
 		: preview.counts[tab]
 
-/** The kinds a tab shows, each with its records in it (at most the limit) and its counts. */
+/** The kinds a tab shows, each with its records in it (at most the limit) and how many. */
 export function previewTab(preview: RestorePreview, tab: PreviewTab): PreviewTabKind[] {
 	return preview.kinds.flatMap((kind): PreviewTabKind[] => {
 		const matching = kind.items.filter((item) => (tab === "all" ? item.action !== "same" : item.action === tab))
 		if (matching.length === 0) return []
-		const summary = RESTORE_ACTIONS.flatMap((action) => {
-			const count = matching.filter((item) => item.action === action).length
-			return count > 0 ? [t(`backup.actionCount.${action}` as MessageKey, { count })] : []
-		}).join(" · ")
 		const items = matching.slice(0, PREVIEW_ITEM_LIMIT)
 		return [
 			{
 				kind: kind.kind,
 				title: kind.title,
-				summary,
 				count: matching.length,
 				items,
 				more: matching.length - items.length,

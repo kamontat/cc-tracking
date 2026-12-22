@@ -287,7 +287,6 @@
 				{/each}
 			</fieldset>
 			<div class="info" data-strategy-info={strategy}>
-				<p class="hint">{tr(strategy === "merge" ? "backup.mergeHint" : "backup.replaceHint")}</p>
 				{#if preview}
 					<RestorePreview {preview} {tr} />
 				{/if}

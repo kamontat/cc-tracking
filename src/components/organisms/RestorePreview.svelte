@@ -9,7 +9,7 @@
 	/**
 	 * What restoring a copy does, the same for Merge and Replace (FR-30, DD-250): a row of action
 	 * tabs (All, Add, Update, Delete, Keep, Same, each with its count; one with none is off), then
-	 * a row per kind holding records in the tab, closed, its counts as the subtitle. A row opens
+	 * a row per kind holding records in the tab, closed, its count before its name. A row opens
 	 * (`ActionRow`, one at a time) on its records, each marked with its action, why, and each field
 	 * that differs. For Replace, what it loses here closes it. The words come in the reader's
 	 * language from `restorePreview` and `tr`; the owner rebuilds the preview on a language switch.
@@ -69,7 +69,7 @@
 						kind="saved"
 						id={rowId}
 						title={kind.title}
-						subtitle={kind.summary}
+						subtitle=""
 						detailsId={rows.detailsId(rowId)}
 						expanded={rows.isOpen(rowId)}
 						ontoggle={() => rows.toggle(rowId)}>
@@ -130,8 +130,9 @@
 		font-weight: 600;
 	}
 
-	/* The action tabs: pills that wrap onto a second line when the sheet is narrow. A fieldset,
-	   so they are named as a group; it keeps none of a fieldset's own frame. */
+	/* The action tabs: small pills, one line from 900px, wrapping onto a second on a phone so none
+	   hides off the edge. A fieldset, so they are named as a group; it keeps none of a fieldset's
+	   own frame. */
 	.r-tabs {
 		min-inline-size: 0;
 		margin: 0;
@@ -149,8 +150,8 @@
 		flex-direction: row;
 		gap: var(--cc-space-1);
 		align-items: center;
-		padding: var(--cc-space-1) var(--cc-space-3);
-		font-size: var(--cc-text-sm);
+		padding: calc(var(--cc-space-1) / 2) var(--cc-space-2);
+		font-size: var(--cc-text-xs);
 		font-weight: 600;
 		white-space: nowrap;
 		background: var(--cc-surface);
@@ -205,18 +206,33 @@
 		border-radius: 50%;
 	}
 
+	/* Compact: the kind heads tighter, and a kind's records the panel's full width, not lined up
+	   past the count (ActionRow's `--a-lead-inline`, which a host may set). */
 	.r-panel {
 		display: flex;
 		flex-direction: column;
 		overflow: clip;
 	}
 
+	.r-panel :global(.a-wrap) {
+		--a-lead-inline: 0px;
+	}
+
+	.r-panel :global(.a-hit) {
+		padding-block: var(--cc-space-2);
+	}
+
+	.r-panel :global(.a-details) {
+		padding-block: 0 var(--cc-space-2);
+	}
+
 	/* In front of each row, how many records it holds in the tab, where an icon would sit. */
 	.r-count {
 		display: grid;
 		place-items: center;
-		inline-size: var(--cc-space-5);
+		min-inline-size: var(--cc-space-5);
 		block-size: var(--cc-space-5);
+		padding-inline: var(--cc-space-1);
 		font-size: var(--cc-text-xs);
 		font-weight: 650;
 		color: var(--cc-text);
@@ -238,7 +254,7 @@
 		flex-direction: row;
 		gap: var(--cc-space-2);
 		align-items: flex-start;
-		padding-block: var(--cc-space-2);
+		padding-block: var(--cc-space-1);
 		font-size: var(--cc-text-sm);
 	}
 
@@ -267,7 +283,6 @@
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-		gap: var(--cc-space-1);
 		min-inline-size: 0;
 	}
 
