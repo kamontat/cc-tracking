@@ -224,10 +224,11 @@
 		border-radius: var(--cc-radius-sm);
 	}
 
+	/* The drawer's own padding spaces the list from the head and the next row; the first and
+	   last records add none of theirs. */
 	.r-items {
 		display: flex;
 		flex-direction: column;
-		padding-block-end: var(--cc-space-2);
 		margin: 0;
 		list-style: none;
 	}
@@ -243,6 +244,14 @@
 
 	.r-items li + li {
 		border-top: var(--cc-border-width) solid var(--cc-border);
+	}
+
+	.r-items > li:first-child {
+		padding-block-start: 0;
+	}
+
+	.r-items > li:last-child {
+		padding-block-end: 0;
 	}
 
 	/* The action's bar down the record's start edge. */

@@ -135,22 +135,25 @@
 					{/each}
 				</div>
 			{/if}
-			<div class="a-foot">
-				<p class="a-say">
-					{#each pieces as piece, i (i)}
-						{#if typeof piece === "string"}
-							{piece}
-						{:else if "money" in piece}
-							<span class="a-money" data-numeric>{piece.money}</span>
-						{:else}
-							<span class="a-late">{piece.late}</span>
-						{/if}
-					{/each}
-				</p>
-				{#if actions}
-					<div class="a-btns">{@render actions()}</div>
-				{/if}
-			</div>
+			<!-- No sentence and no buttons: no foot, or its empty box adds a gap under the body. -->
+			{#if pieces.length > 0 || actions}
+				<div class="a-foot">
+					<p class="a-say">
+						{#each pieces as piece, i (i)}
+							{#if typeof piece === "string"}
+								{piece}
+							{:else if "money" in piece}
+								<span class="a-money" data-numeric>{piece.money}</span>
+							{:else}
+								<span class="a-late">{piece.late}</span>
+							{/if}
+						{/each}
+					</p>
+					{#if actions}
+						<div class="a-btns">{@render actions()}</div>
+					{/if}
+				</div>
+			{/if}
 		</section>
 	{/if}
 </div>
