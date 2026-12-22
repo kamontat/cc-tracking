@@ -752,7 +752,7 @@ test("Upcoming reads in Thai", async () => {
 	})
 	expect(text(root, ".a-title")).toBe("รอคำตอบรายการรูดบัตรวันที่ 30 ต.ค. 2026")
 	expect(root.querySelector(".tag")).toBeNull()
-	expect(text(root, "[data-action=confirm-list]")).toBe("ซื้อครบตามแผน")
+	expect(text(root, "[data-action=confirm-list]")).toBe("ซื้อตามแผน")
 })
 
 test("no Upcoming section when nothing is upcoming", async () => {
