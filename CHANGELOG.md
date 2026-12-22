@@ -4,15 +4,59 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-22: Shorter headings in What's new
+## 2026-12-22: Fix records where you see them, safer list buttons, Thai by default, and shorter headings in What's new
+
+### BREAKING CHANGES
+
+- With no language picked in _Settings_, the app now opens in Thai even when the browser prefers
+  English. Pick _English_ under _Display_ to switch back; the choice is remembered.
+
+### Features
+
+- A payment on a card's statement now has _Delete_. It asks once more (_Delete ฿X?_ with
+  _Delete_ and _Keep_), using the whole payment's amount, since the whole payment goes.
+- An opened purchase in the _Ledger_ now has _Edit_, which opens the card's panel on the
+  purchase form, and _Delete_, which asks once more. A purchase from a saved list keeps only
+  _Open card_ and _Open list_.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![An opened ledger purchase with Open card, Edit and Delete](docs/changelog/2026-12-22/ledger-purchase-en.png)
+
+  </details>
 
 ### Improvements
 
+- A list's main button is now the safe one: a draft leads with _Edit list_ and a list waiting
+  for the spender with _Record reply_, in its panel and in _Upcoming_. _Mark as sent_ and _All
+  bought_, which take effect at once, are the quiet buttons beside them.
+- Their questions are now a warning banner under the buttons, and say plainly what happens:
+  `Mark it sent only after you've sent it. The list holds room on its cards until you record
+  the reply.` and `Save 2 purchases? The list can't go back.`
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![A waiting list asking Save 2 purchases? The list can't go back, under its Save and Cancel buttons](docs/changelog/2026-12-22/list-ask-en.png)
+
+  </details>
+
+- The line under a waiting list in _Upcoming_ names both buttons instead of the old _Confirm_.
+- In Thai the list buttons have shorter names: _ซื้อตามแผน_, _แก้คำตอบ_ and _ส่งใบรายการ_.
 - Each update in _What's new_ has a short heading again, about two lines, naming the day's main
   changes instead of listing every one. Six long headings were rewritten.
 
 ### Technical
 
+- PRD DD-248 (new), with DD-26, DD-108, DD-164, DD-165, DD-220, DD-228 and FR-34 updated.
+- `CardStatements` takes `ondeletepayment`; `TxLedger` takes `oneditpurchase`,
+  `ondeletepurchase` and `developerMode`, using `isLocked` and `TwoStepButtons` `buy`.
+- `TwoStepButtons`' _All bought_ is always `data-variant="quiet"`; the list panel's ask is
+  `.ask-banner` with `role="alert"`.
+- `detectLocale(saved)` drops the browser languages: a saved pick, else `th`; the head's boot
+  follows. `tests/setup.ts` calls `resetLocale("en")` so the suite reads in English without
+  writing a pick.
 - `tests/changelog.test.ts` caps each heading's summary at 140 characters after the date; Thai
   vowel and tone marks don't count.
 - The `project-changelog` skill now rewrites a same-day entry's title around its main themes
