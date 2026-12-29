@@ -8,6 +8,22 @@ const DEFAULTS: { id: string; name: string }[] = [
 ]
 
 /**
+ * The built-in place for a card whose whereabouts aren't known. It is always stored
+ * (`ensureUnknownLocation`), can't be renamed, deleted or ticked, and its cards take no
+ * purchases: a card nobody can find shouldn't be used.
+ */
+export const UNKNOWN_LOCATION: Readonly<LocationRecord> = Object.freeze({
+	id: "unknown",
+	name: "Unknown",
+	takesPurchases: false,
+})
+
+/** True for the location the app owns (`UNKNOWN_LOCATION`), which the reader can't change. */
+export function isBuiltInLocation(id: string): boolean {
+	return id === UNKNOWN_LOCATION.id
+}
+
+/**
  * The three places the app started with, as records. An empty purchase list is kept as
  * written: nowhere takes purchases.
  */
@@ -29,7 +45,8 @@ export function locationId(name: string, existing: LocationRecord[]): string {
 			.toLowerCase()
 			.replace(/[^a-z0-9]+/g, "-")
 			.replace(/^-+|-+$/g, "") || "location"
-	const taken = new Set(existing.map((record) => record.id))
+	// The built-in id is never handed out, stored or not.
+	const taken = new Set([UNKNOWN_LOCATION.id, ...existing.map((record) => record.id)])
 	if (!taken.has(slug)) return slug
 	let n = 2
 	while (taken.has(`${slug}-${n}`)) n++
@@ -41,9 +58,9 @@ export function renameLocation(records: LocationRecord[], id: string, name: stri
 	return records.map((record) => (record.id === id ? { ...record, name } : record))
 }
 
-/** False while any card, archived included, is kept at `id`. */
+/** False while any card, archived included, is kept at `id`, and always for the built-in place. */
 export function canDeleteLocation(id: string, cards: Card[]): boolean {
-	return !cards.some((card) => card.location === id)
+	return !isBuiltInLocation(id) && !cards.some((card) => card.location === id)
 }
 
 export function takesPurchases(records: LocationRecord[], id: string): boolean {

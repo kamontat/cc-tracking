@@ -7,8 +7,9 @@
 	import { onMount, tick } from "svelte"
 
 	import FieldProblem from "#components/atoms/FieldProblem.svelte"
+	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
-	import { canDeleteLocation, locationId, renameLocation } from "#lib/domain/locations"
+	import { canDeleteLocation, isBuiltInLocation, locationId, renameLocation } from "#lib/domain/locations"
 	import { locationName, sortLocations } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { FormCheck, type Problem } from "#lib/ui/form-check.svelte"
@@ -19,7 +20,9 @@
 	/**
 	 * The Locations panel's body (`/settings?panel=locations`, RD-17): one block per location record,
 	 * A to Z by shown name, with its card count (archived cards too), *Rename*, *Delete* while no
-	 * card is kept there and it is not the last record, and *Takes purchases*. Then a warning
+	 * card is kept there and it is not the reader's last place, and *Takes purchases*. The built-in
+	 * Unknown place is pinned last on a sunken ground, with a lock, a *Built in* tag, no buttons and
+	 * no tick, only the line saying its cards take no purchases. Then a warning
 	 * when nowhere takes purchases, and *Add a location*, whose id comes from `locationId` and
 	 * which takes purchases off. Each name field is checked through `FormCheck` (UI-23): an empty name
 	 * or one another location goes by is named under the field as it is typed, its button held until
@@ -86,7 +89,9 @@
 		return sortLocations(locations)
 	})
 
-	const noneTake = $derived(locations.length > 0 && !locations.some((record) => record.takesPurchases))
+	/** The reader's own places: every record but the built-in Unknown. */
+	const ownPlaces = $derived(locations.filter((record) => !isBuiltInLocation(record.id)))
+	const noneTake = $derived(ownPlaces.length > 0 && !ownPlaces.some((record) => record.takesPurchases))
 
 	/** Runs a write through the page state's guard; true when it went through. */
 	const write = async (
@@ -230,79 +235,95 @@
 				{#each sorted as record (record.id)}
 					{@const name = nameOf(record)}
 					{@const count = countAt(record.id)}
-					<div class="record-row" data-location={record.id}>
-						{#if renaming?.id === record.id}
-							<div class="record-row__line">
-								<input
-									class="record-row__field"
-									value={renaming.text}
-									oninput={(event) => {
-										if (!renaming) return
-										renaming.text = event.currentTarget.value
-										renameCheck.set("name", nameCheck(renaming.text, renaming.id))
-									}}
-									aria-label={tr("locations.renameLabel", { name })}
-									onkeydown={onNameKey}
-									{...renameCheck.attrs("name")}>
-								<button
-									type="button"
-									data-action="save-name"
-									disabled={renameCheck.mode === "blocked"}
-									onclick={onSaveName}>
-									{tr("locations.save")}
-								</button>
-								<button type="button" data-variant="quiet" data-action="cancel-name" onclick={onCancelName}>
-									{tr("common.cancel")}
-								</button>
-							</div>
-							{@render problem(renameCheck)}
-						{:else}
+					{@const cardCount = count === 1 ? tr("cards.page.count.one") : tr("cards.page.count.many", { count })}
+					{#if isBuiltInLocation(record.id)}
+						<div class="record-row record-row--builtin" data-location={record.id} data-builtin>
 							<div class="record-row__line">
 								<span class="record-row__text">
-									<strong>{name}</strong>
-									<small>{count === 1 ? tr("cards.page.count.one") : tr("cards.page.count.many", { count })}</small>
+									<strong
+										><span class="record-row__lock"><SvgIcon name="lock" /></span>{name}</strong
+									>
+									<small>{cardCount}</small>
 								</span>
-								{#if deleting === record.id}
+								<span class="record-row__tag">{tr("locations.builtIn")}</span>
+							</div>
+							<p class="record-row__fixed">{tr("locations.unknownNote")}</p>
+						</div>
+					{:else}
+						<div class="record-row" data-location={record.id}>
+							{#if renaming?.id === record.id}
+								<div class="record-row__line">
+									<input
+										class="record-row__field"
+										value={renaming.text}
+										oninput={(event) => {
+											if (!renaming) return
+											renaming.text = event.currentTarget.value
+											renameCheck.set("name", nameCheck(renaming.text, renaming.id))
+										}}
+										aria-label={tr("locations.renameLabel", { name })}
+										onkeydown={onNameKey}
+										{...renameCheck.attrs("name")}>
 									<button
 										type="button"
-										data-variant="danger"
-										data-action="confirm-delete"
-										aria-label={tr("locations.deleteAsk", { name })}
-										onclick={() => onConfirmDelete(record.id)}>
-										{tr("common.delete")}
+										data-action="save-name"
+										disabled={renameCheck.mode === "blocked"}
+										onclick={onSaveName}>
+										{tr("locations.save")}
 									</button>
-									<button
-										type="button"
-										data-variant="quiet"
-										data-action="cancel-delete"
-										onclick={() => onCancelDelete(record.id)}>
+									<button type="button" data-variant="quiet" data-action="cancel-name" onclick={onCancelName}>
 										{tr("common.cancel")}
 									</button>
-								{:else}
-									<button type="button" data-variant="quiet" data-action="rename" onclick={() => onRename(record)}>
-										{tr("locations.rename")}
-									</button>
-									{#if locations.length > 1 && canDeleteLocation(record.id, cards)}
+								</div>
+								{@render problem(renameCheck)}
+							{:else}
+								<div class="record-row__line">
+									<span class="record-row__text">
+										<strong>{name}</strong>
+										<small>{cardCount}</small>
+									</span>
+									{#if deleting === record.id}
 										<button
 											type="button"
 											data-variant="danger"
-											data-action="delete"
-											onclick={() => onDelete(record.id)}>
+											data-action="confirm-delete"
+											aria-label={tr("locations.deleteAsk", { name })}
+											onclick={() => onConfirmDelete(record.id)}>
 											{tr("common.delete")}
 										</button>
+										<button
+											type="button"
+											data-variant="quiet"
+											data-action="cancel-delete"
+											onclick={() => onCancelDelete(record.id)}>
+											{tr("common.cancel")}
+										</button>
+									{:else}
+										<button type="button" data-variant="quiet" data-action="rename" onclick={() => onRename(record)}>
+											{tr("locations.rename")}
+										</button>
+										{#if ownPlaces.length > 1 && canDeleteLocation(record.id, cards)}
+											<button
+												type="button"
+												data-variant="danger"
+												data-action="delete"
+												onclick={() => onDelete(record.id)}>
+												{tr("common.delete")}
+											</button>
+										{/if}
 									{/if}
-								{/if}
-							</div>
-						{/if}
-						<label class="record-row__takes">
-							<input
-								type="checkbox"
-								data-action="takes-purchases"
-								checked={record.takesPurchases}
-								onchange={(event) => onTakes(record, event)}>
-							<span>{tr("locations.takes")}</span>
-						</label>
-					</div>
+								</div>
+							{/if}
+							<label class="record-row__takes">
+								<input
+									type="checkbox"
+									data-action="takes-purchases"
+									checked={record.takesPurchases}
+									onchange={(event) => onTakes(record, event)}>
+								<span>{tr("locations.takes")}</span>
+							</label>
+						</div>
+					{/if}
 				{/each}
 			</div>
 		{/if}
@@ -332,5 +353,49 @@
 	/* A name with an error: its border in the danger colour. */
 	input[data-problem="error"] {
 		border-color: var(--cc-danger);
+	}
+
+	/* The built-in Unknown place: the panel's last row, on a sunken ground to its edges. */
+	.record-row--builtin {
+		margin-inline: calc(-1 * var(--cc-space-4));
+		padding-inline: var(--cc-space-4);
+		background: var(--cc-surface-sunken);
+		border-end-start-radius: var(--cc-radius-md);
+		border-end-end-radius: var(--cc-radius-md);
+	}
+
+	.record-row__text strong {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: var(--cc-space-1);
+	}
+
+	.record-row__lock {
+		display: inline-flex;
+		color: var(--cc-text-muted);
+	}
+
+	.record-row__lock :global(.icon) {
+		inline-size: var(--cc-icon-size-sm);
+		block-size: var(--cc-icon-size-sm);
+	}
+
+	.record-row__tag {
+		padding: 0 var(--cc-space-2);
+		font-size: var(--cc-text-2xs);
+		font-weight: 600;
+		letter-spacing: var(--cc-tracking-caps);
+		text-transform: uppercase;
+		color: var(--cc-text-muted);
+		background: var(--cc-surface);
+		border: var(--cc-border-width) solid var(--cc-border);
+		border-radius: var(--cc-radius-pill);
+	}
+
+	.record-row__fixed {
+		margin: 0;
+		font-size: var(--cc-text-sm);
+		color: var(--cc-text-muted);
 	}
 </style>

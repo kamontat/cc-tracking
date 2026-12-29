@@ -3,7 +3,15 @@ import type { Card, CardPayment, Purchase, PurchaseList, StatementDates } from "
 import { describe, expect, test } from "vitest"
 
 import { cardLedger } from "#lib/domain/ledger"
-import { type PurgePlan, planPurge, purgeCutoff } from "#lib/domain/purge"
+import {
+	balanceShifts,
+	EMPTY_PLAN,
+	type PurgePlan,
+	pickPlan,
+	planByType,
+	planPurge,
+	purgeCutoff,
+} from "#lib/domain/purge"
 
 const TODAY = "2026-10-30"
 // Six months back from TODAY: purchases on 2026-04-30 and later stay.
@@ -319,5 +327,82 @@ describe("planPurge", () => {
 		expect(p.purchaseIds).toEqual(["k-mar", "s-mar"])
 		expect(p.paymentIds).toEqual([{ cardId: "scb", id: "same" }])
 		expect(p.trimmed).toEqual([payment("same", "2026-03-20", 500)])
+	})
+})
+
+describe("planByType", () => {
+	const lists: PurchaseList[] = [
+		{ id: "old", date: "2026-01-06", status: "saved", lines: [] },
+		{ id: "draft", date: "2026-01-06", status: "draft", lines: [] },
+		{ id: "new", date: "2026-06-06", status: "saved", lines: [] },
+	]
+	const purchases = [
+		purchase("a", "2026-01-05", 100),
+		purchase("b", "2026-06-05", 50),
+		purchase("s", "2026-01-05", 7, "scb"),
+	]
+	const payments = [
+		payment("x", "2026-02-20", 100),
+		payment("y", "2026-02-21", 10, { status: "planned" }),
+		payment("z", "2026-07-01", 50),
+		payment("x", "2026-01-01", 5, { cardId: "scb" }),
+	]
+
+	test("takes exactly the ticked kinds before the cutoff: every purchase, paid payments, saved lists", () => {
+		const all = planByType(purchases, payments, lists, CUTOFF, new Set(["purchases", "payments", "lists"]))
+		expect(all.purchaseIds).toEqual(["a", "s"])
+		expect(all.paymentIds).toEqual([
+			{ cardId: "kbank", id: "x" },
+			{ cardId: "scb", id: "x" },
+		])
+		expect(all.listIds).toEqual(["old"])
+		expect(all.trimmed).toEqual([])
+		expect(all.frozenPeriods).toEqual([])
+	})
+
+	test("an unticked kind stays whole", () => {
+		const onlyPayments = planByType(purchases, payments, lists, CUTOFF, new Set(["payments"]))
+		expect(onlyPayments.purchaseIds).toEqual([])
+		expect(onlyPayments.listIds).toEqual([])
+		expect(onlyPayments.paymentIds).toHaveLength(2)
+	})
+})
+
+describe("pickPlan", () => {
+	test("keeps the paid pair, the lists, both or neither", () => {
+		const full: PurgePlan = {
+			purchaseIds: ["a"],
+			paymentIds: [{ cardId: "kbank", id: "x" }],
+			trimmed: [payment("t", "2026-01-01", 1)],
+			listIds: ["l"],
+			frozenPeriods: [{ cardId: "kbank", period: "2026-01" }],
+		}
+		expect(pickPlan(full, { pairs: true, lists: true })).toEqual(full)
+		expect(pickPlan(full, { pairs: false, lists: true })).toEqual({ ...EMPTY_PLAN, listIds: ["l"] })
+		expect(pickPlan(full, { pairs: true, lists: false })).toEqual({ ...full, listIds: [] })
+	})
+})
+
+describe("balanceShifts", () => {
+	test("names each card whose owed or credit a plan moves, before and after", () => {
+		const purchases = [purchase("a", "2026-01-05", 100), purchase("s", "2026-01-05", 30, "scb")]
+		const payments = [payment("x", "2026-02-20", 100), payment("y", "2026-02-20", 30, { cardId: "scb" })]
+		const plan: PurgePlan = { ...EMPTY_PLAN, paymentIds: [{ cardId: "kbank", id: "x" }] }
+		expect(balanceShifts([kbank, scb], purchases, payments, [], plan, TODAY)).toEqual([
+			{ cardId: "kbank", owed: { before: 0, after: 100 }, credit: { before: 0, after: 0 } },
+		])
+	})
+
+	test("a purchase gone alone leaves a credit", () => {
+		const purchases = [purchase("a", "2026-01-05", 100)]
+		const payments = [payment("x", "2026-02-20", 100)]
+		const plan: PurgePlan = { ...EMPTY_PLAN, purchaseIds: ["a"] }
+		expect(balanceShifts([kbank], purchases, payments, [], plan, TODAY)).toEqual([
+			{ cardId: "kbank", owed: { before: 0, after: 0 }, credit: { before: 0, after: 100 } },
+		])
+	})
+
+	test("nothing moves, nothing named", () => {
+		expect(balanceShifts([kbank], [], [], [], EMPTY_PLAN, TODAY)).toEqual([])
 	})
 })

@@ -124,6 +124,48 @@ test("one row per location, A to Z by name, each with its card count, archived i
 	expect(flat(row(root, "bangkok"))).toContain("0 cards")
 })
 
+test("Unknown is pinned last, built in: no Rename, Delete or tick, and says its cards take no purchases", async () => {
+	const { root } = await setup(async (repo) => {
+		await repo.saveLocation({ id: "unknown", name: "Unknown", takesPurchases: false }, { raw: true })
+		await repo.saveCard(card("L", { location: "unknown" }))
+		await repo.saveLocation({ id: "zz", name: "Zulu", takesPurchases: false })
+	})
+	expect(rows(root).map((r) => r.getAttribute("data-location"))).toEqual([
+		"bangkok",
+		"krabi",
+		"phichit",
+		"zz",
+		"unknown",
+	])
+	const unknown = row(root, "unknown")
+	expect(unknown.hasAttribute("data-builtin")).toBe(true)
+	expect(flat(unknown)).toContain("Unknown")
+	expect(flat(unknown)).toContain("1 card")
+	expect(flat(unknown.querySelector(".record-row__tag"))).toBe("Built in")
+	expect(unknown.querySelectorAll("button, input")).toHaveLength(0)
+	expect(flat(unknown.querySelector(".record-row__fixed"))).toBe("Cards here can't take purchases")
+})
+
+test("Thai: Unknown reads ไม่ทราบ and its tag ในระบบ", async () => {
+	const { root } = await setup(async (repo) => {
+		await repo.saveLocation({ id: "unknown", name: "Unknown", takesPurchases: false }, { raw: true })
+	}, "th")
+	expect(flat(row(root, "unknown").querySelector(".record-row__text strong"))).toBe("ไม่ทราบ")
+	expect(flat(row(root, "unknown").querySelector(".record-row__tag"))).toBe("ในระบบ")
+})
+
+test("Unknown neither counts toward the last place nor hides the none-take warning", async () => {
+	const { root } = await setup(async (repo) => {
+		for (const id of ["A", "B", "Z"]) await repo.deleteCard(id)
+		await repo.deleteLocation("bangkok")
+		await repo.deleteLocation("phichit")
+		await repo.saveLocation({ id: "krabi", name: "Krabi", takesPurchases: false })
+		await repo.saveLocation({ id: "unknown", name: "Unknown", takesPurchases: false }, { raw: true })
+	})
+	expect(action(row(root, "krabi"), "delete")).toBeNull()
+	expect(root.querySelector(".record-warning")).not.toBeNull()
+})
+
 test("Delete shows only on a location with no cards", async () => {
 	const { root } = await setup()
 	expect(action(row(root, "krabi"), "delete")).toBeNull()

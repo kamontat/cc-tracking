@@ -17,8 +17,9 @@ import { experiments } from "#lib/ui/experiments.svelte"
 import { fakeHistory } from "../../lib/ui/fake-history"
 
 /**
- * The Settings page's island (RD-19): Your data, Display, Locations and owners, Experiments and Developer in the main
- * column, Backup, Reset and About beside them, each a heading over one `.set` panel.
+ * The Settings page's island (RD-19): Data, Display and Locations and owners in the main column,
+ * Experiments, Developer and About beside them, each a heading over one `.set` panel. The Data
+ * section's rows open Export, Restore and Delete in the detail panel (DD-253).
  */
 let mounted: ReturnType<typeof mount> | undefined
 
@@ -61,9 +62,8 @@ const flat = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g
 
 const banner = (root: HTMLElement) => flat(root.querySelector(".error-banner p"))
 
-const importStatus = (root: HTMLElement) => flat(root.querySelector(".import-status"))
-
-const resetStatus = (root: HTMLElement) => flat(root.querySelector(".reset-status"))
+/** The open data panel's success line, in its banner. */
+const importStatus = (root: HTMLElement) => flat(root.querySelector('.detail-panel .data-banner [data-note="done"]'))
 
 const row = (root: HTMLElement, name: string): HTMLElement => {
 	const found = root.querySelector<HTMLElement>(`.set-row[data-row="${name}"]`)
@@ -134,15 +134,15 @@ const sectionsIn = (root: HTMLElement, column: string) =>
 		section.getAttribute("data-section"),
 	)
 
-test("lays the sections out in two columns: your data, display, locations and owners, experiments and developer, then backup, reset and about", async () => {
+test("lays the sections out in two columns: data, experiments and developer, then display, locations and owners and about", async () => {
 	const root = await show()
 
-	expect(sectionsIn(root, "main")).toEqual(["data", "display", "locations", "experiments", "developer"])
+	expect(sectionsIn(root, "main")).toEqual(["data", "experiments", "developer"])
 	// Locations and owners are one list: a row each, in the same panel.
 	expect(
 		[...root.querySelectorAll('[data-section="locations"] .set > .set-row')].map((r) => r.getAttribute("data-row")),
 	).toEqual(["locations", "owners"])
-	expect(sectionsIn(root, "side")).toEqual(["backup", "reset", "about"])
+	expect(sectionsIn(root, "side")).toEqual(["display", "locations", "about"])
 	for (const section of root.querySelectorAll("section.set-section")) {
 		expect(section.querySelector(":scope > h2")).not.toBeNull()
 		expect(section.querySelector(":scope > .set")).not.toBeNull()
@@ -155,19 +155,11 @@ test("names each section in the chosen language", async () => {
 	const root = await show()
 
 	const headings = () => [...root.querySelectorAll("section.set-section > h2")].map((h) => h.textContent?.trim())
-	expect(headings()).toEqual([
-		"Your data",
-		"Display",
-		"Locations and owners",
-		"Experiments",
-		"Developer",
-		"Backup",
-		"Reset",
-		"About",
-	])
+	expect(headings()).toEqual(["Data", "Experiments", "Developer", "Display", "Locations and owners", "About"])
 	setLocale("th")
 	flushSync()
-	expect(headings()).not.toContain("Backup")
+	expect(headings()).not.toContain("Data")
+	setLocale("en")
 })
 
 test("the locations row links to the locations panel and sums them up", async () => {
@@ -212,153 +204,104 @@ test("a store that won't open shows why, with Reload, and nothing it would have 
 	expect(flat(row(document.body, "locations"))).toContain("0 places")
 })
 
-test("clicking Download does not raise an error", async () => {
-	const repo = new InMemoryRepository()
-	await repo.saveCard(sampleCard)
-	const root = await show(repo)
-
-	await press(row(root, "download"))
-
-	expect(banner(root)).toBe("")
-})
-
-test("the backup rows: download names the file it saves, copy and restore say what they do", async () => {
-	await withClipboard({ writeText: async () => {} }, async () => {
-		const root = await show()
-
-		expect(
-			[...root.querySelectorAll('[data-section="backup"] .set > .set-row')].map((found) =>
-				found.getAttribute("data-row"),
-			),
-		).toEqual(["download", "copy", "restore"])
-		const today = new Date().toISOString().slice(0, 10)
-		expect(row(root, "download").textContent).toContain("Download a copy")
-		expect(row(root, "download").textContent).toContain(`cc-tracking-${today}.json`)
-		expect(row(root, "copy").textContent).toContain("To paste into another browser")
-		expect(row(root, "restore").textContent).toContain("Restore a copy")
-		expect(row(root, "restore").textContent).toContain("From pasted text, a file or a link")
-	})
-})
-
-test("the backup section reminds that the data lives only in this browser", async () => {
-	const root = await show()
-
-	expect(flat(root.querySelector('[data-section="backup"] > .set-note'))).toBe(
-		"Your data lives only in this browser. Download a copy to keep it safe.",
-	)
-})
-
-const copyLabel = (root: HTMLElement) => flat(row(root, "copy").querySelector(".set-row__action"))
-
-test("copy to clipboard writes the backup as compact JSON, and says so", async () => {
-	const repo = await populated(new InMemoryRepository())
-	let written = ""
-	await withClipboard(
-		{
-			writeText: async (text) => {
-				written = text
-			},
-		},
-		async () => {
-			const root = await show(repo)
-			await press(row(root, "copy"))
-
-			expect(banner(root)).toBe("")
-			const copied = parseAnyBackup(written)
-			expect(copied.cards).toEqual(await repo.listCards())
-			expect(copied.purchases).toHaveLength(2)
-			// Compact, not pretty-printed: pasted text is carried around, not read.
-			expect(written).toBe(JSON.stringify(JSON.parse(written)))
-			expect(copyLabel(root)).toBe("Copied")
-		},
-	)
-})
-
-test("a clipboard the browser will not write leaves a message", async () => {
-	await withClipboard({ writeText: () => Promise.reject(new Error("denied")) }, async () => {
-		const root = await show()
-		await press(row(root, "copy"))
-
-		expect(banner(root)).toContain("Could not copy the text.")
-		expect(copyLabel(root)).toBe("Copy")
-	})
-})
-
-test("copy to clipboard is not offered where the browser cannot write to it", async () => {
-	await withClipboard({}, async () => {
-		expect((await show()).querySelector('[data-row="copy"]')).toBeNull()
-	})
-})
-
-const click = async (root: HTMLElement, action: string) => {
-	if (action === "reset") return press(row(root, "delete-all"))
-	const button = root.querySelector<HTMLButtonElement>(`[data-section="reset"] [data-action="${action}"]`)
-	if (!button) throw new Error(`no ${action} button`)
-	return press(button)
-}
-
-const resetText = (root: HTMLElement) => flat(root.querySelector('[data-section="reset"]'))
-
-test("the reset rows: clean old data, then delete all data", async () => {
+test("the Data section: the summary, then Export, Restore and Delete, each opening its panel", async () => {
 	const root = await show()
 
 	expect(
-		[...root.querySelectorAll('[data-section="reset"] .set > .set-row')].map((found) => found.getAttribute("data-row")),
-	).toEqual(["purge", "delete-all"])
-	expect(row(root, "purge").textContent).toContain("Clean old data")
-	expect(row(root, "purge").textContent).toContain(
-		"Free space by removing old purchases, payments and lists on paid statements",
+		[...root.querySelectorAll('[data-section="data"] .set > .set-row')].map((found) => found.getAttribute("data-row")),
+	).toEqual(["data", "export", "restore", "delete"])
+	/** A row's muted line and its drawn button. */
+	const parts = (name: string) =>
+		[".set-row__sub", ".set-row__action"].map((part) => flat(row(root, name).querySelector(part)))
+	expect(parts("export")).toEqual(["Everything, or only some kinds", "Export…"])
+	expect(parts("restore")).toEqual(["From pasted text, a file or a link", "Restore…"])
+	expect(parts("delete")).toEqual(["Old records, some kinds, or everything", "Delete…"])
+	expect(row(root, "export").querySelector(".set-row__action")?.hasAttribute("data-variant")).toBe(false)
+	expect(row(root, "restore").querySelector(".set-row__action")?.getAttribute("data-variant")).toBe("quiet")
+	expect(row(root, "delete").querySelector(".set-row__action")?.getAttribute("data-variant")).toBe("danger")
+	expect(row(root, "export").getAttribute("href")).toBe("/settings?panel=export")
+	expect(flat(root.querySelector('[data-section="data"] > .set-note'))).toBe(
+		"Your data lives only in this browser. Export a copy to keep it safe.",
 	)
-	expect(row(root, "delete-all").textContent).toContain("Delete all data")
 })
 
-test("asks before resetting, counting each kind of record it would delete", async () => {
-	const repo = await fullyPopulated(new InMemoryRepository())
-	const root = await show(repo)
-
-	expect(root.querySelector('[data-section="reset"] [data-action="delete-everything"]')).toBeNull()
-	await click(root, "reset")
-
-	expect(resetText(root)).toContain(
-		"This deletes 2 cards, 3 purchases, 1 payment, 1 limit group, 1 list. Language and theme stay. It can't be undone.",
-	)
-	expect(root.querySelector('[data-row="delete-all"]')).toBeNull()
-	expect(await repo.listCards()).toHaveLength(2)
+test.each([
+	["export", "Export a copy"],
+	["restore", "Restore a copy"],
+	["delete", "Delete data"],
+])("the %s row opens its panel beside Settings, in the address", async (name, title) => {
+	const root = await show(await populated(new InMemoryRepository()))
+	await press(row(root, name))
+	expect(history.now()).toBe(`/settings?panel=${name}`)
+	expect(flat(root.querySelector(".detail-panel h2"))).toBe(title)
+	expect(row(root, name).getAttribute("aria-current")).toBe("true")
 })
 
-test("backing out of a reset deletes nothing", async () => {
+/** Presses `action` inside the open panel. */
+const inPanel = async (root: HTMLElement, selector: string) => {
+	const target = root.querySelector<HTMLElement>(`.detail-panel ${selector}`)
+	if (!target) throw new Error(`no ${selector} in the panel`)
+	await press(target)
+}
+
+test("a download from the Export panel keeps it open and names the file in its banner", async () => {
+	const root = await show(await populated(new InMemoryRepository()))
+	const createObjectURL = URL.createObjectURL
+	URL.createObjectURL = () => "blob:copy"
+	try {
+		await press(row(root, "export"))
+		await inPanel(root, '[data-action="apply"]')
+	} finally {
+		URL.createObjectURL = createObjectURL
+	}
+	expect(root.querySelector(".detail-panel")).not.toBeNull()
+	expect(importStatus(root)).toMatch(/^Downloaded cc-tracking-\d{4}-\d{2}-\d{2}\.json\.$/)
+	expect(root.querySelector(".detail-panel .data-banner")?.getAttribute("role")).toBe("status")
+	// Nothing on the page itself says it.
+	expect(root.querySelector(".settings-grid [role=status]")).toBeNull()
+})
+
+test("a copy from the Export panel says it is on the clipboard", async () => {
+	let written = ""
+	const writeText = async (text: string) => {
+		written = text
+	}
+	await withClipboard({ writeText }, async () => {
+		const root = await show(await populated(new InMemoryRepository()))
+		await press(row(root, "export"))
+		await inPanel(root, '[data-action="copy"]')
+		expect(parseAnyBackup(written).purchases).toHaveLength(2)
+		expect(importStatus(root)).toBe("Copied the copy as text, to paste into another browser.")
+	})
+})
+
+/** Deletes everything from the Delete panel: Cards and places, then its button twice. */
+const deleteEverything = async (root: HTMLElement) => {
+	if (!root.querySelector(".detail-panel [data-panel=delete]")) await press(row(root, "delete"))
+	await inPanel(root, 'button[data-kind="cards"]')
+	await inPanel(root, '[data-action="apply"]')
+	await inPanel(root, '[data-action="apply"]')
+}
+
+test("deleting everything deletes every record and setting, seeds the starting places and owners, and says so", async () => {
 	const repo = await populated(new InMemoryRepository())
 	const root = await show(repo)
 
-	await click(root, "reset")
-	await click(root, "keep-data")
-
-	expect(root.querySelector('[data-row="delete-all"]')).not.toBeNull()
-	expect(await repo.listCards()).toHaveLength(1)
-	expect(await repo.listPurchases("k1")).toHaveLength(2)
-})
-
-test("confirming a reset deletes every record and setting, and says so", async () => {
-	const repo = await populated(new InMemoryRepository())
-	const root = await show(repo)
-
-	await click(root, "reset")
-	await click(root, "delete-everything")
+	await deleteEverything(root)
 
 	expect(await repo.listCards()).toEqual([])
 	expect(await repo.listPurchases("k1")).toEqual([])
 	expect(await repo.listLimitGroups()).toEqual([])
 	expect(await repo.getSettings()).toEqual({ purchaseLocations: ["krabi"] })
-	expect(resetStatus(root)).toBe("All data deleted.")
-	// The starting places come back, so Home and the Locations page are not empty.
+	expect(importStatus(root)).toBe("All data deleted.")
+	expect(root.querySelector(".detail-panel")).not.toBeNull()
 	expect(await repo.listLocations()).toEqual([
 		{ id: "bangkok", name: "Bangkok", takesPurchases: false },
 		{ id: "krabi", name: "Krabi", takesPurchases: true },
 		{ id: "phichit", name: "Phichit", takesPurchases: false },
+		{ id: "unknown", name: "Unknown", takesPurchases: false },
 	])
-	expect(root.querySelector('[data-row="delete-all"]')).not.toBeNull()
 	expect(flat(row(root, "locations"))).toContain("3 places")
-	// And the starting owners, so a new limit group has someone to belong to.
 	expect((await repo.listOwners()).map((owner) => owner.id)).toEqual(["KC", "NT", "RI"])
 	expect(flat(row(root, "owners"))).toContain("KC, NT, RI")
 })
@@ -412,9 +355,8 @@ test("an experiment switches on, is remembered in this browser and kept by a res
 	// A device preference, like the theme: never in the stored settings or a backup.
 	expect(await repo.getSettings()).toEqual(settings)
 
-	// Like the theme, _Delete all data_ leaves them as they are.
-	await click(root, "reset")
-	await click(root, "delete-everything")
+	// Like the theme, deleting everything leaves them as they are.
+	await deleteEverything(root)
 	expect(row(root, "experiment-trends").getAttribute("aria-checked")).toBe("true")
 	expect(localStorage.getItem("cc:experiments")).toBe("trends")
 
@@ -443,8 +385,7 @@ test("Developer mode keeps the other settings, and a reset turns it off", async 
 	await press(row(root, "developer-mode"))
 	expect(await repo.getSettings()).toEqual({ purchaseLocations: ["bangkok"] })
 
-	await click(root, "reset")
-	await click(root, "delete-everything")
+	await deleteEverything(root)
 	expect(row(root, "developer-mode").getAttribute("aria-checked")).toBe("false")
 	expect(developerMode.on).toBe(false)
 })
@@ -460,20 +401,20 @@ test("the Owners row links to the owners panel and names every owner A to Z", as
 	expect(flat(owners)).toContain("Kamontat, Pim")
 })
 
-test("a reset keeps the reader's language", async () => {
+test("deleting everything keeps the reader's language", async () => {
 	setLocale("th")
 	const repo = await populated(new LocalStorageRepository(localStorage))
 	const root = await show(repo)
 
-	await click(root, "reset")
-	await click(root, "delete-everything")
+	await deleteEverything(root)
 
 	expect(await repo.listCards()).toEqual([])
 	expect(localStorage.getItem("cc:lang")).toBe("th")
-	expect((await repo.listLocations()).map((record) => record.id)).toEqual(["bangkok", "krabi", "phichit"])
+	expect((await repo.listLocations()).map((record) => record.id)).toEqual(["bangkok", "krabi", "phichit", "unknown"])
+	setLocale("en")
 })
 
-test("a failed reset says so and keeps the data", async () => {
+test("a failed delete says so in the panel and keeps the data", async () => {
 	class RejectingClear extends InMemoryRepository {
 		override clearAll(): Promise<void> {
 			return Promise.reject(new Error("disk is locked"))
@@ -482,64 +423,41 @@ test("a failed reset says so and keeps the data", async () => {
 	const repo = await populated(new RejectingClear())
 	const root = await show(repo)
 
-	await click(root, "reset")
-	await click(root, "delete-everything")
+	await deleteEverything(root)
 
-	expect(banner(root)).toContain("disk is locked")
-	expect(resetStatus(root)).toBe("")
+	expect(flat(root.querySelector('.detail-panel [role="alert"]'))).toContain("disk is locked")
+	expect(importStatus(root)).toBe("")
 	expect(await repo.listCards()).toHaveLength(1)
 })
 
-test("the reset question follows a language switch", async () => {
-	const root = await show(await fullyPopulated(new InMemoryRepository()))
-
-	await click(root, "reset")
-	setLocale("th")
-	flushSync()
-
-	expect(resetText(root)).not.toContain("This deletes")
-	expect(resetText(root)).toContain(
-		"จะลบบัตร 2 ใบ, รายการซื้อ 3 รายการ, การชำระ 1 รายการ, กลุ่มวงเงิน 1 กลุ่ม, รายการรูดบัตร 1 ใบ ภาษาและธีมยังคงเดิม ย้อนกลับไม่ได้",
-	)
-	expect(root.querySelector('[data-section="reset"] [data-action="delete-everything"]')).not.toBeNull()
-})
-
-test("Delete all uses the storage the page is given", async () => {
+test("deleting everything uses the storage the page is given", async () => {
 	const storage = memoryStorage()
 	storage.setItem(SEED_KEY, "done")
 	const root = await show(await populated(new InMemoryRepository()), storage)
 
-	await click(root, "reset")
-	await click(root, "delete-everything")
+	await deleteEverything(root)
 
 	// The marker was cleared and set again in the page's storage, never in the shared one.
 	expect(storage.getItem(SEED_KEY)).toBe("done")
 	expect(globalThis.localStorage.getItem(SEED_KEY)).toBeNull()
 })
 
-/** The sheet showing now, by the step or body only it draws; null when none is open. */
-const restoreSheet = (root: HTMLElement) => root.querySelector("dialog [data-step]")?.closest("dialog") ?? null
+/** The restore panel showing now, by the step only it draws; null when none is open. */
+const restorePanel = (root: HTMLElement) =>
+	root.querySelector(".detail-panel [data-step]")?.closest(".detail-panel") ?? null
 
-const purgeSheet = (root: HTMLElement) => root.querySelector("dialog [data-age]")?.closest("dialog") ?? null
-
-/** Lets a sheet's exit play out; `afterExit` waits on the animation or a timer. */
-const exit = async () => {
-	await new Promise((resolve) => setTimeout(resolve, 400))
-	await settle()
-}
-
-/** Presses `action` in the open restore sheet, opening it from the Restore row first. */
+/** Presses `action` in the open restore panel, opening it from the Restore row first. */
 const inRestore = async (root: HTMLElement, action: string) => {
-	if (!restoreSheet(root)) await press(row(root, "restore"))
-	const button = restoreSheet(root)?.querySelector<HTMLElement>(`[data-action="${action}"]`)
-	if (!button) throw new Error(`no ${action} in the restore sheet`)
+	if (!restorePanel(root)) await press(row(root, "restore"))
+	const button = restorePanel(root)?.querySelector<HTMLElement>(`[data-action="${action}"]`)
+	if (!button) throw new Error(`no ${action} in the restore panel`)
 	await press(button)
 }
 
-/** Opens the restore sheet and picks `text` as its file. */
+/** Opens the restore panel and picks `text` as its file. */
 const chooseFile = async (root: HTMLElement, text: string, name = "backup.json") => {
-	if (!restoreSheet(root)) await press(row(root, "restore"))
-	const input = restoreSheet(root)?.querySelector<HTMLInputElement>('[data-action="choose-file"]')
+	if (!restorePanel(root)) await press(row(root, "restore"))
+	const input = restorePanel(root)?.querySelector<HTMLInputElement>('[data-action="choose-file"]')
 	if (!input) throw new Error("no file input")
 	Object.defineProperty(input, "files", {
 		configurable: true,
@@ -547,7 +465,6 @@ const chooseFile = async (root: HTMLElement, text: string, name = "backup.json")
 	})
 	input.dispatchEvent(new Event("change", { bubbles: true }))
 	await settle()
-	await exit()
 }
 
 const oneCardBackup = async () => {
@@ -558,39 +475,30 @@ const oneCardBackup = async () => {
 	return JSON.stringify(await exportBackup(source, new Date()))
 }
 
-test("the Restore row opens the restore sheet, and closing it forgets its steps", async () => {
+test("closing the restore panel forgets its steps", async () => {
 	await withClipboard({ readText: async () => "" }, async () => {
 		const root = await show()
-		expect(restoreSheet(root)).toBeNull()
-		expect(row(root, "restore").getAttribute("aria-expanded")).toBe("false")
-
 		await inRestore(root, "paste-by-hand")
-		expect(row(root, "restore").getAttribute("aria-expanded")).toBe("true")
-		const area = restoreSheet(root)?.querySelector("textarea") as HTMLTextAreaElement
-		area.value = "half typed"
-		area.dispatchEvent(new Event("input", { bubbles: true }))
-		await inRestore(root, "close")
-		await exit()
-		expect(restoreSheet(root)).toBeNull()
+		expect(restorePanel(root)?.querySelector("textarea")).not.toBeNull()
+		await press(root.querySelector<HTMLElement>('.detail-panel [data-action="close-panel"]') as HTMLElement)
+		expect(restorePanel(root)).toBeNull()
 
 		await press(row(root, "restore"))
-		expect(restoreSheet(root)?.querySelector("[data-step]")?.getAttribute("data-step")).toBe("start")
-		expect(restoreSheet(root)?.querySelector("textarea")).toBeNull()
+		expect(restorePanel(root)?.querySelector("[data-step]")?.getAttribute("data-step")).toBe("start")
 	})
 })
 
-test("a restored file is named and counted under the panel, in the reader's language", async () => {
+test("a restored file is named and counted in the restore panel, in the reader's language", async () => {
 	await withClipboard({ readText: async () => "" }, async () => {
 		const root = await show()
 		expect(row(root, "locations").textContent).toContain("0 places")
 
 		await chooseFile(root, await oneCardBackup(), "cc-tracking-2026-09-21.json")
 
-		expect(restoreSheet(root)).toBeNull()
+		expect(restorePanel(root)).not.toBeNull()
 		expect(importStatus(root)).toBe(
 			"Restored cc-tracking-2026-09-21.json: 1 card, 1 purchase, 0 payments, 1 limit group, 0 lists.",
 		)
-		expect(root.querySelector(".import-status")?.getAttribute("role")).toBe("status")
 		// The page reads the locations again: the copy brought its records.
 		expect(row(root, "locations").textContent).toContain("3 places")
 
@@ -610,9 +518,8 @@ test("restoring from the clipboard over data here takes Restore, Paste from clip
 
 		await inRestore(root, "paste-clipboard")
 		await inRestore(root, "apply")
-		await exit()
 
-		expect(restoreSheet(root)).toBeNull()
+		expect(restorePanel(root)).not.toBeNull()
 		expect(banner(root)).toBe("")
 		expect(importStatus(root)).toBe("Restored pasted text: 1 card, 1 purchase, 0 payments, 1 limit group, 0 lists.")
 		// Merged: the purchase this browser held and the copy's own both stay.
@@ -640,22 +547,21 @@ test.each([1, 2])("a version %i file is refused as unsupported, and nothing is w
 		"old.json",
 	)
 
-	expect(flat(restoreSheet(root)?.querySelector('[role="alert"]'))).toContain(
-		`This backup is version ${version}, but this app reads versions 3–8.`,
+	expect(flat(restorePanel(root)?.querySelector('[role="alert"]'))).toContain(
+		`This backup is version ${version}, but this app reads versions 3–9.`,
 	)
 	expect(await repo.listCards()).toEqual([])
 	expect(await repo.listCardPayments("k1")).toEqual([])
 })
 
-test("a restore clears an earlier reset message", async () => {
+test("a restore replaces an earlier message", async () => {
 	await withClipboard({ readText: async () => "" }, async () => {
 		const root = await show(await populated(new InMemoryRepository()))
-		await click(root, "reset")
-		await click(root, "delete-everything")
-		expect(resetStatus(root)).toBe("All data deleted.")
+		await deleteEverything(root)
+		expect(importStatus(root)).toBe("All data deleted.")
 
 		await chooseFile(root, await oneCardBackup())
-		expect(resetStatus(root)).toBe("")
+		expect(importStatus(root)).toContain("Restored backup.json")
 	})
 })
 
@@ -678,7 +584,7 @@ const purgeable = async () => {
 
 const dataPanel = (root: HTMLElement) => root.querySelector<HTMLElement>(".detail-panel")
 
-/** Opens the data panel from its row in the Your data section. */
+/** Opens the data panel from its row in the Data section. */
 const openData = async (root: HTMLElement) => {
 	if (!dataPanel(root)) await press(row(root, "data"))
 }
@@ -691,11 +597,9 @@ const dataRow = (root: HTMLElement, name: string) => {
 		.join(" | ")
 }
 
-test("Your data is one row, with the gist, that opens the data panel beside Settings (?panel=data)", async () => {
+test("Data summary leads the Data section, with the gist, and opens the data panel beside Settings (?panel=data)", async () => {
 	const root = await show(await fullyPopulated(new InMemoryRepository()))
 
-	const rows = [...root.querySelectorAll('[data-section="data"] .set > .set-row')]
-	expect(rows.map((found) => found.getAttribute("data-row"))).toEqual(["data"])
 	const link = row(root, "data")
 	expect(link.getAttribute("href")).toBe("/settings?panel=data")
 	expect(flat(link.querySelector(".set-row__sub"))).toMatch(/^2 cards · 3 purchases · \d.* \(\S+%\)$/)
@@ -706,7 +610,7 @@ test("Your data is one row, with the gist, that opens the data panel beside Sett
 
 	expect(history.calls).toEqual(["push /settings?panel=data"])
 	expect(link.getAttribute("aria-current")).toBe("true")
-	expect(flat(dataPanel(root)?.querySelector("h2"))).toBe("Your data")
+	expect(flat(dataPanel(root)?.querySelector("h2"))).toBe("Data summary")
 	expect(flat(dataPanel(root)?.querySelector(".detail-panel__detail"))).toBe("In this browser only")
 	expect(root.querySelector(".panel-layout")?.hasAttribute("data-panel")).toBe(true)
 
@@ -730,7 +634,7 @@ test("× steps back over the data panel, Back closes it, and a pasted address op
 	expect(dataPanel(root)).toBeNull()
 
 	const pasted = await show(new InMemoryRepository(), undefined, "/settings?panel=data")
-	expect(flat(dataPanel(pasted)?.querySelector("h2"))).toBe("Your data")
+	expect(flat(dataPanel(pasted)?.querySelector("h2"))).toBe("Data summary")
 })
 
 test("the data panel sums up what this browser holds, a row per kind", async () => {
@@ -785,48 +689,34 @@ test("the data panel follows a language switch", async () => {
 
 test("the data panel counts again after a reset", async () => {
 	const root = await show(await fullyPopulated(new InMemoryRepository()))
-	await openData(root)
 
-	await click(root, "reset")
-	await click(root, "delete-everything")
+	await deleteEverything(root)
+	// The delete panel stays open; the data panel takes its place.
+	await press(row(root, "data"))
 
 	expect(dataRow(root, "cards")).toBe("Cards | None yet | 0")
 	expect(dataRow(root, "owners")).toBe("Owners |  | 3")
 	expect(flat(row(root, "data").querySelector(".set-row__sub"))).toMatch(/^0 cards · 0 purchases/)
 })
 
-test("the Clean old data row opens the purge sheet, and closing takes it away", async () => {
-	const root = await show()
-	expect(purgeSheet(root)).toBeNull()
-	expect(row(root, "purge").getAttribute("aria-expanded")).toBe("false")
-
-	await press(row(root, "purge"))
-	expect(purgeSheet(root)).not.toBeNull()
-	expect(row(root, "purge").getAttribute("aria-expanded")).toBe("true")
-
-	await press(purgeSheet(root)?.querySelector<HTMLElement>('[data-action="close"]') as HTMLElement)
-	await exit()
-	expect(purgeSheet(root)).toBeNull()
-})
-
-test("a purge reports what it deleted in the Reset panel, in the reader's language", async () => {
+test("a delete reports what went in its panel, in the reader's language", async () => {
 	const repo = await purgeable()
 	const root = await show(repo)
-	await press(row(root, "purge"))
-	await press(purgeSheet(root)?.querySelector<HTMLElement>('[data-action="ask"]') as HTMLElement)
-	await press(purgeSheet(root)?.querySelector<HTMLElement>('[data-action="yes"]') as HTMLElement)
-	await exit()
+	await press(row(root, "delete"))
+	await inPanel(root, '[data-action="apply"]')
+	await inPanel(root, '[data-action="apply"]')
 
-	expect(purgeSheet(root)).toBeNull()
-	expect(resetStatus(root)).toBe("Deleted 2 purchases older than 1 year.")
+	expect(root.querySelector(".detail-panel")).not.toBeNull()
+	expect(importStatus(root)).toMatch(/^Deleted 2 purchases and 1 payment from before /)
 	expect((await repo.listPurchases("k1")).map((purchase) => purchase.id)).toEqual(["c"])
-	// The data panel counts again, too.
-	await openData(root)
-	expect(dataRow(root, "purchases")).toMatch(/\| 1$/)
 	setLocale("th")
 	flushSync()
-	expect(resetStatus(root)).toContain("2")
-	expect(resetStatus(root)).not.toContain("Deleted")
+	expect(importStatus(root)).toContain("2")
+	expect(importStatus(root)).not.toContain("Deleted")
+	setLocale("en")
+	// The data panel counts again, too.
+	await press(row(root, "data"))
+	expect(dataRow(root, "purchases")).toMatch(/\| 1$/)
 })
 
 describe("the locations and owners panels (RD-17, RD-30)", () => {
@@ -889,14 +779,14 @@ describe("the locations and owners panels (RD-17, RD-30)", () => {
 		expect(flat(row(root, "locations"))).toContain("Bangkok, Krabi take purchases")
 	})
 
-	test("a reset reads the open panel again", async () => {
+	test("after deleting everything the owners panel reads the starting owners", async () => {
 		const repo = await populated(new InMemoryRepository())
 		await repo.saveOwner({ id: "pim", name: "Pim" })
 		const root = await show(repo, undefined, "/settings?panel=owners")
 		expect(root.querySelector('.detail-panel .record-row[data-owner="pim"]')).not.toBeNull()
 
-		await click(root, "reset")
-		await click(root, "delete-everything")
+		await deleteEverything(root)
+		await press(row(root, "owners"))
 		expect(root.querySelector('.detail-panel .record-row[data-owner="pim"]')).toBeNull()
 		expect(root.querySelectorAll(".detail-panel .record-row[data-owner]")).toHaveLength(3)
 	})

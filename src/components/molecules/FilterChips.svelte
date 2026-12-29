@@ -13,11 +13,13 @@
 		name: string
 		options: readonly { value: string; label: string }[]
 		selected: readonly string[]
+		/** Options shown but not on offer (a kind a copy does not hold): drawn faint, they take no tap. */
+		disabled?: readonly string[]
 		ontoggle: (value: string) => void
 		children?: Snippet
 	}
 
-	const { legend, name, options, selected, ontoggle, children }: Props = $props()
+	const { legend, name, options, selected, disabled = [], ontoggle, children }: Props = $props()
 </script>
 
 <fieldset class="filter-group">
@@ -29,6 +31,7 @@
 				data-variant="quiet"
 				{...{ [`data-${name}`]: option.value }}
 				aria-pressed={selected.includes(option.value) ? "true" : "false"}
+				disabled={disabled.includes(option.value)}
 				onclick={() => ontoggle(option.value)}>
 				{option.label}
 			</button>

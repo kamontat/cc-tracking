@@ -184,6 +184,21 @@ test("a card kept where purchases aren't taken says so in a note with a link, an
 	expect([...(actions?.children ?? [])].map((el) => el.getAttribute("data-action"))).toEqual(["pay"])
 })
 
+test("a card kept at Unknown says its place isn't known, with no link to tick it, and Pay is the one action", async () => {
+	const repo = await stocked()
+	await repo.saveLocation({ id: "unknown", name: "Unknown", takesPurchases: false }, { raw: true })
+	await repo.saveCard({ ...card, location: "unknown" })
+	await show(repo)
+	const body = $(".detail-panel__body")
+	const note = body?.querySelector(".card-note")
+	expect(text(note)).toBe(
+		"Where this card is kept isn't known, so it isn't offered on lists. Edit the card to set its place.",
+	)
+	expect(note?.querySelector("a")).toBeNull()
+	const actions = body?.querySelector(".card-actions")
+	expect([...(actions?.children ?? [])].map((el) => el.getAttribute("data-action"))).toEqual(["pay"])
+})
+
 test("a card whose limit group isn't stored is invalid data: no note about it, and Pay is the one action", async () => {
 	const repo = await stocked()
 	await repo.saveCard({ ...card, limitGroupId: "gone" })

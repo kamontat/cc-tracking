@@ -56,13 +56,13 @@ describe("parseBackup", () => {
 	})
 
 	test("rejects a future backup version", () => {
-		const failure = captureThrow(() => parseBackup(v3({ version: 9 })))
+		const failure = captureThrow(() => parseBackup(v3({ version: 10 })))
 		expect(failure).toBeInstanceOf(MessageError)
 		expect((failure as MessageError).key).toBe("backup.version")
 		expect((failure as MessageError).params).toEqual({
-			found: "9",
+			found: "10",
 			oldest: 3,
-			newest: 8,
+			newest: 9,
 		})
 	})
 
@@ -85,7 +85,7 @@ describe("parseBackup", () => {
 		expect((failure as MessageError).params).toEqual({
 			found: String(version),
 			oldest: 3,
-			newest: 8,
+			newest: 9,
 		})
 	})
 
@@ -138,7 +138,7 @@ describe("parseBackup", () => {
 		expect((failure as MessageError).params).toEqual({
 			found: '"3"',
 			oldest: 3,
-			newest: 8,
+			newest: 9,
 		})
 	})
 

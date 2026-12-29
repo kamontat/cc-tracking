@@ -57,6 +57,8 @@ export const ICON_PATHS = {
 	undo: `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,
 	// Lucide's `circle-x`: cancelling a waiting list.
 	cancel: `<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>`,
+	// Lucide's `lock`: a record the app owns, which the reader can't change.
+	lock: `<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>`,
 } as const
 
 export type IconName = keyof typeof ICON_PATHS

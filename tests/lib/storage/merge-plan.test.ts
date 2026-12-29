@@ -12,7 +12,7 @@ import {
 	samplePurchase,
 	samplePurchaseList,
 } from "#lib/storage/contract"
-import { applyMergePlan, type MergeSnapshot, planMerge, snapshotOf } from "#lib/storage/merge-plan"
+import { applyMergePlan, type MergeSnapshot, planMerge, planRestore, snapshotOf } from "#lib/storage/merge-plan"
 import { InMemoryRepository } from "#lib/storage/repository"
 
 const T1 = "2026-11-01T00:00:00.000Z"
@@ -42,7 +42,7 @@ const base = (patch: Partial<MergeSnapshot> = {}): MergeSnapshot => ({
 })
 
 const file = (patch: Partial<MergeSnapshot> = {}): Backup => ({
-	version: 8,
+	version: 9,
 	exportedAt: T3,
 	...base(patch),
 })
@@ -144,8 +144,13 @@ describe("planMerge outcomes", () => {
 describe("planMerge keeps references whole", () => {
 	const cardGone: Tombstone = { kind: "card", key: "k1", deletedAt: T2 }
 
-	test("a card the file deleted stays while a purchase here still sits on it", () => {
+	test("a card the file deleted is archived while a purchase here still sits on it (DD-253)", () => {
 		const here = base({ purchases: [samplePurchase({ updatedAt: T3 })] })
+		expect(outcomeOf(here, file({ cards: [], deleted: [cardGone] }), "card", "k1")).toBe("archived")
+	})
+
+	test("a card already archived here just stays", () => {
+		const here = base({ cards: [sampleCard({ archived: true })], purchases: [samplePurchase({ updatedAt: T3 })] })
 		expect(outcomeOf(here, file({ cards: [], deleted: [cardGone] }), "card", "k1")).toBe("inUse")
 	})
 
@@ -182,9 +187,9 @@ describe("planMerge keeps references whole", () => {
 		)
 	})
 
-	test("a draft list on a card keeps the card", () => {
+	test("a draft list on a card keeps the card, archived", () => {
 		const here = base({ lists: [samplePurchaseList({ updatedAt: T3 })] })
-		expect(outcomeOf(here, file({ cards: [], deleted: [cardGone] }), "card", "k1")).toBe("inUse")
+		expect(outcomeOf(here, file({ cards: [], deleted: [cardGone] }), "card", "k1")).toBe("archived")
 	})
 })
 
@@ -239,5 +244,102 @@ describe("applyMergePlan", () => {
 		await applyMergePlan(repo, plan)
 		expect(await repo.listPurchases("k1")).toHaveLength(1)
 		expect(await repo.listDeleted()).toEqual([])
+	})
+})
+
+describe("applyMergePlan archives", () => {
+	test("a card the file deleted but a purchase here uses is archived, stamped now, and keeps no tombstone", async () => {
+		const repo = new InMemoryRepository({ now: () => new Date("2026-12-01T00:00:00.000Z") })
+		const here = base({ purchases: [samplePurchase({ updatedAt: T3 })] })
+		for (const owner of here.owners) await repo.saveOwner(owner, { raw: true })
+		for (const location of here.locations) await repo.saveLocation(location, { raw: true })
+		for (const group of here.limitGroups) await repo.saveLimitGroup(group, { raw: true })
+		for (const card of here.cards) await repo.saveCard(card, { raw: true })
+		for (const p of here.purchases) await repo.savePurchase(p, { raw: true })
+		const there = file({ cards: [], deleted: [{ kind: "card", key: "k1", deletedAt: T2 }] })
+		await applyMergePlan(repo, planMerge(await snapshotOf(repo), there))
+		const [card] = await repo.listCards()
+		expect(card?.archived).toBe(true)
+		expect(card?.updatedAt).toBe("2026-12-01T00:00:00.000Z")
+		expect(await repo.listDeleted()).toEqual([])
+	})
+})
+
+describe("planRestore with a scope (DD-253)", () => {
+	const keyed = (plan: ReturnType<typeof planRestore>) => plan.changes.map((c) => `${c.kind} ${c.key} ${c.outcome}`)
+
+	test("Merge over cards only touches no purchase, here or in the file", () => {
+		const here = base({ purchases: [samplePurchase({ id: "mine" })] })
+		const there = file({
+			cards: [sampleCard({ location: "krabi", name: "Renamed", updatedAt: T3 })],
+			purchases: [samplePurchase({ id: "theirs" })],
+			deleted: [{ kind: "purchase", key: "k1:mine", deletedAt: T3 }],
+		})
+		const plan = planRestore(here, there, { scope: { kinds: ["cards"] }, strategy: "merge" })
+		expect(keyed(plan).filter((line) => !line.endsWith("unchanged"))).toEqual(["card k1 updated"])
+		expect(plan.tombstones).toEqual([])
+	})
+
+	test("Merge over a period takes only the file's records dated in it", () => {
+		const there = file({
+			purchases: [samplePurchase({ id: "old", date: "2025-01-01" }), samplePurchase({ id: "new", date: "2026-09-01" })],
+		})
+		const plan = planRestore(base(), there, {
+			scope: { kinds: ["cards", "purchases"], from: "2026-06-01" },
+			strategy: "merge",
+		})
+		expect(keyed(plan).filter((line) => line.startsWith("purchase"))).toEqual(["purchase k1:new added"])
+	})
+
+	test("a record needs its card: with cards not picked, a card missing here still comes in", () => {
+		const there = file({ cards: [sampleCard({ id: "k2" })], purchases: [samplePurchase({ cardId: "k2" })] })
+		const plan = planRestore(base(), there, { scope: { kinds: ["purchases"] }, strategy: "merge" })
+		expect(keyed(plan)).toEqual(expect.arrayContaining(["card k2 added", "purchase k2:p1 added"]))
+	})
+
+	test("Replace takes the copy for what is picked: newer edits here are written over, records only here go", () => {
+		const here = base({
+			purchases: [samplePurchase({ id: "both", amount: 5, updatedAt: T3 }), samplePurchase({ id: "mine" })],
+			payments: [sampleCardPayment()],
+		})
+		const there = file({ purchases: [samplePurchase({ id: "both", updatedAt: T1 })] })
+		const plan = planRestore(here, there, { scope: { kinds: ["purchases"] }, strategy: "replace" })
+		expect(keyed(plan)).toEqual(["purchase k1:both updated", "purchase k1:mine deleted"])
+	})
+
+	test("Replace leaves alone what is out of the period", () => {
+		const here = base({ purchases: [samplePurchase({ id: "old", date: "2025-01-01" })] })
+		const plan = planRestore(here, file(), {
+			scope: { kinds: ["cards", "purchases"], from: "2026-01-01" },
+			strategy: "replace",
+		})
+		expect(keyed(plan).some((line) => line.includes("old"))).toBe(false)
+	})
+
+	test("Replace over cards archives a card only here that a purchase still uses, and deletes an unused one", () => {
+		const here = base({
+			cards: [sampleCard(), sampleCard({ id: "k2" }), sampleCard({ id: "k3" })],
+			purchases: [samplePurchase({ cardId: "k2" })],
+		})
+		const plan = planRestore(here, file(), { scope: { kinds: ["cards"] }, strategy: "replace" })
+		expect(keyed(plan)).toEqual(expect.arrayContaining(["card k2 archived", "card k3 deleted"]))
+	})
+
+	test("Replace never deletes a group, place or owner a card still uses", () => {
+		const here = base({ locations: [sampleLocation(), sampleLocation({ id: "phichit", name: "Phichit" })] })
+		const plan = planRestore(here, file({ locations: [], cards: [sampleCard()] }), {
+			scope: { kinds: ["cards"] },
+			strategy: "replace",
+		})
+		expect(keyed(plan)).toEqual(expect.arrayContaining(["location krabi inUse", "location phichit deleted"]))
+	})
+
+	test("Replace over everything leaves nothing here that the copy does not hold", () => {
+		const here = base({ purchases: [samplePurchase({ id: "mine" })], lists: [samplePurchaseList()] })
+		const plan = planRestore(here, file(), {
+			scope: { kinds: ["cards", "purchases", "payments", "lists"] },
+			strategy: "replace",
+		})
+		expect(keyed(plan)).toEqual(expect.arrayContaining(["purchase k1:mine deleted", "list l1 deleted"]))
 	})
 })
