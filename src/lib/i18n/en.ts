@@ -1101,9 +1101,13 @@ export const en = {
 		"A tab on Transactions with purchases, payments and what the cards owed, month by month.",
 	"settings.experiments.usage": "Usage history",
 	"settings.experiments.usage.hint": "A chart in each card's panel of what it spent on its last 12 statements.",
+	"settings.experiments.limit-usage": "Limit usage history",
+	"settings.experiments.limit-usage.hint":
+		"A chart in each limit's panel of what its cards spent together on their last 12 statements.",
 	"experiment.off.ready": "Ready to use is an experiment, and it is off.",
 	"experiment.off.trends": "Trends is an experiment, and it is off.",
 	"experiment.off.usage": "Usage history is an experiment, and it is off.",
+	"experiment.off.limit-usage": "Limit usage history is an experiment, and it is off.",
 	"experiment.offLink": "Turn it on in Settings",
 	"title.trends": "Trends — cc-tracking",
 	"tx.tab.trends": "Trends",

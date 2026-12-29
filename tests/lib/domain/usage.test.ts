@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest"
 
 import { readyRows } from "#lib/domain/home"
 import { cardLedger } from "#lib/domain/ledger"
-import { cardUsage, matchesCard, PICK_SORTS, sortPick, USAGE_STATEMENTS } from "#lib/domain/usage"
+import { cardUsage, groupUsage, matchesCard, PICK_SORTS, sortPick, USAGE_STATEMENTS } from "#lib/domain/usage"
 
 const card = (id: string, extra: Partial<Card> = {}): Card => ({
 	id,
@@ -93,6 +93,48 @@ describe("cardUsage", () => {
 		const usage = cardUsage(card("A"), undefined, TODAY)
 		expect(usage.total).toBe(0)
 		expect(usage.statements.every((s) => s.total === 0)).toBe(true)
+	})
+})
+
+describe("groupUsage", () => {
+	const ledgersOf = (cards: Card[], purchases: Purchase[]) =>
+		new Map(cards.map((c) => [c.id, cardLedger(c, purchases, [], [], TODAY)]))
+
+	test("a group with no cards has no usage", () => {
+		expect(groupUsage([], new Map(), TODAY)).toBeNull()
+	})
+
+	test("each statement is what the group's cards spent in it, added together", () => {
+		const cards = [card("A"), card("B")]
+		const usage = groupUsage(
+			cards,
+			ledgersOf(cards, [buy("A", "2026-09-01", 70_00), buy("B", "2026-09-10", 30_00), buy("B", "2026-11-03", 50_00)]),
+			TODAY,
+		)
+		expect(usage?.statements).toHaveLength(USAGE_STATEMENTS)
+		expect(usage?.statements.at(-1)).toMatchObject({ period: "2026-11", closeDate: "2026-11-25", open: true })
+		const byPeriod = Object.fromEntries(usage?.statements.map((s) => [s.period, s.total]) ?? [])
+		expect(byPeriod["2026-09"]).toBe(100_00)
+		expect(byPeriod["2026-11"]).toBe(50_00)
+		expect(usage?.total).toBe(150_00)
+		expect(usage?.average).toBe(Math.round(100_00 / 11))
+		expect(usage?.lastUsed).toBe("2026-11-03")
+	})
+
+	test("cards that close on different days share a statement by its month; the latest one is open", () => {
+		// A closes on the 25th (open: November); B on the 5th, so 11 Nov is already in December's.
+		const a = card("A")
+		const b = card("B", { cycle: { kind: "offset", closeDay: 5, dueOffsetDays: 20 } })
+		const usage = groupUsage(
+			[a, b],
+			ledgersOf([a, b], [buy("A", "2026-11-03", 10_00), buy("B", "2026-11-10", 20_00)]),
+			TODAY,
+		)
+		expect(usage?.statements.map((s) => s.period).at(0)).toBe("2026-01")
+		expect(usage?.statements.at(-1)).toMatchObject({ period: "2026-12", total: 20_00, open: true })
+		// November is still open on A, so it is not final either.
+		expect(usage?.statements.at(-2)).toMatchObject({ period: "2026-11", total: 10_00, open: true })
+		expect(usage?.statements.filter((s) => !s.open)).toHaveLength(10)
 	})
 })
 

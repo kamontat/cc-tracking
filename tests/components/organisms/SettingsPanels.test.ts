@@ -329,10 +329,10 @@ test("Developer mode is a switch, off by default, that turns on and off for this
 	expect(developerMode.on).toBe(false)
 })
 
-test("Experiments has a switch per experiment, Trends and Usage history, on by default", async () => {
+test("Experiments has a switch per experiment, Trends, Usage history and Limit usage history, on by default", async () => {
 	const root = await show(new InMemoryRepository())
 	const rows = [...root.querySelectorAll<HTMLElement>('[data-section="experiments"] .set > .set-row')]
-	expect(rows.map((r) => r.dataset["row"])).toEqual(["experiment-trends", "experiment-usage"])
+	expect(rows.map((r) => r.dataset["row"])).toEqual(["experiment-trends", "experiment-usage", "experiment-limit-usage"])
 	for (const r of rows) {
 		expect(r.getAttribute("role")).toBe("switch")
 		expect(r.getAttribute("aria-checked")).toBe("true")
@@ -340,6 +340,7 @@ test("Experiments has a switch per experiment, Trends and Usage history, on by d
 	}
 	expect(flat(rows[0])).toContain("Trends")
 	expect(flat(rows[1])).toContain("Usage history")
+	expect(flat(rows[2])).toContain("Limit usage history")
 })
 
 test("an experiment switches off, is remembered in this browser and kept by a reset", async () => {
@@ -352,7 +353,7 @@ test("an experiment switches off, is remembered in this browser and kept by a re
 	expect(flat(row(root, "experiment-trends"))).toContain("Off")
 	expect(experiments.on("trends")).toBe(false)
 	expect(localStorage.getItem("cc:experiments-off")).toBe("trends")
-	expect(document.documentElement.getAttribute("data-experiments")).toBe("usage")
+	expect(document.documentElement.getAttribute("data-experiments")).toBe("usage limit-usage")
 	// A device preference, like the theme: never in the stored settings or a backup.
 	expect(await repo.getSettings()).toEqual(settings)
 
@@ -363,7 +364,7 @@ test("an experiment switches off, is remembered in this browser and kept by a re
 
 	await press(row(root, "experiment-trends"))
 	expect(row(root, "experiment-trends").getAttribute("aria-checked")).toBe("true")
-	expect(document.documentElement.getAttribute("data-experiments")).toBe("trends usage")
+	expect(document.documentElement.getAttribute("data-experiments")).toBe("trends usage limit-usage")
 })
 
 test("an experiment shows off when the page opens with it stored off", async () => {
