@@ -270,7 +270,7 @@ export const en = {
 	"cards.archivedList": "Archived ({count})",
 	"cards.page.dates": "closes {close} · due {due}",
 	"cards.locationReset":
-		"These cards were kept somewhere this app no longer recognises, so their location was set to Bangkok: {names}. Edit each one to pick the right place.",
+		"These cards were kept somewhere this app no longer recognises, so they were moved to Unknown: {names}. Edit each one to pick the right place.",
 	"cards.error.read": "Could not read the card list.",
 	"cards.error.save": "Could not save the card.",
 	"cards.error.delete": "Could not delete the card.",
