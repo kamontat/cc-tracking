@@ -97,7 +97,7 @@ test("a failing location never breaks the page", async () => {
 	expect(root.getAttribute("data-theme")).toBe("dark")
 })
 
-const runExperiments = (text: string, getItem: () => string | null) => {
+const runExperiments = (text: string, getItem: (key: string) => string | null) => {
 	const root = document.createElement("html")
 	new Function("localStorage", "document", "location", text)({ getItem }, { documentElement: root }, { hostname: "x" })
 	return root.getAttribute("data-experiments")
@@ -107,18 +107,18 @@ const runExperiments = (text: string, getItem: () => string | null) => {
 test("the stored experiments are stamped before paint, as readExperiments() reads them", async () => {
 	const text = await bootText()
 	for (const [saved, stamped] of [
-		["ready", null],
-		["trends", "trends"],
-		["ready trends", "trends"],
-		["on trends rockets", "trends"],
-		["on", null],
-		["", null],
-		[null, null],
+		[null, "trends usage"],
+		["", "trends usage"],
+		["ready", "trends usage"],
+		["trends", "usage"],
+		["ready usage", "trends"],
+		["on trends rockets", "usage"],
+		["trends usage", null],
 	] as const) {
 		localStorage.clear()
-		if (saved !== null) localStorage.setItem("cc:experiments", saved)
+		if (saved !== null) localStorage.setItem("cc:experiments-off", saved)
 		expect(
-			runExperiments(text, () => saved),
+			runExperiments(text, (key) => (key === "cc:experiments-off" ? saved : null)),
 			String(saved),
 		).toBe(stamped)
 		expect(readExperiments().join(" ") || null, String(saved)).toBe(stamped)
@@ -127,10 +127,10 @@ test("the stored experiments are stamped before paint, as readExperiments() read
 		runExperiments(text, () => {
 			throw new Error("SecurityError")
 		}),
-	).toBeNull()
+	).toBe("trends usage")
 })
 
 test("the boot script knows every experiment", async () => {
 	const text = await bootText()
-	for (const name of EXPERIMENTS) expect(text).toContain(`name === "${name}"`)
+	expect(text).toContain(`["${EXPERIMENTS.join('", "')}"]`)
 })
