@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from "svelte"
-	import type { GroupColor } from "#lib/domain/group-color"
+	import type { GroupColor, GroupPattern } from "#lib/domain/group-color"
 	import type { GroupRoom } from "#lib/domain/room"
 	import type { Card } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
@@ -30,6 +30,8 @@
 		credit: number
 		/** The group's colour name (`tileTone`); left out, the tile wears none. */
 		tone?: GroupColor | undefined
+		/** The group's pattern (`groupPattern`, DD-254), faint on the ground; left out when plain. */
+		pattern?: GroupPattern | undefined
 		/** The card's panel to open; left out, the tile is a button. */
 		href?: string | undefined
 		/** The card open in the detail panel now (`aria-current`). */
@@ -64,6 +66,7 @@
 		used,
 		credit,
 		tone,
+		pattern,
 		href,
 		current,
 		pressed,
@@ -141,6 +144,7 @@
 		<a
 			class="tile"
 			data-g={tone}
+			data-p={tone ? pattern : undefined}
 			data-card={card.id}
 			aria-label={label}
 			aria-current={current ? "true" : undefined}
@@ -153,6 +157,7 @@
 			type="button"
 			class="tile"
 			data-g={tone}
+			data-p={tone ? pattern : undefined}
 			data-card={card.id}
 			aria-pressed={pressed === undefined ? undefined : pressed ? "true" : "false"}
 			aria-label={label}
@@ -208,6 +213,14 @@
 		text-decoration: none;
 		background: var(--tile-bg);
 		border-color: color-mix(in oklab, var(--tile-fg) 55%, transparent);
+	}
+
+	/* A patterned group's tile (DD-254): the pattern faint over its colour, the text unchanged.
+	   After the hover rule, whose `background` would otherwise wipe it. */
+	.tile[data-p] {
+		--g-strength: var(--cc-pattern-fill);
+		background-image: var(--g-pattern);
+		background-size: var(--g-pattern-size);
 	}
 
 	.tile:focus-visible {

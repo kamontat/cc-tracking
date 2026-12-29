@@ -139,6 +139,16 @@ describe("planMerge outcomes", () => {
 		const { color: _, ...colourless } = sampleLimitGroup()
 		expect(outcomeOf(here, file({ limitGroups: [colourless] }), "limitGroup", "pool")).toBe("unchanged")
 	})
+
+	test("a group's pattern: the file's when valid, else the one here (DD-254)", () => {
+		const here = base({ limitGroups: [sampleLimitGroup({ color: "blue", pattern: "dots" })] })
+		const noPattern = sampleLimitGroup({ color: "blue" })
+		expect(outcomeOf(here, file({ limitGroups: [noPattern] }), "limitGroup", "pool")).toBe("unchanged")
+		const bad = { ...noPattern, pattern: "zigzag" } as unknown as typeof noPattern
+		expect(outcomeOf(here, file({ limitGroups: [bad] }), "limitGroup", "pool")).toBe("unchanged")
+		const plain = sampleLimitGroup({ color: "blue", pattern: "plain", updatedAt: "2099-01-01T00:00:00.000Z" })
+		expect(outcomeOf(here, file({ limitGroups: [plain] }), "limitGroup", "pool")).not.toBe("unchanged")
+	})
 })
 
 describe("planMerge keeps references whole", () => {

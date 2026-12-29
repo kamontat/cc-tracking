@@ -72,7 +72,7 @@ const setup = async (start = "/cards/limits", repo?: InMemoryRepository) => {
 	return { history, repo: store }
 }
 
-const groups = () => [...document.querySelectorAll(".gpanel")].map((el) => el.getAttribute("data-group"))
+const groups = () => [...document.querySelectorAll(".ltile")].map((el) => el.getAttribute("data-group"))
 
 const search = async (value: string) => {
 	const input = $<HTMLInputElement>(".tx-search input")
@@ -89,28 +89,42 @@ const press = async (selector: string) => {
 	await settle()
 }
 
-test("every group, A to Z, under the search row with Filter, the sort chip and + Add limit at its end", async () => {
+test("every group, by holder, under the search row with Filter, the sort and group chips and + Add limit at its end", async () => {
 	await setup()
-	expect(groups()).toEqual(["g3", "g1", "g2"])
+	expect([...document.querySelectorAll(".lsec")].map((el) => el.getAttribute("data-section"))).toEqual([
+		"KC",
+		"NT",
+		"RI",
+	])
+	expect(groups()).toEqual(["g1", "g2", "g3"])
 	expect($<HTMLInputElement>(".tx-search input")?.placeholder).toBe("Search limits")
 	const row = [...($(".tx-ctl")?.children ?? [])].map((el) => el.getAttribute("data-action") ?? el.tagName)
 	expect(row).toEqual(["LABEL", "filter", "add-limit"])
 	expect($('[data-action="add-limit"]')?.getAttribute("data-variant")).toBe("quiet")
 	expect(text($('[data-action="add-limit"]'))).toBe("Add limit")
 	expect(text($('[data-action="sort"]'))).toContain("A to Z")
-	expect($('[data-action="group"]')).toBeNull()
+	expect(text($('[data-action="group"]'))).toContain("Group: Account holder")
+})
+
+test("by=status sections by over limit, getting full and room to spend; by=none is one list (DD-255)", async () => {
+	await setup("/cards/limits?by=status")
+	expect(text($('[data-action="group"]'))).toContain("Group: Status")
+	expect([...document.querySelectorAll(".lsec")].map((el) => el.getAttribute("data-section"))).toEqual(["within"])
+	await setup("/cards/limits?by=none")
+	expect(document.querySelectorAll(".lsec h2")).toHaveLength(0)
+	expect(groups()).toEqual(["g3", "g1", "g2"])
 })
 
 test("the address's q, f.owners, sort and dir shape the list", async () => {
 	await setup("/cards/limits?q=titan")
 	expect(groups()).toEqual(["g1"])
-	await setup("/cards/limits?f.owners=NT&f.owners=RI")
+	await setup("/cards/limits?f.owners=NT&f.owners=RI&by=none")
 	expect(groups()).toEqual(["g3", "g2"])
 	expect([...document.querySelectorAll("[data-chip]")].map((el) => el.getAttribute("data-chip"))).toEqual([
 		"owner:NT",
 		"owner:RI",
 	])
-	await setup("/cards/limits?sort=room")
+	await setup("/cards/limits?sort=room&by=none")
 	expect(groups()).toEqual(["g1", "g3", "g2"])
 	expect(text($('[data-action="sort"]'))).toContain("Most room")
 })
@@ -126,9 +140,9 @@ test("searching rewrites the address in place, keeping the open group", async ()
 })
 
 test("a chip clears its filter from the address", async () => {
-	const { history } = await setup("/cards/limits?f.owners=NT&sort=used")
+	const { history } = await setup("/cards/limits?f.owners=NT&sort=used&by=none")
 	await press('[data-chip="owner:NT"]')
-	expect(history.now()).toBe("/cards/limits?sort=used")
+	expect(history.now()).toBe("/cards/limits?sort=used&by=none")
 	// None used yet, so the tie falls back to A to Z.
 	expect(groups()).toEqual(["g3", "g1", "g2"])
 })
@@ -144,13 +158,13 @@ test("nothing matches says so; no group at all says how to add one", async () =>
 
 test("a group opens in its panel, pushing ?limit=, marked in the list; Back closes it", async () => {
 	const { history } = await setup("/cards/limits?sort=room")
-	await press('.gpanel[data-group="g2"]')
+	await press('.ltile[data-group="g2"]')
 	expect(history.now()).toBe("/cards/limits?sort=room&limit=g2")
 	expect(history.size()).toBe(2)
 	expect(text($(".detail-panel__head h2"))).toBe("SCB")
 	expect($(".panel-layout")?.hasAttribute("data-panel")).toBe(true)
-	expect($('.gpanel[data-group="g2"]')?.getAttribute("aria-current")).toBe("true")
-	await press('.gpanel[data-group="g1"]')
+	expect($('.ltile[data-group="g2"]')?.getAttribute("aria-current")).toBe("true")
+	await press('.ltile[data-group="g1"]')
 	expect(history.now()).toBe("/cards/limits?sort=room&limit=g1")
 	expect(history.size()).toBe(2)
 	history.userBack()
@@ -200,7 +214,7 @@ test("a pasted ?card= opens the card's panel on Limits", async () => {
 
 test("Back and Forward re-read the list's settings", async () => {
 	const { history } = await setup("/cards/limits?q=kb")
-	await press('.gpanel[data-group="g1"]')
+	await press('.ltile[data-group="g1"]')
 	history.bar.replace("/cards/limits?q=scb&limit=g1")
 	history.userBack()
 	await settle()
@@ -215,4 +229,18 @@ test("follows a language switch", async () => {
 	setLocale("th")
 	await settle()
 	expect(text($('[data-action="add-limit"]'))).not.toBe("Add limit")
+})
+
+test("f.used keeps the groups in the bands picked, each band a chip that clears it (DD-256)", async () => {
+	const { history } = await setup("/cards/limits?f.used=0-20&f.used=over&by=none")
+	expect(groups()).toEqual(["g3", "g1", "g2"])
+	expect([...document.querySelectorAll("[data-chip]")].map((el) => el.getAttribute("data-chip"))).toEqual([
+		"used:0-20",
+		"used:over",
+	])
+	expect(text($('[data-chip="used:0-20"]'))).toContain("Under 20%")
+	expect(text($('[data-action="filter"]'))).toContain("2")
+	await press('[data-chip="used:0-20"]')
+	expect(history.now()).toBe("/cards/limits?f.used=over&by=none")
+	expect(groups()).toEqual([])
 })

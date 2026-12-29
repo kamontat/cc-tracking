@@ -27,7 +27,7 @@
 	import { isLocked } from "#lib/domain/saved-list"
 	import { entryAmount, entryDate, type TxEntry } from "#lib/domain/transactions"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardLine, groupColor } from "#lib/ui/card-label"
+	import { cardLine, groupColor, groupPattern } from "#lib/ui/card-label"
 	import { entryId, paymentDrawer, planId, purchaseDrawer, shownGroups } from "#lib/ui/ledger-drawer"
 	import { listPanelAddress } from "#lib/ui/list-address"
 	import { OpenRows } from "#lib/ui/open-row.svelte"
@@ -229,7 +229,12 @@
 		say={drawer.say}>
 		{#snippet lead()}
 			{#if entry.card}
-				<span class="mini" data-g={groupColor(entry.card, limitGroups) ?? undefined}>{entry.card.last4}</span>
+				<span
+					class="mini"
+					data-g={groupColor(entry.card, limitGroups) ?? undefined}
+					data-p={groupPattern(entry.card, limitGroups)}
+					>{entry.card.last4}</span
+				>
 			{:else}
 				<span class="mini" aria-hidden="true"></span>
 			{/if}

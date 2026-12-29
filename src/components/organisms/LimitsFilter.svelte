@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { LimitsSort, LimitsView } from "#lib/domain/limits-view"
+	import type { LimitsGroup, LimitsSort, LimitsUsed, LimitsView } from "#lib/domain/limits-view"
 	import type { SortDir } from "#lib/domain/sort"
 	import type { OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
@@ -10,15 +10,17 @@
 	import FilterChips from "#components/molecules/FilterChips.svelte"
 	import SortChoices from "#components/molecules/SortChoices.svelte"
 	import FilterSheet from "#components/organisms/FilterSheet.svelte"
-	import { DEFAULT_LIMITS_VIEW, LIMITS_DIRS, LIMITS_SORTS } from "#lib/domain/limits-view"
+	import { DEFAULT_LIMITS_VIEW, LIMITS_DIRS, LIMITS_GROUPS, LIMITS_SORTS, LIMITS_USED } from "#lib/domain/limits-view"
 	import { DEFAULT_OWNERS, sortOwners } from "#lib/domain/owner"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
+	import { groupingLabel } from "#lib/ui/group-label"
 	import { toggled } from "#lib/ui/toggle"
 
 	/**
-	 * The Limits tab's filter sheet (RD-22), drawn like Cards': *Account holder* on its Filter tab
-	 * and *Sort by* (name, room, used, with which way, `SortChoices`) on its Sort tab, under the
-	 * heading *Filter limits*, then *Clear all* (which keeps the search) and *Show N limits*. It
+	 * The Limits tab's filter sheet (RD-22), drawn like Cards': *Account holder* and *Share used*
+	 * (bands, DD-256) on its Filter tab
+	 * and *Sort by* (name, room, used, with which way, `SortChoices`) on its Sort tab and *Group by* (account holder, status,
+	 * none, DD-255) on its Group tab, under the heading *Filter limits*, then *Clear all* (which keeps the search) and *Show N limits*. It
 	 * edits a draft of `view`, counted live by `count`; only the apply button hands it back, once
 	 * the sheet has slid away (`onapply`). Close, Escape and the backdrop call `onclose`.
 	 */
@@ -53,6 +55,16 @@
 		return t(shown === 1 ? "limits.filter.show.one" : "limits.filter.show.many", { count: shown })
 	})
 
+	const usedOptions = $derived.by(() => {
+		void lang
+		return LIMITS_USED.map((value) => ({ value, label: t(`limits.used.${value}`) }))
+	})
+
+	const groupOptions = $derived.by(() => {
+		void lang
+		return LIMITS_GROUPS.map((value) => ({ value, label: groupingLabel(value) }))
+	})
+
 	const set = (patch: Partial<LimitsView>) => {
 		draft = { ...draft, ...patch }
 	}
@@ -81,6 +93,12 @@
 			options={ownerOptions}
 			selected={draft.owners}
 			ontoggle={(owner: string) => set({ owners: toggled(draft.owners, owner) })} />
+		<FilterChips
+			legend={tr("limits.filter.used")}
+			name="used"
+			options={usedOptions}
+			selected={draft.used}
+			ontoggle={(band: string) => set({ used: toggled(draft.used, band as LimitsUsed) })} />
 	{/snippet}
 	{#snippet sortPart()}
 		<SortChoices
@@ -90,5 +108,13 @@
 			field={draft.sort}
 			dir={draft.dir}
 			onchange={(pick: { field: LimitsSort; dir: SortDir }) => set({ sort: pick.field, dir: pick.dir })} />
+	{/snippet}
+	{#snippet groupPart()}
+		<FilterChips
+			legend={tr("filter.group")}
+			name="by"
+			options={groupOptions}
+			selected={[draft.by]}
+			ontoggle={(value: string) => set({ by: value as LimitsGroup })} />
 	{/snippet}
 </FilterSheet>

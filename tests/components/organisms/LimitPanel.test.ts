@@ -1,5 +1,6 @@
 import type { Card, LimitGroup } from "#lib/domain/types"
 
+import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, describe, expect, test } from "vitest"
 
@@ -141,6 +142,15 @@ test("the head names the group, its holder and its cards, in its colour, with Ed
 	expect(detail()).toBe("RI · 3 cards")
 	expect($(".detail-panel__head .mini")?.getAttribute("data-g")).toBe("teal")
 	expect(text($('.detail-panel__head [data-action="edit"]'))).toBe("Edit")
+})
+
+test("the head's chip wears the group's pattern (DD-254)", async () => {
+	const repo = await stocked()
+	await repo.saveLimitGroup({ ...POOL, pattern: "checks" })
+	await show(repo)
+	expect($(".detail-panel__head .mini")?.getAttribute("data-p")).toBe("checks")
+	const css = await readFile("src/components/organisms/LimitPanel.svelte", "utf8")
+	expect(css).toMatch(/\.limit-chip\[data-p\]\s*\{[^}]*background-image:\s*var\(--g-pattern\)/)
 })
 
 test("the body shows the room, what is used of the limit, and the bar", async () => {

@@ -1010,9 +1010,85 @@ a:any-link:hover {
 	--g-soft: var(--cc-group-slate-soft);
 }
 
+/*
+ * A limit group's pattern (DD-254), drawn in its colour's ink at the strength the element asks
+ * for (`--g-strength`, none by default): `--g-pattern` is the image and `--g-pattern-size` its
+ * repeat. Plain draws nothing. An element shows it with `background-image` and
+ * `background-size`, so its ground colour stays its own.
+ */
+[data-p] {
+	--g-ink: color-mix(in oklab, var(--g-fg) var(--g-strength, 0%), transparent);
+	--g-pattern: none;
+	--g-pattern-size: auto;
+}
+
+[data-p="stripes"] {
+	--g-pattern: repeating-linear-gradient(
+		45deg,
+		var(--g-ink) 0 var(--cc-pattern-stripe),
+		transparent var(--cc-pattern-stripe) var(--cc-pattern-cell)
+	);
+}
+
+[data-p="dots"] {
+	--g-pattern: radial-gradient(
+		circle,
+		var(--g-ink) var(--cc-pattern-dot),
+		transparent calc(var(--cc-pattern-dot) * 1.2)
+	);
+	--g-pattern-size: var(--cc-pattern-cell) var(--cc-pattern-cell);
+}
+
+[data-p="grid"] {
+	--g-pattern:
+		linear-gradient(var(--g-ink) var(--cc-border-width), transparent var(--cc-border-width)),
+		linear-gradient(90deg, var(--g-ink) var(--cc-border-width), transparent var(--cc-border-width));
+	--g-pattern-size: var(--cc-pattern-cell) var(--cc-pattern-cell);
+}
+
+[data-p="cross"] {
+	--g-pattern:
+		repeating-linear-gradient(
+			45deg,
+			var(--g-ink) 0 var(--cc-border-width),
+			transparent var(--cc-border-width) var(--cc-pattern-cell)
+		),
+		repeating-linear-gradient(
+			-45deg,
+			var(--g-ink) 0 var(--cc-border-width),
+			transparent var(--cc-border-width) var(--cc-pattern-cell)
+		);
+}
+
+[data-p="checks"] {
+	--g-pattern: conic-gradient(var(--g-ink) 25%, transparent 0 50%, var(--g-ink) 0 75%, transparent 0);
+	--g-pattern-size: var(--cc-pattern-check) var(--cc-pattern-check);
+}
+
+/* A group's mark: its colour and pattern in a small rounded square, with no text on it. */
+.gmark {
+	--g-strength: var(--cc-pattern-mark);
+	display: inline-block;
+	flex: none;
+	inline-size: var(--cc-icon-size);
+	block-size: var(--cc-icon-size);
+	background-color: var(--g-bg, var(--cc-surface-sunken));
+	background-image: var(--g-pattern, none);
+	background-size: var(--g-pattern-size, auto);
+	border: var(--cc-border-width) solid color-mix(in oklab, var(--g-fg, var(--cc-text-muted)) 35%, transparent);
+	border-radius: var(--cc-radius-xs);
+}
+
 .mini[data-g] {
 	color: var(--g-fg);
 	background: var(--g-bg);
+}
+
+/* A chip's group pattern (DD-254), faint over its colour so the digits still read. */
+.mini[data-p] {
+	--g-strength: var(--cc-pattern-fill);
+	background-image: var(--g-pattern);
+	background-size: var(--g-pattern-size);
 }
 
 /* A card chip names the card in the line form, and its short form on a phone (UI-14). */

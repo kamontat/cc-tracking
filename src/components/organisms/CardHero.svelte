@@ -15,7 +15,7 @@
 	import { openPeriod } from "#lib/domain/statement"
 	import { nameOfLocation } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { groupColor } from "#lib/ui/card-label"
+	import { groupColor, groupPattern } from "#lib/ui/card-label"
 
 	/**
 	 * The top of a card's page (prototype `vCard`): the hero on the group's pastel -- the group and
@@ -112,7 +112,7 @@
 {#if card}
 	<div class="card-hero">
 		{#if hero}
-			<section class="hero" data-g={tone ?? undefined}>
+			<section class="hero" data-g={tone ?? undefined} data-p={card ? groupPattern(card, groups) : undefined}>
 				<span class="who">{hero.who}</span>
 				<div class="figure">
 					<span class="big" data-numeric>{hero.big}</span>
@@ -173,6 +173,13 @@
 		color: var(--g-fg);
 		background: var(--g-bg);
 		border-color: transparent;
+	}
+
+	/* Its group's pattern (DD-254), faint over the colour so the figures still read. */
+	.hero[data-p] {
+		--g-strength: var(--cc-pattern-fill);
+		background-image: var(--g-pattern);
+		background-size: var(--g-pattern-size);
 	}
 
 	.who,

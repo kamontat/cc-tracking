@@ -79,6 +79,8 @@ export type CardFilter = {
  * balance, its status and its annual fee (any of each).
  */
 export type CardsFilter = CardFilter & {
+	/** Limit groups' ids (DD-257): a card in any of them; none is every group. */
+	groups: string[]
 	usage: CardsUsage[]
 	states: CardsState[]
 	status: CardsStatus[]
@@ -99,6 +101,7 @@ export const DEFAULT_CARDS_VIEW: CardsView = {
 	q: "",
 	locations: [],
 	owners: [],
+	groups: [],
 	usage: [],
 	states: [],
 	status: [],
@@ -349,6 +352,7 @@ export function cardsResults(
 	// A card in no stored group is invalid data (RD-27): left out, like one kept at no stored place.
 	const matches = filterCards(cards, (c) => c, groups, view).filter((c) => {
 		const ledger = ledgers.get(c.id)
+		if (view.groups.length > 0 && !view.groups.includes(c.limitGroupId ?? "")) return false
 		if (view.status.includes("ready") && (c.archived || !canPurchase(c, locations))) return false
 		if (view.usage.length > 0 && !usagesOf(ledger).some((usage) => view.usage.includes(usage))) return false
 		if (view.fee.length > 0 && !view.fee.includes(cardFee(c, ledger, today))) return false
@@ -369,23 +373,32 @@ export type GroupPanel = {
 	limit: number
 	usedPct: number
 	cardIds: string[]
+	/** Its cards by id, each with its own use of the limit (`cardUse`, DD-255). */
+	cards: { card: Card; used: number }[]
 	full: boolean
 }
 
-/** One panel per group, A to Z by name (`byGroupName`), with its cards' ids (archived included) by id. */
-export function groupPanels(groups: LimitGroup[], cards: Card[], rooms: CardsRooms): GroupPanel[] {
+/**
+ * One panel per group, A to Z by name (`byGroupName`), with its cards (archived included) by id,
+ * each with its use from `uses` (`cardUse`; none counts as 0).
+ */
+export function groupPanels(
+	groups: LimitGroup[],
+	cards: Card[],
+	rooms: CardsRooms,
+	uses: ReadonlyMap<string, number> = new Map(),
+): GroupPanel[] {
 	return [...groups].sort(byGroupName).map((group) => {
 		const r = rooms.get(group.id)
 		const pct = r ? usedPct(r) : 0
+		const members = cards.filter((c) => c.limitGroupId === group.id).sort(byId)
 		return {
 			group,
 			room: r ? r.room : group.limit,
 			limit: group.limit,
 			usedPct: pct,
-			cardIds: cards
-				.filter((c) => c.limitGroupId === group.id)
-				.map((c) => c.id)
-				.sort(),
+			cardIds: members.map((c) => c.id),
+			cards: members.map((card) => ({ card, used: uses.get(card.id) ?? 0 })),
 			full: pct >= 80,
 		}
 	})

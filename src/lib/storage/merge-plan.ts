@@ -4,7 +4,7 @@ import type { Repository, WriteOptions } from "#lib/storage/repository"
 import type { Backup } from "#lib/storage/transfer-backup"
 
 import { inScope } from "#lib/domain/data-scope"
-import { toGroupColor } from "#lib/domain/group-color"
+import { toGroupColor, toGroupPattern } from "#lib/domain/group-color"
 import { isBuiltInLocation } from "#lib/domain/locations"
 import { canDeleteOwner } from "#lib/domain/owner"
 import { ownerCardId, RECORD_KINDS, type RecordOf, recordKey } from "#lib/domain/record-key"
@@ -139,13 +139,18 @@ const tombstonesOf = (tombstones: Tombstone[], kind: RecordKind): Map<string, st
 	return times
 }
 
-/** A file's group takes the colour stored here when its own is not a valid one. */
+/**
+ * A file's group takes the colour and the pattern stored here when its own is not a valid one; a
+ * file written before patterns has none, so it keeps the pattern picked here (DD-254).
+ */
 function withColour(kind: RecordKind, there: AnyRecord, here: AnyRecord | undefined): AnyRecord {
 	if (kind !== "limitGroup") return there
 	const group = there as RecordOf["limitGroup"]
-	const color = toGroupColor(group.color) ?? (here as RecordOf["limitGroup"] | undefined)?.color
-	const { color: _, ...rest } = group
-	return color ? { ...rest, color } : rest
+	const mine = here as RecordOf["limitGroup"] | undefined
+	const color = toGroupColor(group.color) ?? mine?.color
+	const pattern = toGroupPattern(group.pattern) ?? mine?.pattern
+	const { color: _, pattern: __, ...rest } = group
+	return { ...rest, ...(color ? { color } : {}), ...(pattern ? { pattern } : {}) }
 }
 
 /** Each kind's outcomes before references are checked. */

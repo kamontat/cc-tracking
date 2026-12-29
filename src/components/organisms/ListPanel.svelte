@@ -27,7 +27,7 @@
 	import { creditShift, listPurchasesOf } from "#lib/domain/saved-list"
 	import { messageOf } from "#lib/i18n/error"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardName, groupColor } from "#lib/ui/card-label"
+	import { cardName, groupColor, groupPattern } from "#lib/ui/card-label"
 	import { NEW_LIST } from "#lib/ui/list-address"
 	import { browserShare, imageName, shareTable, shareText } from "#lib/ui/list-share"
 	import { loadMoneyData } from "#lib/ui/money-data"
@@ -530,6 +530,7 @@
 				cardId: line.cardId,
 				last4: card?.last4,
 				color: groupColor(card, money.groups) ?? undefined,
+				pattern: groupPattern(card, money.groups),
 				card,
 				shop: shopOf(card, line.shopId),
 				note: line.note,
@@ -682,7 +683,7 @@
 								{#if line.last4 === undefined}
 									<span class="mini" aria-hidden="true"></span>
 								{:else}
-									<span class="mini" data-g={line.color}>{line.last4}</span>
+									<span class="mini" data-g={line.color} data-p={line.pattern}>{line.last4}</span>
 								{/if}
 							{/snippet}
 							{#if developer}

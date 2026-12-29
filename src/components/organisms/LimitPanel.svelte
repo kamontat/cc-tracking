@@ -14,13 +14,13 @@
 	import GroupForm from "#components/organisms/GroupForm.svelte"
 	import { groupPanels } from "#lib/domain/cards-view"
 	import { today } from "#lib/domain/date"
-	import { toGroupColor } from "#lib/domain/group-color"
+	import { patternOf, toGroupColor } from "#lib/domain/group-color"
 	import { formatAmount } from "#lib/domain/money"
 	import { ownerName, ownerOf } from "#lib/domain/owner"
 	import { groupRoom } from "#lib/domain/room"
 	import { groupUsage } from "#lib/domain/usage"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardLine, groupColor } from "#lib/ui/card-label"
+	import { cardLine, groupColor, groupPattern } from "#lib/ui/card-label"
 	import { experiments } from "#lib/ui/experiments.svelte"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
@@ -300,7 +300,11 @@
 
 {#snippet lead()}
 	{#if group}
-		<span class="mini limit-chip" data-g={toGroupColor(group.color) ?? undefined} aria-hidden="true"></span>
+		<span
+			class="mini limit-chip"
+			data-g={toGroupColor(group.color) ?? undefined}
+			data-p={toGroupColor(group.color) ? patternOf(group) : undefined}
+			aria-hidden="true"></span>
 	{/if}
 {/snippet}
 
@@ -318,7 +322,10 @@
 {#snippet summary(money: MoneyData)}
 	<div class="limit-detail">
 		{#if figures}
-			<section class="limit-hero" data-g={toGroupColor(group?.color) ?? undefined}>
+			<section
+				class="limit-hero"
+				data-g={toGroupColor(group?.color) ?? undefined}
+				data-p={group && toGroupColor(group.color) && patternOf(group) !== "plain" ? patternOf(group) : undefined}>
 				<small>{tr("limits.panel.room")}</small>
 				<span class="limit-room" data-room data-numeric>{formatAmount(figures.room)}</span>
 				<span class="usage" data-level={level} aria-hidden="true">
@@ -352,7 +359,12 @@
 							class="set-row"
 							data-card={entry.id}
 							onclick={() => panel.deeper({ kind: "card", id: entry.id })}>
-							<span class="mini" data-g={groupColor(entry, money.groups) ?? undefined}>{entry.last4}</span>
+							<span
+								class="mini"
+								data-g={groupColor(entry, money.groups) ?? undefined}
+								data-p={groupPattern(entry, money.groups)}
+								>{entry.last4}</span
+							>
 							<span class="set-row__text">
 								<span>{cardLine(entry.id, entry, { short: true })}</span>
 								{#if entry.archived}
@@ -387,6 +399,13 @@
 		border: var(--cc-border-width) solid color-mix(in oklab, var(--g-fg) 35%, transparent);
 	}
 
+	/* Its pattern (DD-254), as strong as in the group's mark. */
+	.limit-chip[data-p] {
+		--g-strength: var(--cc-pattern-mark);
+		background-image: var(--g-pattern);
+		background-size: var(--g-pattern-size);
+	}
+
 	.limit-hero {
 		display: flex;
 		flex-direction: column;
@@ -400,6 +419,13 @@
 	.limit-hero[data-g] {
 		background: var(--g-soft);
 		border-color: color-mix(in oklab, var(--g-fg) 18%, transparent);
+	}
+
+	/* Its group's pattern (DD-254), faint over the pastel so the room still reads. */
+	.limit-hero[data-p] {
+		--g-strength: var(--cc-pattern-ground);
+		background-image: var(--g-pattern);
+		background-size: var(--g-pattern-size);
 	}
 
 	.limit-hero small {

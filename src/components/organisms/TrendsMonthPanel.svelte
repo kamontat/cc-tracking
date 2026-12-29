@@ -10,7 +10,7 @@
 	import { dayMonth, monthName, parseDate } from "#lib/domain/date"
 	import { formatAmount, MINUS } from "#lib/domain/money"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardLine, groupColor } from "#lib/ui/card-label"
+	import { cardLine, groupColor, groupPattern } from "#lib/ui/card-label"
 	import { rangeText } from "#lib/ui/glance"
 	import { trendsLedgerLink } from "#lib/ui/tx-query"
 
@@ -104,7 +104,12 @@
 								class="set-row"
 								data-card={line.card.id}
 								onclick={() => panel.deeper({ kind: "card", id: line.card.id })}>
-								<span class="mini" data-g={groupColor(line.card, groups) ?? undefined}>{line.card.last4}</span>
+								<span
+									class="mini"
+									data-g={groupColor(line.card, groups) ?? undefined}
+									data-p={groupPattern(line.card, groups)}
+									>{line.card.last4}</span
+								>
 								<span class="set-row__text">
 									<span>{cardLine(line.card.id, line.card, { short: true })}</span>
 									<small class="set-row__sub trend-month__moves">

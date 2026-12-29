@@ -22,7 +22,7 @@
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { cardUsage } from "#lib/domain/usage"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardName, groupColor } from "#lib/ui/card-label"
+	import { cardName, groupColor, groupPattern } from "#lib/ui/card-label"
 	import { tileTone } from "#lib/ui/card-tile"
 	import { FormCheck, type Problem, problemError, problemWarning } from "#lib/ui/form-check.svelte"
 	import { countWords } from "#lib/ui/list-share"
@@ -552,7 +552,9 @@
 </script>
 
 {#snippet chip(card: Card)}
-	<span class="mini" data-g={groupColor(card, groups) ?? undefined}>{card.last4}</span>
+	<span class="mini" data-g={groupColor(card, groups) ?? undefined} data-p={groupPattern(card, groups)}
+		>{card.last4}</span
+	>
 {/snippet}
 
 {#snippet note(card: Card, warning: AmountWarning, line: DraftLine, single: boolean)}

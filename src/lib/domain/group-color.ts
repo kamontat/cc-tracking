@@ -69,3 +69,62 @@ export function assignColors(groups: LimitGroup[], random: () => number = Math.r
 	})
 	return changed
 }
+
+/**
+ * The patterns a limit group can wear over its colour (DD-254), drawn in the colour's own ink.
+ * `plain` is the look before patterns, so a group stored without one reads as plain.
+ */
+export const GROUP_PATTERNS = ["plain", "stripes", "dots", "grid", "cross", "checks"] as const
+
+export type GroupPattern = (typeof GROUP_PATTERNS)[number]
+
+/** A group's colour and pattern together: the mark that tells it apart. */
+export type GroupMark = { color: GroupColor; pattern: GroupPattern }
+
+/** Narrows untrusted data to a `GroupPattern`, or `null` when it is not one. */
+export function toGroupPattern(value: unknown): GroupPattern | null {
+	const known: readonly string[] = GROUP_PATTERNS
+	return typeof value === "string" && known.includes(value) ? (value as GroupPattern) : null
+}
+
+/** A group's pattern; plain when it has none or a bad one. */
+export function patternOf(group: Pick<LimitGroup, "pattern">): GroupPattern {
+	return toGroupPattern(group.pattern) ?? "plain"
+}
+
+/**
+ * A mark for a new group (DD-254): random among the least used, ranked by how many groups in
+ * `groups` wear the pair, then the colour, then the pattern. So the first twelve groups each take
+ * a colour of their own, each in a drawn pattern, and the patterns spread over the colours. `avoid` is a mark to leave out, so *Random* never lands on the one
+ * already chosen. `random` is injectable so a test can pin the draw.
+ */
+export function pickMark(groups: LimitGroup[], random: () => number = Math.random, avoid?: GroupMark): GroupMark {
+	const pairs = new Map<string, number>()
+	const colors = new Map<string, number>()
+	const patterns = new Map<string, number>()
+	const bump = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1)
+	for (const group of groups) {
+		const color = toGroupColor(group.color)
+		if (!color) continue
+		const pattern = patternOf(group)
+		bump(pairs, `${color}:${pattern}`)
+		bump(colors, color)
+		bump(patterns, pattern)
+	}
+	const rank = (m: GroupMark) => [
+		pairs.get(`${m.color}:${m.pattern}`) ?? 0,
+		colors.get(m.color) ?? 0,
+		patterns.get(m.pattern) ?? 0,
+	]
+	const before = (a: number[], b: number[]) => {
+		for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return (a[i] ?? 0) - (b[i] ?? 0)
+		return 0
+	}
+	const all = GROUP_COLORS.flatMap((color) => GROUP_PATTERNS.map((pattern) => ({ color, pattern })))
+	const pool = avoid ? all.filter((m) => m.color !== avoid.color || m.pattern !== avoid.pattern) : all
+	const ranked = pool.map((m) => ({ m, r: rank(m) }))
+	const best = ranked.reduce((min, x) => (before(x.r, min) < 0 ? x.r : min), ranked[0]?.r ?? [])
+	const candidates = ranked.filter((x) => before(x.r, best) === 0).map((x) => x.m)
+	const index = Math.min(Math.floor(random() * candidates.length), candidates.length - 1)
+	return candidates[index] as GroupMark
+}

@@ -7,7 +7,16 @@
 	import FieldProblem from "#components/atoms/FieldProblem.svelte"
 	import SvgIcon from "#components/atoms/SvgIcon.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
-	import { GROUP_COLORS, type GroupColor, pickColor, toGroupColor } from "#lib/domain/group-color"
+	import {
+		GROUP_COLORS,
+		GROUP_PATTERNS,
+		type GroupColor,
+		type GroupMark,
+		type GroupPattern,
+		patternOf,
+		pickMark,
+		toGroupColor,
+	} from "#lib/domain/group-color"
 	import { amountOf, formatAmountInput } from "#lib/domain/money"
 	import { DEFAULT_OWNERS, type Owner, ownerOf, sortOwners } from "#lib/domain/owner"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
@@ -15,7 +24,7 @@
 
 	/**
 	 * The limit group form, in the limit panel (RD-24, `LimitPanel`): name, limit and account
-	 * holder (a segmented control), a colour, then *Save* (with `oncancel`, a quiet *Cancel* beside
+	 * holder (a segmented control), a colour and a pattern (DD-254), then *Save* (with `oncancel`, a quiet *Cancel* beside
 	 * it). An existing group no card uses also has *Delete group*, which swaps in place for *Delete
 	 * NAME?* with *Delete* and *Keep* (UI-09); focus follows the swap. *Save* calls `onsave` with the
 	 * group and *Delete* `ondelete`, both at once; the panel goes back once written. `error` says
@@ -26,7 +35,7 @@
 	interface Props {
 		/** The group to edit; null for a new one. */
 		group: LimitGroup | null
-		/** Every stored group; the sheet leaves its own out when judging which colours are free. */
+		/** Every stored group; the sheet leaves its own out when judging which marks are used. */
 		groups: LimitGroup[]
 		/** The stored owners, each a choice for the account holder, A to Z by name. */
 		owners?: readonly OwnerRecord[]
@@ -36,7 +45,7 @@
 		error: string
 		/** A save or delete is under way: the buttons wait and the sheet holds open. */
 		busy: boolean
-		/** The draw behind a random colour; tests inject it. */
+		/** The draw behind a random mark; tests inject it. */
 		random?: () => number
 		onsave: (group: LimitGroup) => void
 		ondelete: (group: LimitGroup) => void
@@ -63,6 +72,7 @@
 	const uid = $props.id()
 	const ownerLegend = `${uid}-owner`
 	const colorLegend = `${uid}-color`
+	const patternLegend = `${uid}-pattern`
 
 	/** The reader's language; reading it makes a translation follow a switch. */
 	let lang = $state(getLocale())
@@ -76,6 +86,7 @@
 	let limit = $state("")
 	let owner = $state<Owner | null>(null)
 	let color = $state<GroupColor>(GROUP_COLORS[0])
+	let pattern = $state<GroupPattern>("plain")
 	let asking = $state(false)
 	/** A field the form can name as wrong, top to bottom. */
 	type ErrorField = "name" | "limit" | "owner"
@@ -83,23 +94,19 @@
 	/** The id the fields were last filled from (`null` for a new group); unset before the first fill. */
 	let filledFor: string | null | undefined
 
+	/** The other groups: the ones whose marks count as used. */
+	const others = () => groups.filter((g) => g.id !== group?.id)
+
 	/**
-	 * A random colour none of the other groups wear. `avoid` is a colour to leave out too, so
-	 * Random never lands on the one already chosen; `pickColor` falls back to it only when
-	 * nothing else is free.
+	 * A random mark among the least used by the other groups (`pickMark`, DD-254). `avoid` is the
+	 * mark already chosen, so *Random* never lands on it.
 	 */
-	const freeColor = (avoid?: GroupColor): GroupColor => {
-		const id = group?.id
-		const others = groups.filter((g) => g.id !== id)
-		const picked = pickColor(others, random)
-		if (!avoid || picked !== avoid) return picked
-		// Drew the chosen colour: draw again with it counted as taken. When it was the only
-		// free colour that draw falls back to the whole palette, so keep the first draw then.
-		const used = new Set(others.map((g) => g.color))
-		const free = GROUP_COLORS.filter((c) => !used.has(c))
-		if (free.length < 2) return picked
-		return pickColor([...others, { color: avoid } as LimitGroup], random)
-	}
+	const freeMark = (avoid?: GroupMark): GroupMark => pickMark(others(), random, avoid)
+
+	/** The patterns another group already wears in the chosen colour, marked in the picker. */
+	const usedPatterns = $derived(
+		new Set(groups.filter((g) => g.id !== group?.id && toGroupColor(g.color) === color).map((g) => patternOf(g))),
+	)
 
 	/**
 	 * Fills the fields from the group only when the sheet turns to another group (by id), so a
@@ -113,7 +120,10 @@
 		name = next?.name ?? ""
 		limit = next ? formatAmountInput(next.limit) : ""
 		owner = next ? ownerOf(next) : null
-		color = toGroupColor(next?.color) ?? freeColor()
+		const stored = toGroupColor(next?.color)
+		const mark = stored ? { color: stored, pattern: patternOf(next ?? {}) } : freeMark()
+		color = mark.color
+		pattern = mark.pattern
 		asking = false
 		check.reset()
 	}
@@ -146,7 +156,7 @@
 			if (problem) found[field] = problem
 		}
 		if (!check.submit(found) || amount === null || !owner) return
-		onsave({ id: group?.id ?? crypto.randomUUID(), name: trimmed, limit: amount, owner, color })
+		onsave({ id: group?.id ?? crypto.randomUUID(), name: trimmed, limit: amount, owner, color, pattern })
 	}
 
 	/** What is wrong with one field, or null: run on that field as it changes, and on every field at *Save*. */
@@ -314,10 +324,44 @@
 				data-variant="quiet"
 				data-action="random-color"
 				onclick={() => {
-					color = freeColor(color)
+					const mark = freeMark({ color, pattern })
+					color = mark.color
+					pattern = mark.pattern
 				}}>
 				{tr("limits.color.random")}
 			</button>
+		</div>
+	</fieldset>
+	<fieldset>
+		<legend id={patternLegend}>{tr("limits.pattern")}</legend>
+		<!-- svelte-ignore a11y_interactive_supports_focus -- roving tabindex: the checked radio takes the tab stop, not the group -->
+		<div
+			class="patterns"
+			role="radiogroup"
+			aria-labelledby={patternLegend}
+			onkeydown={(event) =>
+				arrow(event, GROUP_PATTERNS, pattern, "data-pattern", (next) => {
+					pattern = next
+				})}>
+			{#each GROUP_PATTERNS as choice (choice)}
+				<!-- biome-ignore lint/a11y/useSemanticElements: pattern buttons, roving tabindex (WAI-ARIA radio group) -->
+				<button
+					type="button"
+					role="radio"
+					class="gmark"
+					data-pattern={choice}
+					data-g={color}
+					data-p={choice}
+					data-used={usedPatterns.has(choice) ? "" : undefined}
+					aria-label={usedPatterns.has(choice)
+						? tr("limits.pattern.used", { pattern: tr(`pattern.${choice}`) })
+						: tr(`pattern.${choice}`)}
+					aria-checked={pattern === choice ? "true" : "false"}
+					tabindex={tabStop(GROUP_PATTERNS, pattern, choice)}
+					onclick={() => {
+						pattern = choice
+					}}></button>
+			{/each}
 		</div>
 	</fieldset>
 	<div class="actions" data-twin={oncancel ? "" : undefined}>
@@ -467,10 +511,44 @@
 		border-radius: 50%;
 	}
 
+	.patterns {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: var(--cc-space-2);
+	}
+
+	/* A pattern option: the mark itself (app.css's `.gmark`), at the swatches' size. */
+	.patterns button[data-pattern] {
+		position: relative;
+		inline-size: calc(2 * var(--cc-space-4));
+		block-size: calc(2 * var(--cc-space-4));
+		padding: 0;
+		background-color: var(--g-bg);
+		background-image: var(--g-pattern);
+		background-size: var(--g-pattern-size);
+		border: var(--cc-border-width) solid color-mix(in oklab, var(--g-fg) 35%, transparent);
+		border-radius: var(--cc-radius-xs);
+	}
+
+	.patterns button[data-pattern][aria-checked="true"],
 	.swatches button[data-color][aria-checked="true"] {
 		box-shadow:
 			0 0 0 var(--cc-rule-width) var(--cc-surface),
 			0 0 0 calc(2 * var(--cc-rule-width)) var(--g-fg);
+	}
+
+	/* A pattern another group wears in this colour: a small dot at its corner. */
+	.patterns button[data-used]::after {
+		position: absolute;
+		inset-block-start: calc(-1 * var(--cc-space-1));
+		inset-inline-end: calc(-1 * var(--cc-space-1));
+		inline-size: var(--cc-space-2);
+		block-size: var(--cc-space-2);
+		content: "";
+		background: var(--cc-text-muted);
+		border: var(--cc-rule-width) solid var(--cc-surface);
+		border-radius: 50%;
 	}
 
 	.actions {
