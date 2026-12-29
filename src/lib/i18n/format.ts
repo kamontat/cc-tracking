@@ -2,6 +2,7 @@ import type { CycleRule, LocationRecord, PlainDate } from "#lib/domain/types"
 
 import { describeCycle } from "#lib/domain/cycle"
 import { daysBetween } from "#lib/domain/date"
+import { isBuiltInLocation } from "#lib/domain/locations"
 import { getLocale, t } from "#lib/i18n/index"
 
 /** The English names the three seeded locations ship with. */
@@ -17,15 +18,25 @@ const defaultNames = {
  * the stored name is shown as typed.
  */
 export function locationName(record: Pick<LocationRecord, "id" | "name">): string {
+	// The built-in place can't be renamed, so it always reads from the catalog.
+	if (isBuiltInLocation(record.id)) return t("location.unknown")
 	if (record.id in defaultNames && record.name === defaultNames[record.id as keyof typeof defaultNames])
 		return t(`location.${record.id as keyof typeof defaultNames}` as const)
 	return record.name
 }
 
-/** A new array of `records`, A to Z by shown name in the reader's language, then by id. */
+/**
+ * A new array of `records`, A to Z by shown name in the reader's language, then by id; the
+ * built-in Unknown place always last.
+ */
 export function sortLocations<T extends Pick<LocationRecord, "id" | "name">>(records: T[]): T[] {
 	const locale = getLocale()
-	return [...records].sort((a, b) => locationName(a).localeCompare(locationName(b), locale) || a.id.localeCompare(b.id))
+	return [...records].sort(
+		(a, b) =>
+			Number(isBuiltInLocation(a.id)) - Number(isBuiltInLocation(b.id)) ||
+			locationName(a).localeCompare(locationName(b), locale) ||
+			a.id.localeCompare(b.id),
+	)
 }
 
 /** The shown names of the locations that take purchases, A to Z in the reader's language. */

@@ -2,6 +2,7 @@ import type { Repository } from "#lib/storage/repository"
 
 import { messageOf } from "#lib/i18n/error"
 import { migrateGroupColors } from "#lib/storage/assign-group-colors"
+import { ensureUnknownLocation } from "#lib/storage/ensure-unknown-location"
 import { createRepository } from "#lib/storage/index"
 import { linkSavedLists } from "#lib/storage/link-saved-lists"
 import { migrateLocations } from "#lib/storage/migrate-locations"
@@ -41,6 +42,7 @@ export async function openRepository(options: StartupOptions = {}): Promise<Open
 	// turn it into an outage.
 	try {
 		await seedLocations(repo, storage)
+		await ensureUnknownLocation(repo)
 		await migrateLocations(repo, storage)
 	} catch (failure) {
 		console.error(failure)

@@ -21,6 +21,7 @@
 	import { today } from "#lib/domain/date"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { forceRefresh } from "#lib/offline/register"
+	import { ensureUnknownLocation } from "#lib/storage/ensure-unknown-location"
 	import { SEED_KEY, seedLocations } from "#lib/storage/seed-locations"
 	import { OWNERS_SEED_KEY, seedOwners } from "#lib/storage/seed-owners"
 	import { countRecords, exportBackup } from "#lib/storage/transfer-backup"
@@ -37,6 +38,7 @@
 	import { developerMode, setDeveloperMode } from "#lib/ui/developer-mode.svelte"
 	import { applyExperiments, EXPERIMENTS, experiments, setExperiment } from "#lib/ui/experiments.svelte"
 	import { createPageState } from "#lib/ui/page-state"
+	import { purgedMessage } from "#lib/ui/purge"
 	import { countsText } from "#lib/ui/record-counts"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
 	import { backupFilename, locationsSummary, ownersSummary, prepareBackupFile } from "#lib/ui/settings"
@@ -248,6 +250,7 @@
 			// marker goes first: an in-memory repository's clearAll leaves storage alone.
 			storage.removeItem(SEED_KEY)
 			await seedLocations(store, storage)
+			await ensureUnknownLocation(store)
 			// Likewise the starting owners, so a new limit group has someone to belong to.
 			storage.removeItem(OWNERS_SEED_KEY)
 			await seedOwners(store, storage)
@@ -271,10 +274,7 @@
 		void lang
 		if (resetDone) return t("reset.done")
 		if (!purged) return ""
-		return t(purged.count === 1 ? "purge.done.one" : "purge.done.many", {
-			count: purged.count,
-			age: t(`purge.span.${purged.age}`),
-		})
+		return purgedMessage(purged)
 	})
 
 	/** What *Delete all data* would delete, kind by kind, following a language switch. */

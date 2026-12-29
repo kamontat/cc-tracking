@@ -14,7 +14,7 @@ import type { MessageKey } from "#lib/i18n/catalog"
 import type { Repository } from "#lib/storage/repository"
 
 import { isCardId } from "#lib/domain/card"
-import { defaultLocations } from "#lib/domain/locations"
+import { defaultLocations, isBuiltInLocation } from "#lib/domain/locations"
 import { canDeleteOwner, DEFAULT_OWNERS } from "#lib/domain/owner"
 import { RECORD_KINDS } from "#lib/domain/record-key"
 import { adoptShopNames } from "#lib/domain/shop-ids"
@@ -456,7 +456,11 @@ export function parseAnyBackup(text: string): Backup {
  */
 export function onlySeededDefaults(records: LocationRecord[]): boolean {
 	const defaults = defaultLocations({ purchaseLocations: [] })
-	return records.every((record) => defaults.some((seed) => seed.id === record.id && seed.name === record.name))
+	// The built-in Unknown place is always stored, so it says nothing about the reader's use.
+	return records.every(
+		(record) =>
+			isBuiltInLocation(record.id) || defaults.some((seed) => seed.id === record.id && seed.name === record.name),
+	)
 }
 
 /**
@@ -504,7 +508,7 @@ export async function importBackup(repo: Repository, backup: Backup, options: Im
 		const kept = new Set(backup.locations.map((location) => location.id))
 		const cards = await repo.listCards()
 		for (const seed of stored) {
-			if (kept.has(seed.id)) continue
+			if (kept.has(seed.id) || isBuiltInLocation(seed.id)) continue
 			if (cards.some((card) => card.location === seed.id)) continue
 			await repo.deleteLocation(seed.id, { raw: true })
 		}

@@ -13,6 +13,7 @@ import {
 	samplePurchaseList,
 	sampleStatementDates,
 } from "#lib/storage/contract"
+import { ensureUnknownLocation } from "#lib/storage/ensure-unknown-location"
 import { InMemoryRepository } from "#lib/storage/repository"
 import { seedLocations } from "#lib/storage/seed-locations"
 import { seedOwners } from "#lib/storage/seed-owners"
@@ -205,6 +206,18 @@ describe("backup version 3", () => {
 		// A rename, or a place of the reader's own, is not a seed any more.
 		expect(onlySeededDefaults([bangkok, sampleLocation({ name: "Ao Nang" })])).toBe(false)
 		expect(onlySeededDefaults([bangkok, sampleLocation({ id: "chiang-mai" })])).toBe(false)
+		// The built-in Unknown place is always there, so it never makes a browser look used.
+		expect(onlySeededDefaults([bangkok, { id: "unknown", name: "Unknown", takesPurchases: false }])).toBe(true)
+	})
+
+	test("over only seeded defaults, the built-in Unknown place stays though the file lacks it", async () => {
+		const repo = new InMemoryRepository()
+		await seedLocations(repo, { getItem: () => null, setItem: () => {} })
+		await ensureUnknownLocation(repo)
+		await importBackup(repo, parseAnyBackup(v3({ locations: [sampleLocation({ name: "Ao Nang" })] })), {
+			overSeeded: true,
+		})
+		expect((await repo.listLocations()).map((r) => r.id)).toEqual(["krabi", "unknown"])
 	})
 
 	test("over only seeded defaults, the file's locations win and an unused default it lacks goes", async () => {

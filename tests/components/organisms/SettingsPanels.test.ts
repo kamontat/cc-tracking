@@ -306,9 +306,7 @@ test("the reset rows: clean old data, then delete all data", async () => {
 		[...root.querySelectorAll('[data-section="reset"] .set > .set-row')].map((found) => found.getAttribute("data-row")),
 	).toEqual(["purge", "delete-all"])
 	expect(row(root, "purge").textContent).toContain("Clean old data")
-	expect(row(root, "purge").textContent).toContain(
-		"Free space by removing old purchases, payments and lists on paid statements",
-	)
+	expect(row(root, "purge").textContent).toContain("Free space by removing old purchases, payments and purchase lists")
 	expect(row(root, "delete-all").textContent).toContain("Delete all data")
 })
 
@@ -355,6 +353,7 @@ test("confirming a reset deletes every record and setting, and says so", async (
 		{ id: "bangkok", name: "Bangkok", takesPurchases: false },
 		{ id: "krabi", name: "Krabi", takesPurchases: true },
 		{ id: "phichit", name: "Phichit", takesPurchases: false },
+		{ id: "unknown", name: "Unknown", takesPurchases: false },
 	])
 	expect(root.querySelector('[data-row="delete-all"]')).not.toBeNull()
 	expect(flat(row(root, "locations"))).toContain("3 places")
@@ -470,7 +469,7 @@ test("a reset keeps the reader's language", async () => {
 
 	expect(await repo.listCards()).toEqual([])
 	expect(localStorage.getItem("cc:lang")).toBe("th")
-	expect((await repo.listLocations()).map((record) => record.id)).toEqual(["bangkok", "krabi", "phichit"])
+	expect((await repo.listLocations()).map((record) => record.id)).toEqual(["bangkok", "krabi", "phichit", "unknown"])
 })
 
 test("a failed reset says so and keeps the data", async () => {
@@ -818,7 +817,7 @@ test("a purge reports what it deleted in the Reset panel, in the reader's langua
 	await exit()
 
 	expect(purgeSheet(root)).toBeNull()
-	expect(resetStatus(root)).toBe("Deleted 2 purchases older than 1 year.")
+	expect(resetStatus(root)).toBe("Deleted 2 purchases and 1 payment older than 1 year.")
 	expect((await repo.listPurchases("k1")).map((purchase) => purchase.id)).toEqual(["c"])
 	// The data panel counts again, too.
 	await openData(root)

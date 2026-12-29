@@ -320,6 +320,7 @@ test("into a new browser, the copy's renames and ticks replace the seeded starti
 		expect(stored).toEqual([
 			{ id: "krabi", name: "Ao Nang", takesPurchases: false },
 			{ id: "phichit", name: "Phichit", takesPurchases: true },
+			{ id: "unknown", name: "Unknown", takesPurchases: false },
 		])
 	})
 })
@@ -577,7 +578,8 @@ test("after a restore into a browser never seeded, the starting places are store
 		await sheet.click("paste-clipboard")
 
 		expect(sheet.restored).toHaveLength(1)
-		expect(await repo.listLocations()).toHaveLength(3)
+		// The three starting places and the built-in Unknown.
+		expect(await repo.listLocations()).toHaveLength(4)
 	})
 })
 

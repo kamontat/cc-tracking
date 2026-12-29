@@ -13,6 +13,7 @@
 	import ModalPanel from "#components/molecules/ModalPanel.svelte"
 	import RestorePreview from "#components/organisms/RestorePreview.svelte"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
+	import { ensureUnknownLocation } from "#lib/storage/ensure-unknown-location"
 	import { linkSavedLists } from "#lib/storage/link-saved-lists"
 	import { planMerge, snapshotOf } from "#lib/storage/merge-plan"
 	import { migrateLocations } from "#lib/storage/migrate-locations"
@@ -149,6 +150,7 @@
 	) => {
 		await write(repo, backup)
 		await seedLocations(repo, storage)
+		await ensureUnknownLocation(repo)
 		await migrateLocations(repo, storage)
 		await seedOwners(repo, storage)
 		await migrateOwners(repo)

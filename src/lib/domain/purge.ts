@@ -38,6 +38,88 @@ export type PurgePlan = {
 	frozenPeriods: { cardId: string; period: Period }[]
 }
 
+/** A plan that removes nothing. */
+export const EMPTY_PLAN: PurgePlan = Object.freeze({
+	purchaseIds: [],
+	paymentIds: [],
+	trimmed: [],
+	listIds: [],
+	frozenPeriods: [],
+}) as PurgePlan
+
+/** The two ways to clean (DD-252): keep every balance, or delete exactly the ticked kinds. */
+export type PurgeMode = "balanced" | "byType"
+
+/** What a *By type* clean can delete. */
+export type PurgeKind = "purchases" | "payments" | "lists"
+
+/**
+ * The part of a balanced plan the reader ticked: `pairs` the paid purchases with the payments
+ * that settled them (trimmed payments and frozen dates go with them), `lists` the saved lists.
+ */
+export function pickPlan(plan: PurgePlan, ticks: { pairs: boolean; lists: boolean }): PurgePlan {
+	return {
+		...(ticks.pairs ? plan : EMPTY_PLAN),
+		listIds: ticks.lists ? plan.listIds : [],
+	}
+}
+
+/**
+ * Plan a *By type* clean (DD-252): of each ticked kind, everything dated before `cutoff`. Every
+ * purchase, whatever its statement; only paid payments (a planned one has moved no money); only
+ * saved lists, as the balanced clean takes. Nothing is trimmed and no frozen date goes, so owed
+ * and credit may move: `balanceShifts` says by how much.
+ */
+export function planByType(
+	purchases: Purchase[],
+	payments: CardPayment[],
+	lists: PurchaseList[],
+	cutoff: PlainDate,
+	kinds: ReadonlySet<PurgeKind>,
+): PurgePlan {
+	const before = (date: PlainDate) => compareDates(date, cutoff) < 0
+	return {
+		purchaseIds: kinds.has("purchases") ? purchases.filter((p) => before(p.date)).map((p) => p.id) : [],
+		paymentIds: kinds.has("payments")
+			? payments.filter((p) => p.status === "paid" && before(p.date)).map((p) => ({ cardId: p.cardId, id: p.id }))
+			: [],
+		trimmed: [],
+		listIds: kinds.has("lists") ? lists.filter((l) => l.status === "saved" && before(l.date)).map((l) => l.id) : [],
+		frozenPeriods: [],
+	}
+}
+
+/** How a plan moves one card's owed and credit, in satang. */
+export type BalanceShift = {
+	cardId: string
+	owed: { before: number; after: number }
+	credit: { before: number; after: number }
+}
+
+/** Every card whose owed or credit `plan` would change, in `cards` order; none for a balanced plan. */
+export function balanceShifts(
+	cards: Card[],
+	purchases: Purchase[],
+	payments: CardPayment[],
+	frozen: StatementDates[],
+	plan: PurgePlan,
+	today: PlainDate,
+): BalanceShift[] {
+	const after = applyPart(plan, purchases, payments, frozen)
+	return cards.flatMap((card) => {
+		const was = cardLedger(card, purchases, payments, frozen, today)
+		const now = cardLedger(card, after.purchases, after.payments, after.frozen, today)
+		if (was.owed === now.owed && was.credit === now.credit) return []
+		return [
+			{
+				cardId: card.id,
+				owed: { before: was.owed, after: now.owed },
+				credit: { before: was.credit, after: now.credit },
+			},
+		]
+	})
+}
+
 type CardPart = Omit<PurgePlan, "listIds">
 
 const EMPTY_PART: CardPart = {

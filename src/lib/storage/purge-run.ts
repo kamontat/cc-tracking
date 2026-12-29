@@ -1,19 +1,30 @@
-import type { PlainDate } from "#lib/domain/types"
+import type { Card, CardPayment, PlainDate, Purchase, PurchaseList, StatementDates } from "#lib/domain/types"
 import type { Repository } from "#lib/storage/repository"
 
 import { compareDates } from "#lib/domain/date"
-import { type PurgeAge, type PurgePlan, planPurge, purgeCutoff } from "#lib/domain/purge"
+import {
+	type BalanceShift,
+	balanceShifts,
+	type PurgeAge,
+	type PurgeKind,
+	type PurgeMode,
+	type PurgePlan,
+	pickPlan,
+	planByType,
+	planPurge,
+	purgeCutoff,
+} from "#lib/domain/purge"
 
-/**
- * Plan what deleting old purchases would remove (RD-18). `older` counts every purchase dated
- * before `cutoff`, so a screen can say how many of them stay.
- */
-export async function previewPurge(
-	repo: Repository,
-	age: PurgeAge,
-	today: PlainDate,
-): Promise<{ plan: PurgePlan; older: number; cutoff: PlainDate }> {
-	const cutoff = purgeCutoff(age, today)
+/** Everything a clean plans from, read once so each choice in the sheet recounts at once. */
+export type PurgeData = {
+	cards: Card[]
+	purchases: Purchase[]
+	payments: CardPayment[]
+	frozen: StatementDates[]
+	lists: PurchaseList[]
+}
+
+export async function readPurgeData(repo: Repository): Promise<PurgeData> {
 	const cards = await repo.listCards()
 	const perCard = await Promise.all(
 		cards.map(async (card) => ({
@@ -22,17 +33,83 @@ export async function previewPurge(
 			frozen: await repo.listStatementDates(card.id),
 		})),
 	)
-	const purchases = perCard.flatMap((c) => c.purchases)
-	const plan = planPurge(
+	return {
 		cards,
-		purchases,
-		perCard.flatMap((c) => c.payments),
-		perCard.flatMap((c) => c.frozen),
-		await repo.listPurchaseLists(),
+		purchases: perCard.flatMap((c) => c.purchases),
+		payments: perCard.flatMap((c) => c.payments),
+		frozen: perCard.flatMap((c) => c.frozen),
+		lists: await repo.listPurchaseLists(),
+	}
+}
+
+/** What the sheet has picked (DD-252). */
+export type PurgeChoice = {
+	age: PurgeAge
+	mode: PurgeMode
+	/** *Keep balances*: the paid purchases with their payments, and the saved lists. */
+	pairs: boolean
+	lists: boolean
+	/** *By type*: the kinds ticked. */
+	kinds: ReadonlySet<PurgeKind>
+}
+
+export type PurgePreview = {
+	cutoff: PlainDate
+	plan: PurgePlan
+	/** Every purchase dated before the cutoff, so *Keep balances* can say how many stay. */
+	older: number
+	/** What each tick would take on its own, for the counts beside them. */
+	available: { purchases: number; payments: number; lists: number }
+	/** Cards whose owed or credit the plan moves; always none in *Keep balances*. */
+	shifts: BalanceShift[]
+}
+
+/** Plans a clean from what was read, for the sheet's current choice. */
+export function previewClean(data: PurgeData, choice: PurgeChoice, today: PlainDate): PurgePreview {
+	const cutoff = purgeCutoff(choice.age, today)
+	const older = data.purchases.filter((p) => compareDates(p.date, cutoff) < 0).length
+	if (choice.mode === "balanced") {
+		const full = planPurge(data.cards, data.purchases, data.payments, data.frozen, data.lists, cutoff, today)
+		return {
+			cutoff,
+			plan: pickPlan(full, { pairs: choice.pairs, lists: choice.lists }),
+			older,
+			available: { purchases: full.purchaseIds.length, payments: full.paymentIds.length, lists: full.listIds.length },
+			shifts: [],
+		}
+	}
+	const every = planByType(
+		data.purchases,
+		data.payments,
+		data.lists,
 		cutoff,
+		new Set(["purchases", "payments", "lists"]),
+	)
+	const plan = planByType(data.purchases, data.payments, data.lists, cutoff, choice.kinds)
+	return {
+		cutoff,
+		plan,
+		older,
+		available: { purchases: every.purchaseIds.length, payments: every.paymentIds.length, lists: every.listIds.length },
+		shifts: balanceShifts(data.cards, data.purchases, data.payments, data.frozen, plan, today),
+	}
+}
+
+/**
+ * Plan what deleting old purchases would remove, keeping balances (RD-18). `older` counts every
+ * purchase dated before `cutoff`, so a screen can say how many of them stay.
+ */
+export async function previewPurge(
+	repo: Repository,
+	age: PurgeAge,
+	today: PlainDate,
+): Promise<{ plan: PurgePlan; older: number; cutoff: PlainDate }> {
+	const data = await readPurgeData(repo)
+	const { plan, older, cutoff } = previewClean(
+		data,
+		{ age, mode: "balanced", pairs: true, lists: true, kinds: new Set() },
 		today,
 	)
-	const older = purchases.filter((p) => compareDates(p.date, cutoff) < 0).length
 	return { plan, older, cutoff }
 }
 

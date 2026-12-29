@@ -1,6 +1,7 @@
 import type { LocationRecord, OwnerRecord } from "#lib/domain/types"
 import type { Repository } from "#lib/storage/repository"
 
+import { isBuiltInLocation } from "#lib/domain/locations"
 import { sortOwners } from "#lib/domain/owner"
 import { purchasePlaces } from "#lib/i18n/format"
 import { t } from "#lib/i18n/index"
@@ -25,8 +26,12 @@ export async function prepareBackupFile(
 	}
 }
 
-/** The Locations row's muted line: how many places, and which of them take purchases. */
-export function locationsSummary(records: LocationRecord[]): string {
+/**
+ * The Locations row's muted line: how many places, and which of them take purchases. The
+ * built-in Unknown place is not counted: it is always there and never one the reader chose.
+ */
+export function locationsSummary(all: LocationRecord[]): string {
+	const records = all.filter((record) => !isBuiltInLocation(record.id))
 	const places = purchasePlaces(records)
 	const count =
 		records.length === 1

@@ -70,4 +70,8 @@ test("the locations summary counts the places and names those taking purchases, 
 		"3 places · Bangkok, Krabi, Phichit take purchases",
 	)
 	expect(locationsSummary([{ id: "x", name: "X", takesPurchases: false }])).toBe("1 place · none take purchases")
+	// The built-in Unknown place is not one of the reader's places.
+	expect(locationsSummary([...records, { id: "unknown", name: "Unknown", takesPurchases: false }])).toBe(
+		"3 places · Krabi takes purchases",
+	)
 })

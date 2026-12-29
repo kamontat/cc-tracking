@@ -11,6 +11,7 @@ import type {
 	Tombstone,
 } from "#lib/domain/types"
 
+import { isBuiltInLocation } from "#lib/domain/locations"
 import { canDeleteOwner } from "#lib/domain/owner"
 import { pairKey, recordKey } from "#lib/domain/record-key"
 import { type Settings, toSettings } from "#lib/domain/settings"
@@ -246,10 +247,12 @@ export class LocalStorageRepository implements Repository {
 	}
 
 	async saveLocation(location: LocationRecord, options?: WriteOptions): Promise<void> {
+		if (isBuiltInLocation(location.id) && !options?.raw) throw new MessageError("guard.locationBuiltIn")
 		this.put(locationKey(location.id), "location", recordKey("location", location), location, options)
 	}
 
 	async deleteLocation(id: string, options?: WriteOptions): Promise<void> {
+		if (isBuiltInLocation(id) && !options?.raw) throw new MessageError("guard.locationBuiltIn")
 		if ((await this.listCards()).some((card) => card.location === id)) {
 			throw new MessageError("guard.locationInUse")
 		}
