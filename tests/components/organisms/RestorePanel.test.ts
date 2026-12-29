@@ -695,7 +695,7 @@ test("after a restore, the starting owners are stored and every group names one"
 	})
 })
 
-test("after a restore, the panel stays busy until the page takes it away, so nothing writes twice", async () => {
+test("after a restore, the panel says what went in and goes back to its start for another", async () => {
 	const text = await oneCardBackup()
 	await withClipboard({ readText: async () => text }, async () => {
 		const { repo, storage } = await freshBrowser()
@@ -710,10 +710,11 @@ test("after a restore, the panel stays busy until the page takes it away, so not
 
 		expect(writes).toBe(1)
 		expect(sheet.restored).toHaveLength(1)
-		expect(sheet.action("paste-clipboard")?.hasAttribute("disabled")).toBe(true)
-		expect(sheet.action("paste-by-hand")?.hasAttribute("disabled")).toBe(true)
-		await sheet.click("paste-clipboard")
-		expect(writes).toBe(1)
+		expect(sheet.step()).toBe("start")
+		expect(sheet.root.querySelector('.data-foot [data-note="done"]')?.textContent?.trim()).toBe(
+			"Restored pasted text: 1 card, 1 purchase, 0 payments, 1 limit group, 0 lists.",
+		)
+		expect(sheet.action("paste-clipboard")?.hasAttribute("disabled")).toBe(false)
 	})
 })
 

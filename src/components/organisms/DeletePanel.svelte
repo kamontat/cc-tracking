@@ -21,6 +21,7 @@
 	import { applyPurge, type PurgeData, previewClean, readPurgeData } from "#lib/storage/purge-run"
 	import { resetAll } from "#lib/storage/reset-all"
 	import { beforeProblems, deleteCutoff, deleteRows, everythingRows, OLDER_THAN } from "#lib/ui/data-panels"
+	import { purgedMessage } from "#lib/ui/purge"
 
 	/**
 	 * *Delete data* (RD-18, DD-252, DD-253), in the detail panel beside Settings, as a filter
@@ -31,7 +32,8 @@
 	 * *Everything matching*). Then what goes, as Restore's table, and whose balance moves, card
 	 * by card, or that none does. The footer: *Reset* and *Delete N records…*, which asks a
 	 * second time in place. Everything resets the browser (`resetAll`); else the plan is written
-	 * (`applyPurge`). Either way `ondeleted` says what went.
+	 * (`applyPurge`). Either way the panel stays open, says what went in its banner and counts
+	 * again, and `ondeleted` lets the page read the store again.
 	 */
 	interface Props {
 		repo: Repository
@@ -39,7 +41,7 @@
 		storage?: Storage
 		/** The day the ages count back from. */
 		today: PlainDate
-		/** The records are gone; the page says so and takes the panel away. */
+		/** The records are gone; the page reads the store again. The panel says so itself and stays. */
 		ondeleted: (detail: PurgedDetail | { everything: true }) => void
 	}
 
@@ -62,8 +64,15 @@
 	let asking = $state(false)
 	/** Why the read or write failed, kept raw so a language switch re-translates it. */
 	let failure = $state.raw<unknown>(null)
-	/** A write is under way, or the panel is going: buttons wait. */
+	/** A write is under way: buttons wait. */
 	let busy = $state(false)
+	/** What the last delete took, for the banner; a change of choice takes it back. */
+	let deleted = $state<PurgedDetail | { everything: true } | null>(null)
+	const deletedText = $derived.by(() => {
+		void lang
+		if (!deleted) return ""
+		return "everything" in deleted ? t("reset.done") : purgedMessage(deleted)
+	})
 
 	const everything = $derived(kinds.includes("cards"))
 	const ticked = $derived(new Set(kinds.filter((kind): kind is PurgeKind => kind !== "cards")))
@@ -156,6 +165,7 @@
 	const changed = () => {
 		asking = false
 		failure = null
+		deleted = null
 	}
 
 	const toggleKind = (value: string) => {
@@ -176,7 +186,7 @@
 	}
 
 	const apply = async () => {
-		if (busy || count === 0) return
+		if (busy || count === 0 || (!everything && !preview)) return
 		if (!asking) {
 			asking = true
 			return
@@ -184,19 +194,26 @@
 		busy = true
 		failure = null
 		try {
+			let detail: PurgedDetail | { everything: true }
 			if (everything) {
 				await resetAll(repo, storage)
-				ondeleted({ everything: true })
-				return
-			}
-			if (!preview) return
-			await applyPurge(repo, preview.plan, preview.cutoff)
-			ondeleted({
-				before: shownCutoff,
-				purchases: preview.plan.purchaseIds.length,
-				payments: preview.plan.paymentIds.length,
-				lists: preview.plan.listIds.length,
-			})
+				detail = { everything: true }
+				kinds = [...START]
+			} else if (preview) {
+				await applyPurge(repo, preview.plan, preview.cutoff)
+				detail = {
+					before: shownCutoff,
+					purchases: preview.plan.purchaseIds.length,
+					payments: preview.plan.paymentIds.length,
+					lists: preview.plan.listIds.length,
+				}
+			} else return
+			// Counted again, so the panel offers what is there now; it stays open for another.
+			asking = false
+			await reread()
+			busy = false
+			deleted = detail
+			ondeleted(detail)
 		} catch (caught) {
 			// Some records may have gone before the failure: read again, so a retry offers what is
 			// there now, and only then let the buttons go.
@@ -252,7 +269,9 @@
 		{#if failure !== null}
 			<p role="alert" class="data-note" data-tone="bad">{failureText}</p>
 		{/if}
-		{#if data === null && failure === null}
+		{#if deleted}
+			<p class="data-note" data-tone="good" data-note="done">{deletedText}</p>
+		{:else if data === null && failure === null}
 			<p class="data-note">{tr("purge.counting")}</p>
 		{:else if preview && preview.shifts.length > 0}
 			<div class="data-note" data-tone="warn" data-note="shifts">

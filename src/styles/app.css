@@ -357,21 +357,6 @@ a:any-link:hover {
 	font-weight: 600;
 }
 
-/* The Data section's line after an export, a restore or a delete (DD-253). It stays in the DOM
-   so its live region is in place before the message arrives; it is only hidden while empty, so
-   it takes no gap in its section's column. */
-.import-status {
-	padding: var(--cc-space-2) var(--cc-space-3);
-	font-size: var(--cc-text-sm);
-	color: var(--cc-success);
-	background: var(--cc-surface-sunken);
-	border-radius: var(--cc-radius-sm);
-}
-
-.import-status:empty {
-	display: none;
-}
-
 /*
  * A page's buttons: the base (primary) button, `data-variant="quiet"` and `data-variant="danger"`,
  * the only three variants.

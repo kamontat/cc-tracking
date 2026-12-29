@@ -243,6 +243,7 @@ test("everything asks once more, then resets the browser and says so", async () 
 	expect(deleted).toEqual([])
 	await click('[data-action="apply"]')
 	expect(deleted).toEqual([{ everything: true }])
+	expect(find('.data-foot [data-note="done"]')?.textContent?.trim()).toBe("All data deleted.")
 	expect(await repo.listCards()).toEqual([])
 	expect((await repo.listLocations()).length).toBeGreaterThan(0)
 })
@@ -259,6 +260,11 @@ test("Delete N records asks in place, Keep takes it back, and a second press del
 	await click('[data-action="apply"]')
 	await click('[data-action="apply"]')
 	expect(deleted).toEqual([{ before: "2025-11-02", purchases: 2, payments: 1, lists: 1 }])
+	// The panel stays open, says what went, and counts again.
+	expect(find('.data-foot [data-note="done"]')?.textContent?.trim()).toBe(
+		"Deleted 2 purchases, 1 payment and 1 purchase list from before 02 Nov 2025.",
+	)
+	expect(apply(find).textContent?.trim()).toBe("Nothing to delete")
 	expect((await repo.listPurchases("kbank")).map((p) => p.id).sort()).toEqual(["c", "d"])
 })
 

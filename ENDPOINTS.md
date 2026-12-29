@@ -235,6 +235,6 @@ deletes the stored locations (only one no card is kept at) and ticks _Takes purc
 adds, renames and deletes the stored owners (only one no limit group or supplementary card names);
 `data` sums up what this browser holds, kind by kind, and the space it takes (read only);
 `export`, `restore` and `delete` pick kinds and a period and download or copy a copy, restore one
-(Merge or Replace) or delete records, then close. A restore's or delete's choices are not in the
+(Merge or Replace) or delete records, and stay open, saying what they did. A restore's or delete's choices are not in the
 address: reopening one starts fresh. Any other value opens nothing and the key is
 rewritten away. Every note that says where to tick a place links to `/settings?panel=locations`.

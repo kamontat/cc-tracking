@@ -41,13 +41,11 @@ const populated = async () => {
 
 const show = async (repo: InMemoryRepository) => {
 	const saved: [string, string][] = []
-	const done: unknown[] = []
 	mounted = mount(ExportPanel, {
 		target: document.body,
 		props: {
 			repo,
 			today: "2026-12-29",
-			ondone: (detail) => done.push(detail),
 			save: (filename: string, text: string) => saved.push([filename, text]),
 		},
 	})
@@ -56,7 +54,8 @@ const show = async (repo: InMemoryRepository) => {
 	return {
 		root,
 		saved,
-		done,
+		/** The banner's success line, when there is one. */
+		done: () => root.querySelector('.data-foot [data-note="done"]')?.textContent?.trim() ?? null,
 		click: async (selector: string) => {
 			const target = root.querySelector<HTMLElement>(selector)
 			if (!target) throw new Error(`no ${selector}`)
@@ -106,6 +105,7 @@ test("opens on every kind at any date, and the whole copy as a table", async () 
 
 test("cards only: untick the records, and the copy and its file say so", async () => {
 	const { root, click, saved, done } = await show(await populated())
+	expect(done()).toBeNull()
 	for (const kind of ["purchases", "payments", "lists"]) await click(`button[data-kind="${kind}"]`)
 	expect(chips(root, "kind")[0]).toEqual(["cards", "true", false])
 	expect(rows(root)).toEqual([["cards", "1"]])
@@ -121,7 +121,10 @@ test("cards only: untick the records, and the copy and its file say so", async (
 	const copy = JSON.parse(text)
 	expect(copy.scope).toEqual({ kinds: ["cards"] })
 	expect(copy.purchases).toEqual([])
-	expect(done).toEqual([{ file: filename }])
+	// The panel stays open and says so in its banner, until the filter changes.
+	expect(done()).toBe(`Downloaded ${filename}.`)
+	await click('button[data-kind="purchases"]')
+	expect(done()).toBeNull()
 })
 
 test("a record needs its card: ticking one ticks cards, and unticking cards unticks every record", async () => {
@@ -178,7 +181,7 @@ test("Copy writes the copy as compact JSON, where the browser can", async () => 
 		expect(written).toHaveLength(1)
 		expect(written[0]).not.toContain("\n")
 		expect(JSON.parse(written[0] ?? "{}").version).toBe(9)
-		expect(done).toEqual([{ copied: true }])
+		expect(done()).toBe("Copied the copy as text, to paste into another browser.")
 	} finally {
 		if (original) Object.defineProperty(navigator, "clipboard", original)
 		else delete (navigator as { clipboard?: unknown }).clipboard

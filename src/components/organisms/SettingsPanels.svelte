@@ -5,7 +5,6 @@
 	import type { Repository } from "#lib/storage/repository"
 	import type { AddressBar } from "#lib/ui/address-bar"
 	import type { PurgedDetail } from "#lib/ui/purge"
-	import type { RestoredDetail } from "#lib/ui/restore"
 	import type { Opened } from "#lib/ui/startup"
 
 	import { onMount, untrack } from "svelte"
@@ -35,8 +34,6 @@
 	import { developerMode, setDeveloperMode } from "#lib/ui/developer-mode.svelte"
 	import { applyExperiments, EXPERIMENTS, experiments, setExperiment } from "#lib/ui/experiments.svelte"
 	import { createPageState } from "#lib/ui/page-state"
-	import { purgedMessage } from "#lib/ui/purge"
-	import { countsText } from "#lib/ui/record-counts"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
 	import { locationsSummary, ownersSummary } from "#lib/ui/settings"
 	import { openRepository } from "#lib/ui/startup"
@@ -142,18 +139,6 @@
 	/** Bumped after every load, so the banner re-reads the page state's error. */
 	let painted = $state(0)
 
-	/**
-	 * What the last Export, Restore or Delete did, for the Data section's line; counts and names
-	 * rather than sentences, so the line follows a language switch.
-	 */
-	type Done =
-		| { kind: "exported"; file: string }
-		| { kind: "copied" }
-		| { kind: "restored"; detail: RestoredDetail }
-		| { kind: "deleted"; detail: PurgedDetail }
-		| { kind: "reset" }
-	let done = $state<Done | null>(null)
-
 	const countData = async (store: Repository) => {
 		data = summariseData(await exportBackup(store, new Date()), storedBytes(storage))
 	}
@@ -187,41 +172,19 @@
 	/** Turns Developer mode on or off (DD-224) for this visit only: nothing is stored (DD-229). */
 	const onDeveloper = () => setDeveloperMode(!developerMode.on)
 
-	/** A data panel did its work: say what in the Data section, close the panel, read the store again. */
-	const finished = (next: Done) => {
-		done = next
-		panel.close()
-		if (next.kind === "restored" || next.kind === "deleted" || next.kind === "reset") {
-			rewritten++
-			void page.load()
-		}
+	/**
+	 * A restore or delete rewrote the store: read it again for the rows, and bump `rewritten` so
+	 * an open editor reads it too. The data panel that did it stays open and says so itself.
+	 */
+	const reread = () => {
+		rewritten++
+		void page.load()
 	}
 
 	const onDeleted = (detail: PurgedDetail | { everything: true }) => {
-		if ("everything" in detail) {
-			setDeveloperMode(false)
-			finished({ kind: "reset" })
-		} else finished({ kind: "deleted", detail })
+		if ("everything" in detail) setDeveloperMode(false)
+		reread()
 	}
-
-	const doneMessage = $derived.by(() => {
-		void lang
-		if (!done) return ""
-		switch (done.kind) {
-			case "exported":
-				return t("export.downloaded", { file: done.file })
-			case "copied":
-				return t("export.copied")
-			case "restored":
-				return done.detail.file === undefined
-					? t("backup.importedText", { counts: countsText(done.detail) })
-					: t("backup.imported", { counts: countsText(done.detail), file: done.detail.file })
-			case "deleted":
-				return purgedMessage(done.detail)
-			default:
-				return t("reset.done")
-		}
-	})
 
 	const summary = $derived.by(() => {
 		void lang
@@ -341,7 +304,6 @@
 					</a>
 				</div>
 				<p class="set-note">{tr("settings.data.note")}</p>
-				<p class="import-status" role="status">{doneMessage}</p>
 			</section>
 			<section class="set-section" data-section="experiments">
 				<h2>{tr("settings.experiments.title")}</h2>
@@ -447,7 +409,8 @@
 			title={tr(PANEL_TITLES[current])}
 			detail={current === "data" ? tr("settings.data.storageSub") : undefined}
 			onclose={() => panel.close()}>
-			{#key `${current}:${rewritten}`}
+			<!-- A data panel keeps its own state across a rewrite it made; the editors read again. -->
+			{#key `${current}:${current === "export" || current === "restore" || current === "delete" ? 0 : rewritten}`}
 				{#if current === "data"}
 					<dl class="set">
 						{#each dataRows as fact (fact.row)}
@@ -466,17 +429,9 @@
 						{/each}
 					</dl>
 				{:else if current === "export" && repo}
-					<ExportPanel
-						{repo}
-						today={today()}
-						ondone={(detail) =>
-							finished("file" in detail ? { kind: "exported", file: detail.file } : { kind: "copied" })} />
+					<ExportPanel {repo} today={today()} />
 				{:else if current === "restore" && repo}
-					<RestorePanel
-						{repo}
-						{storage}
-						today={today()}
-						onrestored={(detail) => finished({ kind: "restored", detail })} />
+					<RestorePanel {repo} {storage} today={today()} onrestored={reread} />
 				{:else if current === "delete" && repo}
 					<DeletePanel {repo} {storage} today={today()} ondeleted={onDeleted} />
 				{:else if current === "locations"}

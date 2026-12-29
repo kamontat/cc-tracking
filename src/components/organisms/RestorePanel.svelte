@@ -38,6 +38,7 @@
 	} from "#lib/storage/transfer-backup"
 	import { PERIOD_PRESETS, periodProblems, periodScope } from "#lib/ui/data-panels"
 	import { FormCheck } from "#lib/ui/form-check.svelte"
+	import { countsText } from "#lib/ui/record-counts"
 	import {
 		canReadClipboard,
 		fetchBackupText,
@@ -62,7 +63,8 @@
 	 * that does (`RestorePreview`, recounted on each change), then *Reset* and the way's
 	 * button. Replace asks a second time. The filter reaches both ways: a record out of it is not
 	 * touched. After any write the starting locations and owners are seeded and every card is
-	 * pointed at a stored location, then `onrestored` runs. The text box and the link field are
+	 * pointed at a stored location; the panel stays open, says what went in, and goes back to its
+	 * start, and `onrestored` runs. The text box and the link field are
 	 * checked through `FormCheck` (UI-23).
 	 */
 	interface Props {
@@ -71,7 +73,7 @@
 		storage?: Storage
 		/** The day a period counts back from. */
 		today: PlainDate
-		/** The copy is in; the page says so and takes the panel away. */
+		/** The copy is in; the page reads the store again. The panel says so itself and stays. */
 		onrestored: (detail: RestoredDetail) => void
 	}
 
@@ -109,8 +111,15 @@
 	let asking = $state(false)
 	/** A read or write is under way: buttons wait. */
 	let busy = $state(false)
-	/** The copy is in: it stays busy until the page takes the panel away. */
-	let leaving = false
+	/** What the last restore wrote, for the banner; the panel goes back to its start for another. */
+	let restored = $state<RestoredDetail | null>(null)
+	const restoredText = $derived.by(() => {
+		void lang
+		if (!restored) return ""
+		return restored.file === undefined
+			? t("backup.importedText", { counts: countsText(restored) })
+			: t("backup.imported", { counts: countsText(restored), file: restored.file })
+	})
 
 	const uid = $props.id()
 	/** The step on screen, where its field's message is found to scroll to. */
@@ -212,21 +221,23 @@
 		if (busy) return
 		busy = true
 		failure = null
+		restored = null
 		try {
 			await work()
 		} catch (caught) {
 			failure = caught
 			asking = false
 		} finally {
-			if (!leaving) busy = false
+			busy = false
 		}
 	}
 
 	/**
 	 * Writes the copy, then makes sure every card has a stored location to point at (a copy can
-	 * bring cards without their records), then calls `onrestored` with what went in.
+	 * bring cards without their records), then says what went in, goes back to the start for
+	 * another copy, and calls `onrestored` so the page reads the store again.
 	 */
-	const finish = async (file: string | undefined, restored: Backup, write: (repo: Repository) => Promise<void>) => {
+	const finish = async (file: string | undefined, written: Backup, write: (repo: Repository) => Promise<void>) => {
 		await write(repo)
 		await seedLocations(repo, storage)
 		await ensureUnknownLocation(repo)
@@ -234,9 +245,15 @@
 		await seedOwners(repo, storage)
 		await migrateOwners(repo)
 		await linkSavedLists(repo)
-		const counts = backupCounts(restored)
-		leaving = true
-		onrestored(file === undefined ? counts : { file, ...counts })
+		const counts = backupCounts(written)
+		const detail: RestoredDetail = file === undefined ? counts : { file, ...counts }
+		pending = null
+		asking = false
+		text = ""
+		slide = undefined
+		step = clipboard ? "start" : "paste"
+		restored = detail
+		onrestored(detail)
 	}
 
 	/** Parses `text`, then restores it at once into an empty browser or asks first otherwise. */
@@ -290,6 +307,7 @@
 	/** Moves to `next`, sliding it in from the end, or from the start on `back`, leaving the last failure behind. */
 	const goTo = (next: RestoreStep, back = false) => {
 		failure = null
+		restored = null
 		check.reset()
 		slide = back ? "out" : "in"
 		step = next
@@ -533,10 +551,14 @@
 		</button>
 	</div>
 {/if}
-{#if step !== "question" && failure !== null}
+{#if step !== "question" && (failure !== null || restored)}
 	<div class="data-foot">
-		<div class="data-banner">
-			<p role="alert" class="data-note" data-tone="bad">{failureText}</p>
+		<div class="data-banner" role="status">
+			{#if failure !== null}
+				<p role="alert" class="data-note" data-tone="bad">{failureText}</p>
+			{:else}
+				<p class="data-note" data-tone="good" data-note="done">{restoredText}</p>
+			{/if}
 		</div>
 	</div>
 {/if}

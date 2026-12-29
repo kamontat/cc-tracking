@@ -26,14 +26,13 @@
 	 * (any date to start, or the last 3 months, the last year or custom days), then the copy as
 	 * Restore's table, a row per kind with its count, its size and its file name. The footer:
 	 * *Reset* (back to everything), *Copy* (compact JSON, where the browser can write the
-	 * clipboard) and *Download* (indented JSON). Either hands back what it did through `ondone`.
+	 * clipboard) and *Download* (indented JSON). Either says so in the panel's banner, which
+	 * stays open; any change of filter takes the message back.
 	 */
 	interface Props {
 		repo: Repository
 		/** The day a period counts back from. */
 		today: PlainDate
-		/** The copy is downloaded, or on the clipboard: the page says so and takes the panel away. */
-		ondone: (detail: { file: string } | { copied: true }) => void
 		/** Clicks the link that saves the file; tests pass one that records. */
 		save?: (filename: string, text: string) => void
 	}
@@ -49,7 +48,7 @@
 		setTimeout(() => URL.revokeObjectURL(url), 0)
 	}
 
-	const { repo, today, ondone, save = saveFile }: Props = $props()
+	const { repo, today, save = saveFile }: Props = $props()
 
 	/** The reader's language; reading it makes a translation follow a switch. */
 	let lang = $state(getLocale())
@@ -66,6 +65,13 @@
 	let full = $state.raw<Backup | null>(null)
 	let failure = $state.raw<unknown>(null)
 	let busy = $state(false)
+	/** What the last Download or Copy did, for the banner; a change of filter takes it back. */
+	let done = $state<{ file: string } | { copied: true } | null>(null)
+	const doneText = $derived.by(() => {
+		void lang
+		if (!done) return ""
+		return "file" in done ? t("export.downloaded", { file: done.file }) : t("export.copied")
+	})
 
 	/** Only offered where the browser exposes it: older Firefox and plain-http pages do not. */
 	const canCopy = typeof navigator !== "undefined" && typeof navigator.clipboard?.writeText === "function"
@@ -114,6 +120,7 @@
 		else kinds = withCards([...kinds, kind])
 		kinds = DATA_KINDS.filter((k) => kinds.includes(k))
 		failure = null
+		done = null
 	}
 
 	const reset = () => {
@@ -122,22 +129,25 @@
 		from = ""
 		to = ""
 		failure = null
+		done = null
 	}
 
 	const onDownload = () => {
 		if (!file) return
 		save(file.filename, file.text)
-		ondone({ file: file.filename })
+		failure = null
+		done = { file: file.filename }
 	}
 
 	const onCopy = async () => {
 		if (!copy || busy) return
 		busy = true
 		failure = null
+		done = null
 		try {
 			// Compact, unlike the file: pasted text is carried around, not read.
 			await navigator.clipboard.writeText(JSON.stringify(copy))
-			ondone({ copied: true })
+			done = { copied: true }
 		} catch (caught) {
 			failure = caught
 		} finally {
@@ -175,6 +185,7 @@
 				if (patch.value !== undefined) preset = patch.value as PeriodPreset
 				if (patch.from !== undefined) from = patch.from
 				if (patch.to !== undefined) to = patch.to
+				done = null
 			}} />
 	{/if}
 	{#if copy && file}
@@ -185,6 +196,8 @@
 	<div class="data-banner" role="status">
 		{#if failure !== null}
 			<p role="alert" class="data-note" data-tone="bad">{failureText}</p>
+		{:else if done}
+			<p class="data-note" data-tone="good" data-note="done">{doneText}</p>
 		{:else if kinds.length === 0}
 			<p class="data-note" data-note="pick">{tr("export.pick")}</p>
 		{:else if copy && file}

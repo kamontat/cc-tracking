@@ -62,7 +62,8 @@ const flat = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g
 
 const banner = (root: HTMLElement) => flat(root.querySelector(".error-banner p"))
 
-const importStatus = (root: HTMLElement) => flat(root.querySelector(".import-status"))
+/** The open data panel's success line, in its banner. */
+const importStatus = (root: HTMLElement) => flat(root.querySelector('.detail-panel .data-banner [data-note="done"]'))
 
 const row = (root: HTMLElement, name: string): HTMLElement => {
 	const found = root.querySelector<HTMLElement>(`.set-row[data-row="${name}"]`)
@@ -243,7 +244,7 @@ const inPanel = async (root: HTMLElement, selector: string) => {
 	await press(target)
 }
 
-test("a download from the Export panel closes it and names the file in the Data section", async () => {
+test("a download from the Export panel keeps it open and names the file in its banner", async () => {
 	const root = await show(await populated(new InMemoryRepository()))
 	const createObjectURL = URL.createObjectURL
 	URL.createObjectURL = () => "blob:copy"
@@ -253,9 +254,11 @@ test("a download from the Export panel closes it and names the file in the Data 
 	} finally {
 		URL.createObjectURL = createObjectURL
 	}
-	expect(root.querySelector(".detail-panel")).toBeNull()
+	expect(root.querySelector(".detail-panel")).not.toBeNull()
 	expect(importStatus(root)).toMatch(/^Downloaded cc-tracking-\d{4}-\d{2}-\d{2}\.json\.$/)
-	expect(root.querySelector(".import-status")?.getAttribute("role")).toBe("status")
+	expect(root.querySelector(".detail-panel .data-banner")?.getAttribute("role")).toBe("status")
+	// Nothing on the page itself says it.
+	expect(root.querySelector(".settings-grid [role=status]")).toBeNull()
 })
 
 test("a copy from the Export panel says it is on the clipboard", async () => {
@@ -291,7 +294,7 @@ test("deleting everything deletes every record and setting, seeds the starting p
 	expect(await repo.listLimitGroups()).toEqual([])
 	expect(await repo.getSettings()).toEqual({ purchaseLocations: ["krabi"] })
 	expect(importStatus(root)).toBe("All data deleted.")
-	expect(root.querySelector(".detail-panel")).toBeNull()
+	expect(root.querySelector(".detail-panel")).not.toBeNull()
 	expect(await repo.listLocations()).toEqual([
 		{ id: "bangkok", name: "Bangkok", takesPurchases: false },
 		{ id: "krabi", name: "Krabi", takesPurchases: true },
@@ -485,18 +488,17 @@ test("closing the restore panel forgets its steps", async () => {
 	})
 })
 
-test("a restored file is named and counted under the panel, in the reader's language", async () => {
+test("a restored file is named and counted in the restore panel, in the reader's language", async () => {
 	await withClipboard({ readText: async () => "" }, async () => {
 		const root = await show()
 		expect(row(root, "locations").textContent).toContain("0 places")
 
 		await chooseFile(root, await oneCardBackup(), "cc-tracking-2026-09-21.json")
 
-		expect(restorePanel(root)).toBeNull()
+		expect(restorePanel(root)).not.toBeNull()
 		expect(importStatus(root)).toBe(
 			"Restored cc-tracking-2026-09-21.json: 1 card, 1 purchase, 0 payments, 1 limit group, 0 lists.",
 		)
-		expect(root.querySelector(".import-status")?.getAttribute("role")).toBe("status")
 		// The page reads the locations again: the copy brought its records.
 		expect(row(root, "locations").textContent).toContain("3 places")
 
@@ -517,7 +519,7 @@ test("restoring from the clipboard over data here takes Restore, Paste from clip
 		await inRestore(root, "paste-clipboard")
 		await inRestore(root, "apply")
 
-		expect(restorePanel(root)).toBeNull()
+		expect(restorePanel(root)).not.toBeNull()
 		expect(banner(root)).toBe("")
 		expect(importStatus(root)).toBe("Restored pasted text: 1 card, 1 purchase, 0 payments, 1 limit group, 0 lists.")
 		// Merged: the purchase this browser held and the copy's own both stay.
@@ -689,31 +691,32 @@ test("the data panel counts again after a reset", async () => {
 	const root = await show(await fullyPopulated(new InMemoryRepository()))
 
 	await deleteEverything(root)
-	await openData(root)
+	// The delete panel stays open; the data panel takes its place.
+	await press(row(root, "data"))
 
 	expect(dataRow(root, "cards")).toBe("Cards | None yet | 0")
 	expect(dataRow(root, "owners")).toBe("Owners |  | 3")
 	expect(flat(row(root, "data").querySelector(".set-row__sub"))).toMatch(/^0 cards · 0 purchases/)
 })
 
-test("a delete reports what went in the Data section, in the reader's language", async () => {
+test("a delete reports what went in its panel, in the reader's language", async () => {
 	const repo = await purgeable()
 	const root = await show(repo)
 	await press(row(root, "delete"))
 	await inPanel(root, '[data-action="apply"]')
 	await inPanel(root, '[data-action="apply"]')
 
-	expect(root.querySelector(".detail-panel")).toBeNull()
+	expect(root.querySelector(".detail-panel")).not.toBeNull()
 	expect(importStatus(root)).toMatch(/^Deleted 2 purchases and 1 payment from before /)
 	expect((await repo.listPurchases("k1")).map((purchase) => purchase.id)).toEqual(["c"])
-	// The data panel counts again, too.
-	await openData(root)
-	expect(dataRow(root, "purchases")).toMatch(/\| 1$/)
 	setLocale("th")
 	flushSync()
 	expect(importStatus(root)).toContain("2")
 	expect(importStatus(root)).not.toContain("Deleted")
 	setLocale("en")
+	// The data panel counts again, too.
+	await press(row(root, "data"))
+	expect(dataRow(root, "purchases")).toMatch(/\| 1$/)
 })
 
 describe("the locations and owners panels (RD-17, RD-30)", () => {
