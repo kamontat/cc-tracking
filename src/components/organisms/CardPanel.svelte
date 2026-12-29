@@ -33,7 +33,7 @@
 	import { MessageError } from "#lib/i18n/error"
 	import { nameOfLocation } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardName, cardTitle, groupColor } from "#lib/ui/card-label"
+	import { cardName, cardTitle, groupColor, groupPattern } from "#lib/ui/card-label"
 	import { listPanelAddress, newListAddress } from "#lib/ui/list-address"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
@@ -575,7 +575,9 @@
 
 {#snippet lead()}
 	{#if card && data}
-		<span class="mini" data-g={groupColor(card, data.groups) ?? undefined}>{card.last4}</span>
+		<span class="mini" data-g={groupColor(card, data.groups) ?? undefined} data-p={groupPattern(card, data.groups)}
+			>{card.last4}</span
+		>
 	{/if}
 {/snippet}
 

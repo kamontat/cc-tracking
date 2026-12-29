@@ -97,6 +97,12 @@ test("the hero names the group, its holder and the cards it is shared with, on t
 	expect(text(hero?.querySelector(".who"))).toBe("SCB Business · KC · shared with SCB-K")
 })
 
+test("the hero draws its group's pattern over the pastel, none when the group is plain (DD-254)", () => {
+	expect(show().querySelector(".hero")?.hasAttribute("data-p")).toBe(false)
+	const stripes = show({ groups: [other, { ...scb, pattern: "stripes" }] })
+	expect(stripes.querySelector(".hero")?.getAttribute("data-p")).toBe("stripes")
+})
+
 test("a group of one names no one to share with", () => {
 	const root = show({ cards: [card], room: room({ sharedWith: 0 }) })
 	expect(text(root.querySelector(".who"))).toBe("SCB Business · KC")

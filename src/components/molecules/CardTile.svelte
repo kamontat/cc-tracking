@@ -30,7 +30,7 @@
 		credit: number
 		/** The group's colour name (`tileTone`); left out, the tile wears none. */
 		tone?: GroupColor | undefined
-		/** The group's pattern (`tilePattern`, DD-254), faint on the ground; left out when plain. */
+		/** The group's pattern (`groupPattern`, DD-254), faint on the ground; left out when plain. */
 		pattern?: GroupPattern | undefined
 		/** The card's panel to open; left out, the tile is a button. */
 		href?: string | undefined
@@ -207,19 +207,20 @@
 		--tile-fg: var(--g-fg);
 	}
 
-	/* A patterned group's tile (DD-254): the pattern faint over the ground, the text unchanged. */
-	.tile[data-p] {
-		--g-strength: var(--cc-pattern-ground);
-		background-image: var(--g-pattern);
-		background-size: var(--g-pattern-size);
-	}
-
 	/* Hover deepens the edge in the tile's own colour, never an underline (DD-105); the ground
 	   stays, out-ranking a page's own button hover. */
 	.tile:hover {
 		text-decoration: none;
 		background: var(--tile-bg);
 		border-color: color-mix(in oklab, var(--tile-fg) 55%, transparent);
+	}
+
+	/* A patterned group's tile (DD-254): the pattern faint over its colour, the text unchanged.
+	   After the hover rule, whose `background` would otherwise wipe it. */
+	.tile[data-p] {
+		--g-strength: var(--cc-pattern-fill);
+		background-image: var(--g-pattern);
+		background-size: var(--g-pattern-size);
 	}
 
 	.tile:focus-visible {

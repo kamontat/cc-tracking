@@ -14,7 +14,8 @@
 	import { cardOwnerOf, ownerName } from "#lib/domain/owner"
 	import { nameOfLocation } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { feeTag, lastFour, tilePattern, tileTone } from "#lib/ui/card-tile"
+	import { groupPattern } from "#lib/ui/card-label"
+	import { feeTag, lastFour, tileTone } from "#lib/ui/card-tile"
 	import { panelOpen, rememberPanel } from "#lib/ui/panel"
 	import { withRecord } from "#lib/ui/record-panel.svelte"
 
@@ -156,7 +157,7 @@
 		current={card.id === current}
 		onclick={opener(card.id)}
 		tone={tileTone(card, groups)}
-		pattern={tilePattern(card, groups)}
+		pattern={groupPattern(card, groups)}
 		room={(card.limitGroupId ? rooms.get(card.limitGroupId) : null) ?? null}
 		credit={credits.get(card.id) ?? 0}
 		used={uses.get(card.id) ?? 0}

@@ -144,6 +144,7 @@ test("a tile: its mark, name (holder) and room, then the bar, its word and the s
 	expect(text(first?.querySelector(".lpct"))).toBe("69% of ฿200,000.00")
 	expect(first?.querySelector(".lword")).toBeNull()
 	expect(first?.getAttribute("data-g")).toBe("blue")
+	expect(first?.getAttribute("data-p")).toBe("dots")
 })
 
 test("each card: its use's share in the bar, the chip, id) name and its use", () => {
@@ -159,6 +160,7 @@ test("each card: its use's share in the bar, the chip, id) name and its use", ()
 	])
 	expect(text(lines[0]?.querySelector(".mini"))).toBe("4821")
 	expect(lines[0]?.querySelector(".mini")?.getAttribute("data-g")).toBe("blue")
+	expect(lines[0]?.querySelector(".mini")?.getAttribute("data-p")).toBe("dots")
 	expect(text(lines[0]?.querySelector(".lcard-use"))).toBe("฿100,000.00")
 	expect(text(lines[2]?.querySelector(".lcard-use"))).toBe("—")
 	expect(lines[2]?.hasAttribute("data-archived")).toBe(true)

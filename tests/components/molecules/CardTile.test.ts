@@ -182,7 +182,7 @@ test("a fee tag adds a small amber tag across the tile; left out, none is drawn"
 	expect(show({}).querySelector('[data-field="fee"]')).toBeNull()
 })
 
-test("a patterned group's tile wears its pattern faintly on the ground (DD-254)", async () => {
+test("a patterned group's tile wears its pattern faintly over its colour, kept on hover (DD-254)", async () => {
 	const link = show({ href: "/cards?card=A", tone: "blue", pattern: "dots" })
 	expect(link.dataset["p"]).toBe("dots")
 	const button = show({ tone: "blue", pattern: "stripes" })
@@ -192,6 +192,8 @@ test("a patterned group's tile wears its pattern faintly on the ground (DD-254)"
 		/<style>([\s\S]*)<\/style>/,
 	)?.[1]
 	expect(css).toMatch(
-		/\.tile\[data-p\]\s*\{[^}]*--g-strength:\s*var\(--cc-pattern-ground\)[^}]*background-image:\s*var\(--g-pattern\)/,
+		/\.tile\[data-p\]\s*\{[^}]*--g-strength:\s*var\(--cc-pattern-fill\)[^}]*background-image:\s*var\(--g-pattern\)/,
 	)
+	// The hover rule resets `background`, so the pattern rule must come after it to survive.
+	expect(css?.indexOf(".tile[data-p]")).toBeGreaterThan(css?.indexOf(".tile:hover") ?? Number.POSITIVE_INFINITY)
 })

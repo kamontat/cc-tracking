@@ -18,7 +18,7 @@
 	import { ownerName, ownerOf } from "#lib/domain/owner"
 	import { groupRoom } from "#lib/domain/room"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardLine, groupColor } from "#lib/ui/card-label"
+	import { cardLine, groupColor, groupPattern } from "#lib/ui/card-label"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
 	import { openRepository } from "#lib/ui/startup"
@@ -315,7 +315,10 @@
 {#snippet summary(money: MoneyData)}
 	<div class="limit-detail">
 		{#if figures}
-			<section class="limit-hero" data-g={toGroupColor(group?.color) ?? undefined}>
+			<section
+				class="limit-hero"
+				data-g={toGroupColor(group?.color) ?? undefined}
+				data-p={group && toGroupColor(group.color) && patternOf(group) !== "plain" ? patternOf(group) : undefined}>
 				<small>{tr("limits.panel.room")}</small>
 				<span class="limit-room" data-room data-numeric>{formatAmount(figures.room)}</span>
 				<span class="usage" data-level={level} aria-hidden="true">
@@ -342,7 +345,12 @@
 							class="set-row"
 							data-card={entry.id}
 							onclick={() => panel.deeper({ kind: "card", id: entry.id })}>
-							<span class="mini" data-g={groupColor(entry, money.groups) ?? undefined}>{entry.last4}</span>
+							<span
+								class="mini"
+								data-g={groupColor(entry, money.groups) ?? undefined}
+								data-p={groupPattern(entry, money.groups)}
+								>{entry.last4}</span
+							>
 							<span class="set-row__text">
 								<span>{cardLine(entry.id, entry, { short: true })}</span>
 								{#if entry.archived}
@@ -397,6 +405,13 @@
 	.limit-hero[data-g] {
 		background: var(--g-soft);
 		border-color: color-mix(in oklab, var(--g-fg) 18%, transparent);
+	}
+
+	/* Its group's pattern (DD-254), faint over the pastel so the room still reads. */
+	.limit-hero[data-p] {
+		--g-strength: var(--cc-pattern-ground);
+		background-image: var(--g-pattern);
+		background-size: var(--g-pattern-size);
 	}
 
 	.limit-hero small {

@@ -1068,6 +1068,13 @@ a:any-link:hover {
 	background: var(--g-bg);
 }
 
+/* A chip's group pattern (DD-254), faint over its colour so the digits still read. */
+.mini[data-p] {
+	--g-strength: var(--cc-pattern-fill);
+	background-image: var(--g-pattern);
+	background-size: var(--g-pattern-size);
+}
+
 /* A card chip names the card in the line form, and its short form on a phone (UI-14). */
 .cl-short {
 	display: none;

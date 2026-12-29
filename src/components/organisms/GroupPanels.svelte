@@ -109,12 +109,14 @@
 					{#each section.panels as panel}
 						{@const group = panel.group}
 						{@const color = toGroupColor(group.color) ?? undefined}
+						{@const pattern = color && patternOf(group) !== "plain" ? patternOf(group) : undefined}
 						{@const level = limitLevel(panel)}
 						<button
 							type="button"
 							class="ltile"
 							data-group={group.id}
 							data-g={color}
+							data-p={pattern}
 							aria-current={group.id === current ? "true" : undefined}
 							onclick={() => onopengroup(group.id)}>
 							<span class="lhead">
@@ -145,7 +147,7 @@
 								<span class="lcards">
 									{#each panel.cards as entry (entry.card.id)}
 										<span class="lcard" data-archived={entry.card.archived ? "" : undefined}>
-											<span class="mini" data-g={color}>{entry.card.last4}</span>
+											<span class="mini" data-g={color} data-p={pattern}>{entry.card.last4}</span>
 											<span class="lcard-name" title={entry.card.archived ? tr("cards.archived") : undefined}
 												>{entry.card.id}) {entry.card.name}</span
 											>
@@ -243,6 +245,13 @@
 
 	.ltile[data-g]:hover {
 		border-color: color-mix(in oklab, var(--g-fg) 55%, transparent);
+	}
+
+	/* Its group's pattern (DD-254), faint over the pastel so the figures still read. */
+	.ltile[data-p] {
+		--g-strength: var(--cc-pattern-ground);
+		background-image: var(--g-pattern);
+		background-size: var(--g-pattern-size);
 	}
 
 	/* The group open in the panel: an accent outline that shifts nothing, as a ticked tile's. */

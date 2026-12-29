@@ -1,6 +1,6 @@
 import type { Card, LimitGroup, OwnerRecord } from "#lib/domain/types"
 
-import { type GroupColor, toGroupColor } from "#lib/domain/group-color"
+import { type GroupColor, type GroupPattern, patternOf, toGroupColor } from "#lib/domain/group-color"
 import { cardOwnerOf, ownerName } from "#lib/domain/owner"
 import { t } from "#lib/i18n/index"
 
@@ -39,6 +39,17 @@ export const cardName = (id: string, card: Card | undefined): string => card?.na
 export function groupColor(card: Card | undefined, groups: LimitGroup[]): GroupColor | null {
 	const group = groups.find(({ id }) => id === card?.limitGroupId)
 	return group ? toGroupColor(group.color) : null
+}
+
+/**
+ * The pattern a card wears over its colour (DD-254): its limit group's, or undefined when plain
+ * or when the card wears no colour (`groupColor`), so `data-p` is left off.
+ */
+export function groupPattern(card: Card | undefined, groups: LimitGroup[]): GroupPattern | undefined {
+	const group = groups.find(({ id }) => id === card?.limitGroupId)
+	if (!group || !toGroupColor(group.color)) return undefined
+	const pattern = patternOf(group)
+	return pattern === "plain" ? undefined : pattern
 }
 
 /**

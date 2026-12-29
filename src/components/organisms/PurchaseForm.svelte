@@ -11,7 +11,7 @@
 	import { compareDates, isValidDate } from "#lib/domain/date"
 	import { amountOf, formatAmountInput } from "#lib/domain/money"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardLine, groupColor } from "#lib/ui/card-label"
+	import { cardLine, groupColor, groupPattern } from "#lib/ui/card-label"
 	import { FormCheck, type Problem, problemError, problemWarning } from "#lib/ui/form-check.svelte"
 
 	/**
@@ -116,6 +116,7 @@
 	})
 
 	const color = $derived(card ? groupColor(card, groups) : null)
+	const pattern = $derived(card ? groupPattern(card, groups) : undefined)
 	/** The card's shops while it has a fee, then the purchase's own shop when that is not among them. */
 	const shops = $derived.by(() => {
 		const listed = shopsOf(card)
@@ -200,7 +201,7 @@
 			<div class="fixed" data-field="card">
 				<span class="fixed__label">{tr("quickAdd.card")}</span>
 				<span class="card-panel">
-					<span class="mini" data-g={color ?? undefined}>{card.last4}</span>
+					<span class="mini" data-g={color ?? undefined} data-p={pattern}>{card.last4}</span>
 					<span class="card-label">{cardLine(card.id, card, { short: true })}</span>
 				</span>
 			</div>

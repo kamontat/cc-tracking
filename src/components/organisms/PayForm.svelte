@@ -11,7 +11,7 @@
 	import { amountOf, formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { payPreview } from "#lib/domain/pay"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardLine, cardName, groupColor } from "#lib/ui/card-label"
+	import { cardLine, cardName, groupColor, groupPattern } from "#lib/ui/card-label"
 	import { FormCheck, type Problem, problemError } from "#lib/ui/form-check.svelte"
 	import { figureParts, payDetail, payFieldError, readyAmount } from "#lib/ui/pay-form"
 
@@ -121,6 +121,7 @@
 	const ready = $derived(readyAmount(text, date))
 	const preview = $derived(ready !== null ? payPreview(ready, date, figures.owed, today) : null)
 	const color = $derived(card ? groupColor(card, groups) : null)
+	const pattern = $derived(card ? groupPattern(card, groups) : undefined)
 	const typed = $derived(amountOf(text))
 
 	const fieldProblem = (field: PayField): Problem | null => {
@@ -187,7 +188,7 @@
 	<div class="pay-form">
 		<ErrorBanner message={error} />
 		<div class="paycard">
-			<span class="mini" data-g={color ?? undefined} data-big="">{card.last4}</span>
+			<span class="mini" data-g={color ?? undefined} data-p={pattern} data-big="">{card.last4}</span>
 			<span class="what"
 				><b><span class="card-label">{cardLine(card.id, card, { short: true })}</span></b></span
 			>

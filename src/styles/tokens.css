@@ -147,13 +147,16 @@
 	--cc-page-narrow: 48rem;
 
 	/* A limit group's pattern (DD-254): the repeat of its stripes, dots and grid, a check's square,
-	   a stripe's and a dot's width, and how strongly its ink shows in a mark (a swatch, a pattern
-	   option) and on a card tile's ground, faint so the text over it reads as on plain. */
+	   a stripe's and a dot's width, and how strongly its ink shows: in a mark (a swatch, a pattern
+	   option) with no text on it; on a full-colour fill with text over it (a last-4 chip, the card
+	   hero); and on a pastel ground (a card tile, a limit tile, the limit hero), each faint enough
+	   that the text over it reads as on plain. */
 	--cc-pattern-cell: 0.4375rem;
 	--cc-pattern-check: 0.625rem;
 	--cc-pattern-stripe: 0.125rem;
 	--cc-pattern-dot: 0.1rem;
 	--cc-pattern-mark: 55%;
+	--cc-pattern-fill: 16%;
 	--cc-pattern-ground: 10%;
 
 	/* The narrowest a limit group's tile gets in the Limits grid from 900px (DD-255): three across

@@ -14,8 +14,8 @@
 	import { cardOwnerOf, ownerName, ownerOf } from "#lib/domain/owner"
 	import { matchesCard, PICK_SORTS, sortPick } from "#lib/domain/usage"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardName } from "#lib/ui/card-label"
-	import { tilePattern, tileTone } from "#lib/ui/card-tile"
+	import { cardName, groupPattern } from "#lib/ui/card-label"
+	import { tileTone } from "#lib/ui/card-tile"
 
 	/**
 	 * The add-a-card sheet's picker (DD-195): the list pages' search box (`FilterControls` with
@@ -132,7 +132,7 @@
 						room={row.room}
 						credit={row.credit}
 						{tone}
-						pattern={tilePattern(row.card, groups)}
+						pattern={groupPattern(row.card, groups)}
 						label={name(row)}
 						onclick={() => onpick(row.card.id)}
 						corner={holders(row)}
