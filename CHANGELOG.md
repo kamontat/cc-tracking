@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-29: Pick what to export, restore or delete, a built-in Unknown place, and experiments on with a card's usage history
+## 2026-12-29: Pick what to export, restore or delete, limit tiles with a pattern per group, an Unknown place, and experiments on
 
 ### BREAKING CHANGES
 
@@ -77,7 +77,40 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
   </details>
 
+- Each limit group can wear a _Pattern_ over its colour: _Plain_, _Stripes_, _Dots_, _Grid_,
+  _Cross_ or _Checks_. Twelve colours now make 72 looks, so groups that share a colour still look
+  different. Pick it in the group form under _Colour_; a pattern another group already wears in
+  that colour is marked. A new group, and _Random_, take the least used colour and pattern.
+- The pattern shows, faint enough to read through, wherever a group's colour fills the
+  background: card tiles, the card panel, the last-4 chips, the _Limits_ tiles and the limit
+  panel.
+- _Cards_ > _Filter_ has a _Limit group_ section: pick one or more groups to see only their
+  cards, each a chip you can clear. Past 10 groups the list folds behind _Show all N groups_, and
+  past 15 a _Find a limit group_ box finds one by name or holder.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  <img src="docs/changelog/2026-12-29/group-filter-en.png" width="320" alt="Filter cards with the Limit group section folded to ten groups under a Find a limit group box">
+
+  </details>
+
+- _Limits_ > _Filter_ has _Share used_: _Under 20%_, _20–50%_, _50–80%_, _80–100%_ and _Over
+  limit_, to find groups by how much of their limit is used.
+
 ### Improvements
+
+- The _Limits_ tab shows each group as a compact tile: its name and holder, the room left, a bar
+  split by each card's use with the share of the limit, then every card and what it used. Tiles
+  sit in sections by _Account holder_ (each with its total room and share used), by _Status_
+  (_Over limit_, _Getting full_, _Room to spend_) or in one list; pick it in _Filter_ > _Group_.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![The Limits tab: compact tiles in account holder sections, each wearing its group's colour and pattern](docs/changelog/2026-12-29/limit-tiles-en.png)
+
+  </details>
 
 - Each data panel says what it did, or what's wrong, in one banner over its buttons, and stays
   open: a download, a copy, a restore or a delete. A date that isn't right is marked on the
@@ -103,6 +136,12 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - Presets were dropped for the filter itself (kinds, period, strategy), and the panels reuse the
   ledger's filter look rather than a new design.
 
+- Patterns, not more colours: with more than 30 limit groups and 12 colours, many groups shared a
+  colour. A pattern tells them apart while the colours stay easy to tell apart, and new groups
+  take the least used look first so repeats stay rare.
+- _Share used_ comes in fixed bands rather than a typed range, so a quick look needs no typing;
+  80% is where a tile starts saying _Getting full_.
+
 ### Technical
 
 - New `DataScope` (`#lib/domain/data-scope`); backups are version 9 with an optional `scope`
@@ -124,6 +163,17 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   in `data-experiments`, and app.css has a hide rule pair for `usage`.
 - `CardPanel` draws `UsageChart` from `cardUsage` in a `.card-usage` section marked
   `data-experiment="usage"`, so app.css hides it as soon as the switch goes off.
+- `LimitGroup.pattern` (`plain`, `stripes`, `dots`, `grid`, `cross`, `checks`; missing reads as
+  plain). Backups carry it without a version change; Merge keeps the stored pattern when the
+  file has none (DD-254). `pickMark` ranks the colour-and-pattern pair, then the colour, then the
+  pattern by use, and draws among the ties.
+- `[data-p]` in app.css sets `--g-pattern`; each surface draws it at `--cc-pattern-mark`,
+  `--cc-pattern-fill` or `--cc-pattern-ground`. `groupPattern` (card-label) replaces
+  `tilePattern`, and the card tile's pattern rule sits after its hover rule so hover keeps it.
+- `GroupPanels` is rewritten as compact tiles over `limitsSections`; `/cards/limits` takes `by`
+  (`holder`, `status`, `none`) and a repeated `f.used` (DD-255, DD-256, ENDPOINTS.md).
+- `/cards` takes a repeated `f.groups`, kept only for stored group ids; `GroupChoices` over
+  `groupChoices` folds past `GROUP_FOLD` (10) and finds past `GROUP_FIND` (15) (DD-257).
 
 ## 2026-12-22: Fix records where you see them, safer list buttons, Thai by default, and a clearer restore
 
