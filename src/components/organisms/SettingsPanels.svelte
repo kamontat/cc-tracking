@@ -42,9 +42,9 @@
 	import { openRepository } from "#lib/ui/startup"
 
 	/**
-	 * The Settings page's island (RD-19): its sections in `.set` panels, Data, Display and
-	 * Locations and owners in the main column, Experiments, Developer and About beside them from
-	 * 900px (CD-11). The Locations and Owners rows each open their editor in the detail panel
+	 * The Settings page's island (RD-19): its sections in `.set` panels, Data, Experiments and
+	 * Developer in the main column, Display, Locations and owners and About beside them from 900px;
+	 * in one column Data, Display, Locations and owners, Experiments, Developer, About (CD-11). The Locations and Owners rows each open their editor in the detail panel
 	 * beside the page (`?panel=locations`, `?panel=owners`, RD-17, RD-30), whose writes sum the
 	 * rows up again; the Data section's rows open what the store holds (`?panel=data`, RD-31) and
 	 * Export, Restore and Delete (`?panel=export`, `restore`, `delete`, DD-253), each a filter
@@ -343,39 +343,6 @@
 				<p class="set-note">{tr("settings.data.note")}</p>
 				<p class="import-status" role="status">{doneMessage}</p>
 			</section>
-			<section class="set-section" data-section="display">
-				<h2>{tr("settings.display.title")}</h2>
-				<div class="set">{@render display?.()}</div>
-			</section>
-			<section class="set-section" data-section="locations">
-				<h2>{tr("settings.places.title")}</h2>
-				<div class="set">
-					<a
-						class="set-row"
-						data-row="locations"
-						href="/settings?panel=locations"
-						aria-current={current === "locations" ? "true" : undefined}
-						onclick={onRow("locations")}>
-						<span class="set-row__text"
-							>{tr("settings.locations.manage")}<small class="set-row__sub">{summary}</small></span
-						>
-						<span class="set-row__chev" aria-hidden="true">›</span>
-					</a>
-					<a
-						class="set-row"
-						data-row="owners"
-						href="/settings?panel=owners"
-						aria-current={current === "owners" ? "true" : undefined}
-						onclick={onRow("owners")}>
-						<span class="set-row__text"
-							>{tr("settings.owners.manage")}<small class="set-row__sub">{ownersLine}</small></span
-						>
-						<span class="set-row__chev" aria-hidden="true">›</span>
-					</a>
-				</div>
-			</section>
-		</div>
-		<div class="settings-grid__side">
 			<section class="set-section" data-section="experiments">
 				<h2>{tr("settings.experiments.title")}</h2>
 				<div class="set">
@@ -418,6 +385,39 @@
 							>{tr(developerMode.on ? "settings.developer.on" : "settings.developer.off")}</span
 						>
 					</button>
+				</div>
+			</section>
+		</div>
+		<div class="settings-grid__side">
+			<section class="set-section" data-section="display">
+				<h2>{tr("settings.display.title")}</h2>
+				<div class="set">{@render display?.()}</div>
+			</section>
+			<section class="set-section" data-section="locations">
+				<h2>{tr("settings.places.title")}</h2>
+				<div class="set">
+					<a
+						class="set-row"
+						data-row="locations"
+						href="/settings?panel=locations"
+						aria-current={current === "locations" ? "true" : undefined}
+						onclick={onRow("locations")}>
+						<span class="set-row__text"
+							>{tr("settings.locations.manage")}<small class="set-row__sub">{summary}</small></span
+						>
+						<span class="set-row__chev" aria-hidden="true">›</span>
+					</a>
+					<a
+						class="set-row"
+						data-row="owners"
+						href="/settings?panel=owners"
+						aria-current={current === "owners" ? "true" : undefined}
+						onclick={onRow("owners")}>
+						<span class="set-row__text"
+							>{tr("settings.owners.manage")}<small class="set-row__sub">{ownersLine}</small></span
+						>
+						<span class="set-row__chev" aria-hidden="true">›</span>
+					</a>
 				</div>
 			</section>
 			<section class="set-section" data-section="about">

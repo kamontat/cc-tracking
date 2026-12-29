@@ -437,9 +437,9 @@ a:any-link:hover {
 
 /*
  * Settings (prototype `vSettings`, RD-19): sections, each a heading over one `.set` panel of
- * rows, in one column on a phone and two from 900px -- Your data, Display, Locations and owners,
- * Experiments and Developer in the main column, Backup, Reset and About beside them -- unless an open panel leaves room
- * for only one.
+ * rows, in one column on a phone and two from 900px -- Data, Experiments and Developer in the
+ * main column, Display, Locations and owners and About beside them -- unless an open panel leaves
+ * room for only one.
  */
 .settings-grid {
 	display: grid;
@@ -470,12 +470,48 @@ a:any-link:hover {
 	container: settings / inline-size;
 }
 
-/* Two columns from 900px while the page holds room for two; beside an open panel on a narrower
+/* In one column the two columns' sections interleave (CD-11): Data, Display, Locations and
+   owners, Experiments, Developer, About. The columns step aside so the sections order as one. */
+.settings-grid__main,
+.settings-grid__side {
+	display: contents;
+}
+
+.settings-grid > * > [data-section="display"] {
+	order: 1;
+}
+
+.settings-grid > * > [data-section="locations"] {
+	order: 2;
+}
+
+.settings-grid > * > [data-section="experiments"] {
+	order: 3;
+}
+
+.settings-grid > * > [data-section="developer"] {
+	order: 4;
+}
+
+.settings-grid > * > [data-section="about"] {
+	order: 5;
+}
+
+/* Two columns from 900px while the page holds room for two: Data, Experiments and Developer;
+   beside them Display, Locations and owners, and About. Beside an open panel on a narrower
    screen the sections stack in one. A container query takes no var(), so the width is here. */
 @media (min-width: 900px) {
 	@container settings (min-width: 40rem) {
 		.settings-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	/* The columns come back as columns. */
+	@container settings (min-width: 40rem) {
+		.settings-grid__main,
+		.settings-grid__side {
+			display: flex;
 		}
 	}
 }
