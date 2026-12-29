@@ -402,6 +402,22 @@ describe("balanceShifts", () => {
 		])
 	})
 
+	test("a card left with no purchases and no paid payments starts over: not named", () => {
+		const purchases = [purchase("a", "2026-01-05", 100), purchase("b", "2026-09-05", 70)]
+		const payments = [
+			payment("x", "2026-02-20", 100),
+			payment("p", "2026-11-20", 70, { status: "planned" }),
+			payment("s", "2026-02-20", 30, { cardId: "scb" }),
+		]
+		const plan: PurgePlan = {
+			...EMPTY_PLAN,
+			purchaseIds: ["a", "b"],
+			paymentIds: [{ cardId: "kbank", id: "x" }],
+		}
+		// kbank owed 70 and is left with a planned payment only; scb loses nothing and keeps its credit.
+		expect(balanceShifts([kbank, scb], purchases, payments, [], plan, TODAY)).toEqual([])
+	})
+
 	test("nothing moves, nothing named", () => {
 		expect(balanceShifts([kbank], [], [], [], EMPTY_PLAN, TODAY)).toEqual([])
 	})

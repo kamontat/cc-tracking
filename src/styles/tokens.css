@@ -184,6 +184,8 @@
 	--cc-detail-list-min: 20rem;
 	--cc-detail-panel-max: calc(100vw - var(--cc-detail-list-min));
 	--cc-detail-sheet-height: 92dvh;
+	/* The Delete panel's list of balance changes, in its sticky foot: past this it scrolls. */
+	--cc-data-shifts-max: min(14rem, 30dvh);
 
 	/* From 900px a page's bottom padding: its own margin, past a home indicator. */
 	--cc-page-foot: calc(var(--cc-space-7) + env(safe-area-inset-bottom, 0px));

@@ -93,7 +93,11 @@ export type BalanceShift = {
 	credit: { before: number; after: number }
 }
 
-/** Every card whose owed or credit `plan` would change, in `cards` order; none for a balanced plan. */
+/**
+ * Every card whose owed or credit `plan` would change, in `cards` order; none for a balanced plan.
+ * A card the plan leaves with no purchase and no paid payment starts over at nothing owed and no
+ * credit, which is what its history now says, so it is not named.
+ */
 export function balanceShifts(
 	cards: Card[],
 	purchases: Purchase[],
@@ -105,6 +109,10 @@ export function balanceShifts(
 	const after = applyPart(plan, purchases, payments, frozen)
 	return cards.flatMap((card) => {
 		const was = cardLedger(card, purchases, payments, frozen, today)
+		const empty =
+			!after.purchases.some((p) => p.cardId === card.id) &&
+			!after.payments.some((p) => p.cardId === card.id && p.status === "paid")
+		if (empty) return []
 		const now = cardLedger(card, after.purchases, after.payments, after.frozen, today)
 		if (was.owed === now.owed && was.credit === now.credit) return []
 		return [

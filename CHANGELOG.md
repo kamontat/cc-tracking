@@ -4,13 +4,15 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-29: One Data section to export, restore and delete only what you pick, and a built-in Unknown place
+## 2026-12-29: Pick what to export, restore or delete, a built-in Unknown place, and experiments on with a card's usage history
 
 ### BREAKING CHANGES
 
 - _Download a copy_, _Copy as text_, _Clean old data_ and _Delete all data_ are no longer rows in
   _Settings_. They now live in the _Export a copy…_ and _Delete data…_ panels of the new _Data_
   section. A copy made now can't be restored by an older version of the app.
+- Every experiment now starts on, _Trends_ included, even if you had turned it off before. Turn
+  off any you don't want in _Settings_ > _Experiments_; the app remembers it in this browser.
 
 ### Features
 
@@ -64,6 +66,16 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   ![Manage locations with Unknown pinned last, locked and marked Built in](docs/changelog/2026-12-29/locations-en.png)
 
   </details>
+- A new experiment, _Usage history_, shows in each card's panel, between the annual fee and the
+  _Statements_: what the card spent on each of its last 12 statements as bars, with the
+  _12 statements_ total, the _Average a statement_ and when it was _Last used_.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![A card panel with Usage history above Statements](docs/changelog/2026-12-29/usage-history-en.png)
+
+  </details>
 
 ### Improvements
 
@@ -73,6 +85,16 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - _Settings_ puts _Data_, _Experiments_ and _Developer_ on the left and _Display_, _Locations
   and owners_ and _About_ on the right; on a phone, _Data_ comes first, then _Display_.
 - A card whose place no longer exists now moves to _Unknown_ instead of Bangkok.
+- Experiments are on unless you turn them off, so a new one shows up for you to try straight
+  away.
+
+### Bug fixes
+
+- In _Delete data…_, a long list of cards whose balance changes no longer pushes the buttons off
+  the screen: the list scrolls in place. Each line now shows the amount before and after
+  (_Owed ฿116,105.00 → ฿5,000.00_) instead of only the difference.
+- Deleting every purchase and payment of a card no longer warns that its balance changes: a card
+  with nothing left simply starts again from zero.
 
 ### Decisions
 
@@ -91,8 +113,17 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   `RestorePanel` and `DeletePanel` replace `RestoreSheet` and `PurgeSheet`; `KindRows`,
   `PeriodChoices` and `.data-foot` are shared, and `resetAll` replaces the page's reset.
 - Delete's ways (`DeleteWay`: `paid`, `all`) take a cutoff day (`previewClean`, DD-252).
+- `balanceShifts` skips a card the plan leaves with no purchase and no paid payment; the Delete
+  panel's list of changes is capped at `--cc-data-shifts-max` and scrolls (DD-135, DD-252).
 - The built-in location is `unknown` (`UNKNOWN_LOCATION`, `ensureUnknownLocation`); storage
   refuses a non-raw write to it (`guard.locationBuiltIn`, DD-251).
+- Experiment switches are saved as the names switched off, `cc:experiments-off` (space-separated);
+  a blocked store reads as all on, and the old on-list `cc:experiments` is no longer read
+  (DD-231).
+- `EXPERIMENTS` is `["trends", "usage"]`. The boot script stamps every experiment not stored off
+  in `data-experiments`, and app.css has a hide rule pair for `usage`.
+- `CardPanel` draws `UsageChart` from `cardUsage` in a `.card-usage` section marked
+  `data-experiment="usage"`, so app.css hides it as soon as the switch goes off.
 
 ## 2026-12-22: Fix records where you see them, safer list buttons, Thai by default, and a clearer restore
 
