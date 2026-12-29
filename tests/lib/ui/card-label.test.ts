@@ -12,6 +12,7 @@ import {
 	cardShort,
 	cardTitle,
 	groupColor,
+	groupPattern,
 } from "#lib/ui/card-label"
 
 /** The text forms of a card's name (UI-14, DD-98), shared by every island. */
@@ -31,6 +32,9 @@ const groups: LimitGroup[] = [
 	{ id: "g1", name: "SCB", limit: 1, color: "blue" },
 	{ id: "g2", name: "UOB", limit: 1, color: "rose" },
 	{ id: "g5", name: "T", limit: 1, color: "nope" as never },
+	{ id: "g6", name: "K", limit: 1, color: "teal", pattern: "dots" },
+	{ id: "g7", name: "B", limit: 1, color: "nope" as never, pattern: "dots" },
+	{ id: "g8", name: "X", limit: 1, color: "teal", pattern: "nope" as never },
 ]
 
 const { limitGroupId: _, ...ungrouped } = card
@@ -97,4 +101,13 @@ test("the holder shows by its owner record's name", () => {
 	const owners = [{ id: "RI", name: "Rin" }]
 	expect(cardOwnerName("10", card, owned, owners)).toBe("Card A10 (Rin)")
 	expect(cardTitle(card, owned, owners)).toBe("Card A10 · Rin (4412)")
+})
+
+test("a card's pattern is its group's, left out when plain or when the card wears no colour (DD-254)", () => {
+	expect(groupPattern({ ...card, limitGroupId: "g6" }, groups)).toBe("dots")
+	expect(groupPattern({ ...card, limitGroupId: "g1" }, groups)).toBeUndefined()
+	expect(groupPattern({ ...card, limitGroupId: "g7" }, groups)).toBeUndefined()
+	expect(groupPattern({ ...card, limitGroupId: "g8" }, groups)).toBeUndefined()
+	expect(groupPattern(ungrouped, groups)).toBeUndefined()
+	expect(groupPattern(undefined, groups)).toBeUndefined()
 })

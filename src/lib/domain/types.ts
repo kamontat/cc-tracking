@@ -1,4 +1,4 @@
-import type { GroupColor } from "#lib/domain/group-color"
+import type { GroupColor, GroupPattern } from "#lib/domain/group-color"
 import type { Owner } from "#lib/domain/owner"
 
 /** A calendar date in Asia/Bangkok, formatted `YYYY-MM-DD`. */
@@ -106,6 +106,8 @@ export type LimitGroup = {
 	owner?: Owner
 	/** Absent on groups saved before the field existed; see `group-color.ts`. */
 	color?: GroupColor
+	/** Absent on groups saved before the field existed: plain (DD-254, `patternOf`). */
+	pattern?: GroupPattern
 	/** When this browser last saved it, an ISO 8601 instant (DD-239); absent on records saved before. */
 	updatedAt?: string
 }

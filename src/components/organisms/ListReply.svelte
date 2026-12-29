@@ -14,7 +14,7 @@
 	import { lineAmount, withNote } from "#lib/domain/list-entry"
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardHolder, cardLine, cardName, groupColor } from "#lib/ui/card-label"
+	import { cardHolder, cardLine, cardName, groupColor, groupPattern } from "#lib/ui/card-label"
 	import { FormCheck, type Problem, problemError } from "#lib/ui/form-check.svelte"
 
 	/**
@@ -305,7 +305,11 @@
 </script>
 
 {#snippet chip(cardId: string, card: Card | undefined)}
-	<span class="mini" data-g={groupColor(card, groups) ?? undefined} aria-hidden={card ? undefined : "true"}
+	<span
+		class="mini"
+		data-g={groupColor(card, groups) ?? undefined}
+		data-p={groupPattern(card, groups)}
+		aria-hidden={card ? undefined : "true"}
 		>{card?.last4 ?? ""}</span
 	>
 {/snippet}
@@ -560,7 +564,11 @@
 {#if sheetView}
 	<ModalPanel bind:this={sheetRef} heading={panelLabel(sheetView.cardId)} onclose={() => onsheet(null)}>
 		{#snippet lead()}
-			<span class="mini" data-g={groupColor(sheetView.card, groups) ?? undefined} aria-hidden="true"
+			<span
+				class="mini"
+				data-g={groupColor(sheetView.card, groups) ?? undefined}
+				data-p={groupPattern(sheetView.card, groups)}
+				aria-hidden="true"
 				>{sheetView.card?.last4 ?? ""}</span
 			>
 		{/snippet}

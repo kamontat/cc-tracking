@@ -944,3 +944,18 @@ describe("backup version 9 (DD-253)", () => {
 		rejects(JSON.stringify({ ...JSON.parse(v4()), version: 9, deleted: [], scope }), "backup.unreadable")
 	})
 })
+
+describe("a group's pattern (DD-254)", () => {
+	test("a backup carries it, and a file without one restores plain", async () => {
+		const repo = new InMemoryRepository()
+		await importBackup(
+			repo,
+			parseAnyBackup(v3({ limitGroups: [sampleLimitGroup({ color: "teal", pattern: "grid" })] })),
+		)
+		const out = await exportBackup(repo, NOW)
+		expect(out.limitGroups[0]?.pattern).toBe("grid")
+		const plain = new InMemoryRepository()
+		await importBackup(plain, parseAnyBackup(v3()))
+		expect((await exportBackup(plain, NOW)).limitGroups[0]?.pattern).toBeUndefined()
+	})
+})

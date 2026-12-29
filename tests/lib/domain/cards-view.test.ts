@@ -135,6 +135,7 @@ describe("cardsResults", () => {
 			sort: "card",
 			dir: "asc",
 			by: "place",
+			groups: [],
 			usage: [],
 			states: [],
 			status: [],
@@ -426,6 +427,16 @@ describe("cardsResults", () => {
 		expect(shown(["none"])).toEqual(["d"])
 		expect(shown(["met", "none"])).toEqual(["a", "d"])
 	})
+	test("limit group: a card in any of the picked groups; none picked is every group", () => {
+		const g2 = group("g2")
+		const g3 = group("g3")
+		const cs = [card("a", { limitGroupId: "g" }), card("b", { limitGroupId: "g2" }), card("c", { limitGroupId: "g3" })]
+		const shown = (groups: string[]) =>
+			cardsResults(cs, [g, g2, g3], rooms, view({ by: "none", groups }), order).flat?.map((c) => c.id)
+		expect(shown([])).toEqual(["a", "b", "c"])
+		expect(shown(["g2"])).toEqual(["b"])
+		expect(shown(["g3", "g"])).toEqual(["a", "c"])
+	})
 	test("fee: soonest bill month first, cards with no fee last either way, ties by id", () => {
 		const today = "2026-10-25"
 		const cs = [
@@ -538,6 +549,14 @@ describe("groupPanels", () => {
 			cardIds: ["a", "b"],
 		})
 		expect(p3).toMatchObject({ usedPct: 0, full: false, cardIds: [] })
+	})
+	test("each group's cards by id, with their own use (DD-255)", () => {
+		const cs = [card("b", { limitGroupId: "g1" }), card("a", { limitGroupId: "g1" })]
+		const [p] = groupPanels([group("g1")], cs, new Map(), new Map([["b", 7_000]]))
+		expect(p?.cards.map((c) => [c.card.id, c.used])).toEqual([
+			["a", 0],
+			["b", 7_000],
+		])
 	})
 	test("lists the groups A to Z by name, then by id", () => {
 		const panels = groupPanels(

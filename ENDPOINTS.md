@@ -91,7 +91,7 @@ The ledger: the month's summary, _Upcoming_, and purchases and payments by day.
 | `by`      | `day`, `card`, `none`                           | `day`          | Sections: each day (in the date sort's direction, else newest first), each card by id, or one flat list.                                                         |
 | `card`    | card id                                         | none           | Opens the card's panel (a purchase's _Open card_), as on `/cards`. An id not in the card id format (RD-28) or a card not stored opens nothing, and the key goes. |
 
-Search, filter and sort changes rewrite the address (`replaceState`), keeping `card`. A row opens
+Search, filter, sort and group changes rewrite the address (`replaceState`), keeping `card`. A row opens
 in place; a purchase's _Open card_ opens the card's panel, pushing `card` (Back closes it), and
 its _Open list_ links to `/transactions/lists?list=<id>`. Example:
 `/transactions?f.types=purchase&f.cards=12.3&sort=amount&card=12.3`.
@@ -174,6 +174,7 @@ the page title on every width. The tab bar lights Cards for both. A filter takes
 | `q`           | any text                                               | empty          | Search: a card's id, name, last 4 or comment.                                                                                                                                                                                                                                                                                                                                                                                         |
 | `f.locations` | location id (repeated)                                 | any            | Kept only when the id is a stored location.                                                                                                                                                                                                                                                                                                                                                                                           |
 | `f.owners`    | stored owner id (repeated)                             | any            | Card owner.                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `f.groups`    | stored limit group id (repeated)                       | any            | Limit group (DD-257). Kept only when the id is a stored group; a card in any picked group shows.                                                                                                                                                                                                                                                                                                                                      |
 | `f.status`    | `ready` (repeated)                                     | any            | `ready`: the card can take a purchase now (DR-12): unarchived and kept at a place that takes purchases. Archived cards then leave the _Archived_ list too.                                                                                                                                                                                                                                                                            |
 | `f.usage`     | `current`, `idle`, `used`, `unused` (repeated)         | any            | `current`: a purchase on the open statement; `idle`: none on it yet; `used`: a purchase on any statement, ever, paid off or not; `unused`: never one. A card matching any picked one shows. `used` and `unused` mean what they did before `current` and `idle` came.                                                                                                                                                                  |
 | `f.states`    | `owes`, `open`, `overdue`, `soon`, `credit` (repeated) | any            | `owes`: owes now; `open`: the open statement still has money left; `overdue` and `soon`: the oldest unpaid bill is past due or due within 7 days (as on `/owed`); `credit`: holds credit. A card matching any picked one shows.                                                                                                                                                                                                       |
@@ -185,7 +186,8 @@ the page title on every width. The tab bar lights Cards for both. A filter takes
 
 Search, filter and sort changes rewrite the address (`replaceState`), keeping `card`. Example:
 `/cards?f.owners=KC&f.usage=used&sort=used&card=12.3`; the cards to spend on, most room first:
-`/cards?f.status=ready&sort=room`; the fees still to waive, soonest first: `/cards?f.fee=pending&sort=fee`.
+`/cards?f.status=ready&sort=room`; the fees still to waive, soonest first: `/cards?f.fee=pending&sort=fee`; two limit groups' cards:
+`/cards?f.groups=g1&f.groups=g2`.
 
 The card panel (DD-196): a tile's click opens it, pushing `card` when no panel is open and
 rewriting the entry when one is, so Back closes it rather than walking through every card seen.
@@ -200,16 +202,18 @@ address opened with `card` already in it, rewrites it without `card`. A tile lin
 
 ### `/cards/limits`
 
-Every limit group, one panel each (DD-197).
+Every limit group, one compact tile each, in sections (DD-197, DD-255).
 
-| Key        | Values                     | Default                                  | Notes                                                                                                                    |
-| ---------- | -------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `q`        | any text                   | empty                                    | Search: a group's name, or the name of one of its cards.                                                                 |
-| `f.owners` | stored owner id (repeated) | any                                      | The group's account holder.                                                                                              |
-| `sort`     | `name`, `room`, `used`     | `name`                                   | A to Z by name; by room left; by the share of the limit used. Ties A to Z.                                               |
-| `dir`      | `asc`, `desc`              | `desc` for `room` and `used`, else `asc` | Direction.                                                                                                               |
-| `limit`    | limit group id             | none                                     | Opens the group's limit panel. An empty id or a group not stored opens nothing, and the key is taken out of the address. |
-| `card`     | card id                    | none                                     | Opens the card's panel (a group's card), as on `/cards`; wins over `limit`.                                              |
+| Key        | Values                                                | Default                                  | Notes                                                                                                                    |
+| ---------- | ----------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `q`        | any text                                              | empty                                    | Search: a group's name, or the name of one of its cards.                                                                 |
+| `f.owners` | stored owner id (repeated)                            | any                                      | The group's account holder.                                                                                              |
+| `f.used`   | `0-20`, `20-50`, `50-80`, `80-100`, `over` (repeated) | any                                      | The share of the limit used, in bands; `over` is room below zero (DD-256).                                               |
+| `sort`     | `name`, `room`, `used`                                | `name`                                   | A to Z by name; by room left; by the share of the limit used. Ties A to Z.                                               |
+| `dir`      | `asc`, `desc`                                         | `desc` for `room` and `used`, else `asc` | Direction.                                                                                                               |
+| `by`       | `holder`, `status`, `none`                            | `holder`                                 | Sections: by account holder; by over limit, getting full and room to spend; or one list.                                 |
+| `limit`    | limit group id                                        | none                                     | Opens the group's limit panel. An empty id or a group not stored opens nothing, and the key is taken out of the address. |
+| `card`     | card id                                               | none                                     | Opens the card's panel (a group's card), as on `/cards`; wins over `limit`.                                              |
 
 Search, filter and sort changes rewrite the address (`replaceState`), keeping the open record.
 A group's tile opens its panel the way a card's tile does on `/cards` (push from nothing, rewrite
@@ -218,7 +222,7 @@ when one is open). A card in the limit panel opens the card's panel a step deepe
 the group form there, pushing an entry with the address unchanged; _+ Add limit_ (at the end of
 the search row) opens a blank group form with the address unchanged, and adding the group writes
 `limit=<new id>` over its entry. Deleting a group (from its form, when no card uses it) closes
-the panel. Example: `/cards/limits?f.owners=KC&sort=room&limit=<id>`.
+the panel. Example: `/cards/limits?f.owners=KC&sort=room&by=status&limit=<id>`.
 
 ## Settings
 

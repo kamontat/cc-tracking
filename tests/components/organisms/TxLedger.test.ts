@@ -781,13 +781,14 @@ test("rows name the card in the panel form and say which list a purchase came fr
 		lists: [{ ...list("L1"), date: "2026-10-29" }],
 		limitGroups: [
 			{ id: "g1", name: "One", limit: 1, color: "blue" },
-			{ id: "g2", name: "Two", limit: 1, color: "rose" },
+			{ id: "g2", name: "Two", limit: 1, color: "rose", pattern: "grid" },
 		],
 	})
 	const [fromList, plain] = Array.from(root.querySelectorAll("[data-item]"))
 	expect(fromList?.querySelector(".card-label")?.textContent).toBe("A) Card A")
 	expect(fromList?.querySelector(".mini")?.textContent).toBe("1111")
 	expect(fromList?.querySelector(".mini")?.getAttribute("data-g")).toBe("rose")
+	expect(fromList?.querySelector(".mini")?.getAttribute("data-p")).toBe("grid")
 	expect(fromList?.textContent).toContain("From list Thu, 29 Oct")
 	expect(text(plain as Element, ".a-sub")).toBe("")
 	expect(root.querySelectorAll(".panel")).toHaveLength(1)

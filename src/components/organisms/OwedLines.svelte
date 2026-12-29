@@ -10,7 +10,7 @@
 	import { addDays, compareDates, dayMonth, daysBetween } from "#lib/domain/date"
 	import { formatAmount } from "#lib/domain/money"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
-	import { cardName, cardOwnerLine, groupColor } from "#lib/ui/card-label"
+	import { cardName, cardOwnerLine, groupColor, groupPattern } from "#lib/ui/card-label"
 	import { PAST_TODAY } from "#lib/ui/cycle-line"
 	import { OpenRows } from "#lib/ui/open-row.svelte"
 	import { entryNote } from "#lib/ui/owed-words"
@@ -125,7 +125,12 @@
 			cycle={cycleOf(entry)}
 			say={w.say}>
 			{#snippet lead()}
-				<span class="mini" data-g={groupColor(entry.card, groups) ?? undefined}>{entry.card.last4}</span>
+				<span
+					class="mini"
+					data-g={groupColor(entry.card, groups) ?? undefined}
+					data-p={groupPattern(entry.card, groups)}
+					>{entry.card.last4}</span
+				>
 			{/snippet}
 			{#snippet actions()}
 				{#if entry.kind !== "open"}

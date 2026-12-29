@@ -19,7 +19,7 @@
 	import { cardsGlance } from "#lib/domain/cards-glance"
 	import { cardsResults } from "#lib/domain/cards-view"
 	import { today } from "#lib/domain/date"
-	import { ownerName, sortOwners } from "#lib/domain/owner"
+	import { groupLabel as groupName, ownerName, sortOwners } from "#lib/domain/owner"
 	import { cardUse, groupRoom } from "#lib/domain/room"
 	import { nameOfLocation, placeOrder } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
@@ -40,7 +40,7 @@
 	 * *Filter* and *+ Add card* at its end), the sort and group chips and the filter chips, the glance
 	 * panels over the shown cards (DD-210), then the results. The page's static head holds the title and the tabs (_Cards · Limits_, `PageTabs`);
 	 * the limit groups are the Limits tab's (`LimitsPage`). The view lives in the address
-	 * (`?q=&f.locations=&f.owners=&f.status=&f.usage=&f.states=&f.fee=&sort=&dir=&by=`, RD-29), rewritten in place as it
+	 * (`?q=&f.locations=&f.owners=&f.groups=&f.status=&f.usage=&f.states=&f.fee=&sort=&dir=&by=`, RD-29), rewritten in place as it
 	 * changes. Everything here is the reader's data (PRD DD-172).
 	 *
 	 * A card opens in its detail panel (RD-23, `CardPanel`) at `?card=<id>`, beside the list from
@@ -104,6 +104,7 @@
 
 	const locationIds = (money: MoneyData) => money.locations.map((record) => record.id)
 	const ownerIds = (money: MoneyData) => money.owners.map((record) => record.id)
+	const groupIds = (money: MoneyData) => money.groups.map((record) => record.id)
 
 	const page = createPageState({
 		fetch: async () => {
@@ -113,7 +114,7 @@
 				money.groups.map((group) => [group.id, groupRoom(group, money.cards, money.ledgers, money.lists, "")]),
 			)
 			const credits = new Map(money.cards.map((c) => [c.id, money.ledgers.get(c.id)?.credit ?? 0]))
-			view = readCardsView(address.search(), locationIds(money), ownerIds(money))
+			view = readCardsView(address.search(), locationIds(money), ownerIds(money), groupIds(money))
 			const uses = new Map(money.cards.map((c) => [c.id, cardUse(c.id, money.ledgers, money.lists)]))
 			data = { money, rooms, credits, uses }
 		},
@@ -149,6 +150,14 @@
 				label: ownerName(owner, data?.money.owners),
 				clear: () => change({ owners: view.owners.filter((o) => o !== owner) }),
 			})),
+			...view.groups.map((id) => {
+				const group = data?.money.groups.find((g) => g.id === id)
+				return {
+					key: `group:${id}`,
+					label: group ? groupName(group, data?.money.owners) : id,
+					clear: () => change({ groups: view.groups.filter((g) => g !== id) }),
+				}
+			}),
 			...view.status.map((status) => ({
 				key: `status:${status}`,
 				label: t(`cards.status.${status}`),
@@ -257,7 +266,7 @@
 		const stopPanel = panel.start()
 		const removePop = address.onPop(() => {
 			view = data
-				? readCardsView(address.search(), locationIds(data.money), ownerIds(data.money))
+				? readCardsView(address.search(), locationIds(data.money), ownerIds(data.money), groupIds(data.money))
 				: readCardsView(address.search(), [])
 		})
 		void (async () => {
@@ -342,6 +351,7 @@
 						view={{ ...view }}
 						locations={data.money.locations}
 						owners={data.money.owners}
+						groups={data.money.groups}
 						count={countFor}
 						onapply={(next: CardsView) => {
 							side.closeFilter()

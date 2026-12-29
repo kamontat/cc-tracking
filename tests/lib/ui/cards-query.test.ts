@@ -28,6 +28,7 @@ test("round trip with repeated f.locations and f.owners", () => {
 		q: "kb x",
 		locations: ["bangkok", "krabi"],
 		owners: ["KC", "RI"],
+		groups: [],
 		usage: [],
 		states: [],
 		status: [],
@@ -81,6 +82,13 @@ test("f.fee repeats, read in the fees' order once each; unknown ones are ignored
 	expect(readCardsView("?f.fee=none&f.fee=waived&f.fee=pending&f.fee=met&f.fee=met", [])).toEqual(view)
 	expect(readCardsView("?f.fee=fixed", []).fee).toEqual(["fixed"])
 	expect(readCardsView("?f.fee=zzz", []).fee).toEqual([])
+})
+
+test("f.groups repeats, keeping only stored groups' ids, in the address's order once each", () => {
+	const view: CardsView = { ...DEFAULT_CARDS_VIEW, groups: ["g2", "g1"] }
+	expect(writeCardsView(view)).toBe("?f.groups=g2&f.groups=g1")
+	expect(readCardsView("?f.groups=g2&f.groups=gone&f.groups=g1&f.groups=g2", [], undefined, ["g1", "g2"])).toEqual(view)
+	expect(readCardsView("?f.groups=g1", []).groups).toEqual([])
 })
 
 test("the fee sort runs soonest fee first, and survives a round trip", () => {
@@ -149,9 +157,16 @@ test("the Limits view: the defaults read from nothing and write as nothing", () 
 })
 
 test("the Limits view round trips q, repeated f.owners, sort and dir", () => {
-	const view: LimitsView = { q: "kb x", owners: ["KC", "RI"], sort: "used", dir: "asc" }
+	const view: LimitsView = {
+		q: "kb x",
+		owners: ["KC", "RI"],
+		used: ["0-20", "over"],
+		sort: "used",
+		dir: "asc",
+		by: "status",
+	}
 	const text = writeLimitsView(view)
-	expect(text).toBe("?q=kb+x&f.owners=KC&f.owners=RI&sort=used&dir=asc")
+	expect(text).toBe("?q=kb+x&f.owners=KC&f.owners=RI&f.used=0-20&f.used=over&sort=used&dir=asc&by=status")
 	expect(readLimitsView(text)).toEqual(view)
 })
 
@@ -163,7 +178,15 @@ test("the Limits view writes dir only off the sort's own, room and used running 
 })
 
 test("the Limits view ignores unknown values and the Cards tab's keys", () => {
-	expect(readLimitsView("?sort=card&dir=up&f.owners=XX&f.locations=krabi&by=none&limit=g1")).toEqual(
+	expect(readLimitsView("?sort=card&dir=up&f.owners=XX&f.used=90&f.locations=krabi&by=place&limit=g1")).toEqual(
 		DEFAULT_LIMITS_VIEW,
 	)
+})
+
+test("the Limits view groups by holder unless the address says by=status or by=none (DD-255)", () => {
+	expect(DEFAULT_LIMITS_VIEW.by).toBe("holder")
+	expect(readLimitsView("?by=none").by).toBe("none")
+	expect(readLimitsView("?by=status").by).toBe("status")
+	expect(writeLimitsView({ ...DEFAULT_LIMITS_VIEW, by: "none" })).toBe("?by=none")
+	expect(writeLimitsView({ ...DEFAULT_LIMITS_VIEW, by: "holder" })).toBe("")
 })

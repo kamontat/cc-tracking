@@ -15,8 +15,12 @@ import {
 import {
 	DEFAULT_LIMITS_VIEW,
 	LIMITS_DIRS,
+	LIMITS_GROUPS,
 	LIMITS_SORTS,
+	LIMITS_USED,
+	type LimitsGroup,
 	type LimitsSort,
+	type LimitsUsed,
 	type LimitsView,
 } from "#lib/domain/limits-view"
 import { DEFAULT_OWNERS } from "#lib/domain/owner"
@@ -54,9 +58,10 @@ export function writeCardFilter(p: URLSearchParams, filter: CardFilter): void {
 }
 
 /**
- * The Cards tab's state from `/cards?q=&f.locations=&f.owners=&f.status=&f.usage=&f.states=&f.fee=&sort=&dir=&by=` (RD-29);
+ * The Cards tab's state from `/cards?q=&f.locations=&f.owners=&f.groups=&f.status=&f.usage=&f.states=&f.fee=&sort=&dir=&by=` (RD-29);
  * unknown values read as defaults, and a missing `dir` as the sort's own (`CARDS_DIRS`). An
- * `f.locations` is kept only when it is one of `locationIds`, an `f.owners` one of `ownerIds`;
+ * `f.locations` is kept only when it is one of `locationIds`, an `f.owners` one of `ownerIds`,
+ * an `f.groups` one of `groupIds` (in the address's order, once each, DD-257);
  * `f.status`, `f.usage`, `f.states` and `f.fee` read in `CARDS_STATUSES`', `CARDS_USAGES`',
  * `CARDS_STATES`' and `CARDS_FEES`' order, once each.
  */
@@ -64,6 +69,7 @@ export function readCardsView(
 	search: string,
 	locationIds: readonly string[],
 	ownerIds: readonly string[] = STARTING_OWNER_IDS,
+	groupIds: readonly string[] = [],
 ): CardsView {
 	const p = new URLSearchParams(search)
 	const sort = p.get("sort")
@@ -74,6 +80,7 @@ export function readCardsView(
 	const fee = p.getAll("f.fee")
 	return {
 		...readCardFilter(p, locationIds, ownerIds),
+		groups: [...new Set(p.getAll("f.groups"))].filter((id) => groupIds.includes(id)),
 		usage: CARDS_USAGES.filter((value) => usage.includes(value)),
 		states: CARDS_STATES.filter((value) => states.includes(value)),
 		status: CARDS_STATUSES.filter((value) => status.includes(value)),
@@ -84,10 +91,11 @@ export function readCardsView(
 	}
 }
 
-/** `""` for the defaults, else `?` and the fields that differ, `f.locations`, `f.owners`, `f.status`, `f.usage`, `f.states` and `f.fee` repeated. */
+/** `""` for the defaults, else `?` and the fields that differ, `f.locations`, `f.owners`, `f.groups`, `f.status`, `f.usage`, `f.states` and `f.fee` repeated. */
 export function writeCardsView(view: CardsView): string {
 	const p = new URLSearchParams()
 	writeCardFilter(p, view)
+	for (const group of view.groups) p.append("f.groups", group)
 	for (const status of view.status) p.append("f.status", status)
 	for (const usage of view.usage) p.append("f.usage", usage)
 	for (const state of view.states) p.append("f.states", state)
@@ -106,7 +114,7 @@ export const LIMITS_ADDRESS = "/cards/limits"
 export const limitAddress = (id: string): string => `${LIMITS_ADDRESS}?${new URLSearchParams({ limit: id })}`
 
 /**
- * The Limits tab's state from `/cards/limits?q=&f.owners=&sort=&dir=` (RD-29); unknown values read
+ * The Limits tab's state from `/cards/limits?q=&f.owners=&f.used=&sort=&dir=&by=` (RD-29, DD-255, DD-256); unknown values read
  * as defaults, and a missing `dir` as the sort's own (`LIMITS_DIRS`). An `f.owners` is kept only
  * when it is one of `ownerIds`, the stored records' ids.
  */
@@ -117,8 +125,10 @@ export function readLimitsView(search: string, ownerIds: readonly string[] = STA
 	return {
 		q: p.get("q") ?? "",
 		owners: known(ownerIds, p.getAll("f.owners")),
+		used: known(LIMITS_USED, p.getAll("f.used")) as LimitsUsed[],
 		sort: field,
 		dir: readDir(p.get("dir"), field, LIMITS_DIRS),
+		by: LIMITS_GROUPS.includes(p.get("by") as LimitsGroup) ? (p.get("by") as LimitsGroup) : DEFAULT_LIMITS_VIEW.by,
 	}
 }
 
@@ -127,8 +137,10 @@ export function writeLimitsView(view: LimitsView): string {
 	const p = new URLSearchParams()
 	if (view.q) p.set("q", view.q)
 	for (const o of view.owners) p.append("f.owners", o)
+	for (const u of view.used) p.append("f.used", u)
 	if (view.sort !== DEFAULT_LIMITS_VIEW.sort) p.set("sort", view.sort)
 	if (view.dir !== LIMITS_DIRS[view.sort]) p.set("dir", view.dir)
+	if (view.by !== DEFAULT_LIMITS_VIEW.by) p.set("by", view.by)
 	const text = p.toString()
 	return text ? `?${text}` : ""
 }
