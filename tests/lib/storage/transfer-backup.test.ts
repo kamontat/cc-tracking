@@ -13,6 +13,7 @@ import {
 	samplePurchaseList,
 	sampleStatementDates,
 } from "#lib/storage/contract"
+import { ensureUnknownLocation } from "#lib/storage/ensure-unknown-location"
 import { InMemoryRepository } from "#lib/storage/repository"
 import { seedLocations } from "#lib/storage/seed-locations"
 import { seedOwners } from "#lib/storage/seed-owners"
@@ -205,6 +206,18 @@ describe("backup version 3", () => {
 		// A rename, or a place of the reader's own, is not a seed any more.
 		expect(onlySeededDefaults([bangkok, sampleLocation({ name: "Ao Nang" })])).toBe(false)
 		expect(onlySeededDefaults([bangkok, sampleLocation({ id: "chiang-mai" })])).toBe(false)
+		// The built-in Unknown place is always there, so it never makes a browser look used.
+		expect(onlySeededDefaults([bangkok, { id: "unknown", name: "Unknown", takesPurchases: false }])).toBe(true)
+	})
+
+	test("over only seeded defaults, the built-in Unknown place stays though the file lacks it", async () => {
+		const repo = new InMemoryRepository()
+		await seedLocations(repo, { getItem: () => null, setItem: () => {} })
+		await ensureUnknownLocation(repo)
+		await importBackup(repo, parseAnyBackup(v3({ locations: [sampleLocation({ name: "Ao Nang" })] })), {
+			overSeeded: true,
+		})
+		expect((await repo.listLocations()).map((r) => r.id)).toEqual(["krabi", "unknown"])
 	})
 
 	test("over only seeded defaults, the file's locations win and an unused default it lacks goes", async () => {
@@ -368,7 +381,7 @@ describe("backup version 3", () => {
 	test("a version 1 or 2 file is rejected as unsupported", () => {
 		rejects(JSON.stringify({ version: 1 }), "backup.version")
 		rejects(v3({ version: 2 }), "backup.version")
-		rejects(v3({ version: 9 }), "backup.version")
+		rejects(v3({ version: 10 }), "backup.version")
 	})
 
 	test("an unreadable file is rejected", () => {
@@ -763,10 +776,10 @@ describe("backup version 7", () => {
 		}
 	})
 
-	test("version 9 is refused, naming 3–8", () => {
-		const failure = captureThrow(() => parseAnyBackup(v7({ version: 9 }))) as MessageError
+	test("version 10 is refused, naming 3–9", () => {
+		const failure = captureThrow(() => parseAnyBackup(v7({ version: 10 }))) as MessageError
 		expect(failure.key).toBe("backup.version")
-		expect(failure.params).toMatchObject({ oldest: 3, newest: 8 })
+		expect(failure.params).toMatchObject({ oldest: 3, newest: 9 })
 	})
 
 	test("a tombstone and a stamp come through the parse", () => {
@@ -827,7 +840,7 @@ describe("backup version 8", () => {
 		const list = samplePurchaseList({ lines: [{ cardId: "k1", amount: 1_000, shopId: "s1" }] })
 		await importBackup(repo, parseAnyBackup(v8({ cards: [card], purchases: [purchase], lists: [list] })))
 		const out = await exportBackup(repo, NOW)
-		expect(out.version).toBe(8)
+		expect(out.version).toBe(BACKUP_VERSION)
 		expect(out.cards[0]).toMatchObject({ shops: SHOPS, annualFee: fee("s1") })
 		expect(out.purchases).toEqual([purchase])
 		expect(out.lists).toEqual([list])
@@ -854,5 +867,80 @@ describe("backup version 8", () => {
 		expect(problemOf(v8({ purchases: [samplePurchase({ annualFee: "yes" } as never)] }))).toBe(
 			"backup.problem.badFeeMark",
 		)
+	})
+})
+
+describe("backup version 9 (DD-253)", () => {
+	const seeded = async () => {
+		const repo = new InMemoryRepository()
+		await importBackup(
+			repo,
+			parseAnyBackup(
+				v4({
+					purchases: [
+						samplePurchase({ id: "old", date: "2025-01-05" }),
+						samplePurchase({ id: "new", date: "2026-09-05" }),
+					],
+					payments: [sampleCardPayment({ id: "y1", date: "2026-09-20" })],
+					statementDates: [sampleStatementDates()],
+					lists: [samplePurchaseList({ date: "2025-01-02" })],
+				}),
+			),
+		)
+		await repo.saveDeleted({ kind: "card", key: "gone", deletedAt: "2026-10-01T00:00:00.000Z" })
+		await repo.saveDeleted({ kind: "purchase", key: "k1:p9", deletedAt: "2026-10-01T00:00:00.000Z" })
+		return repo
+	}
+
+	test("a full export is version 9 with no scope", async () => {
+		const out = await exportBackup(await seeded(), NOW)
+		expect(out.version).toBe(9)
+		expect(BACKUP_VERSION).toBe(9)
+		expect(out.scope).toBeUndefined()
+		expect(out.purchases).toHaveLength(2)
+	})
+
+	test("a cards-only export carries cards, groups, locations and owners, and only their deletes", async () => {
+		const out = await exportBackup(await seeded(), NOW, { kinds: ["cards"] })
+		expect(out.scope).toEqual({ kinds: ["cards"] })
+		expect(out.cards).toHaveLength(1)
+		expect(out.limitGroups).toHaveLength(1)
+		expect(out.locations.length).toBeGreaterThan(0)
+		expect(out.owners.length).toBeGreaterThan(0)
+		expect(out.purchases).toEqual([])
+		expect(out.payments).toEqual([])
+		expect(out.statementDates).toEqual([])
+		expect(out.lists).toEqual([])
+		expect(out.deleted).toEqual([{ kind: "card", key: "gone", deletedAt: "2026-10-01T00:00:00.000Z" }])
+	})
+
+	test("a period keeps only the records dated in it, and names it in the scope", async () => {
+		const out = await exportBackup(await seeded(), NOW, {
+			kinds: ["cards", "purchases", "payments", "lists"],
+			from: "2026-06-01",
+		})
+		expect(out.scope).toEqual({ kinds: ["cards", "purchases", "payments", "lists"], from: "2026-06-01" })
+		expect(out.purchases.map((p) => p.id)).toEqual(["new"])
+		expect(out.payments).toHaveLength(1)
+		expect(out.lists).toEqual([])
+	})
+
+	test("a scoped file reads back with its scope", async () => {
+		const out = await exportBackup(await seeded(), NOW, { kinds: ["cards"] })
+		expect(parseAnyBackup(JSON.stringify(out)).scope).toEqual({ kinds: ["cards"] })
+	})
+
+	test("an older version reads as a full copy, with no scope", () => {
+		expect(parseAnyBackup(v4()).scope).toBeUndefined()
+	})
+
+	test.each([
+		["kinds that are not a list", { kinds: "cards" }],
+		["a kind it does not know", { kinds: ["cards", "shops"] }],
+		["no kind at all", { kinds: [] }],
+		["a start that is not a date", { kinds: ["cards"], from: "soon" }],
+		["an end that is not a date", { kinds: ["cards"], to: 3 }],
+	])("a scope with %s is refused", (_, scope) => {
+		rejects(JSON.stringify({ ...JSON.parse(v4()), version: 9, deleted: [], scope }), "backup.unreadable")
 	})
 })

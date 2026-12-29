@@ -11,6 +11,7 @@ import type {
 	Tombstone,
 } from "#lib/domain/types"
 
+import { isBuiltInLocation } from "#lib/domain/locations"
 import { canDeleteOwner } from "#lib/domain/owner"
 import { pairKey, recordKey } from "#lib/domain/record-key"
 import { defaultSettings, type Settings } from "#lib/domain/settings"
@@ -59,7 +60,10 @@ export interface Repository {
 	/** In stored order, by id. */
 	listLocations(): Promise<LocationRecord[]>
 	saveLocation(location: LocationRecord, options?: WriteOptions): Promise<void>
-	/** Throws `guard.locationInUse` while a card is kept there. */
+	/**
+	 * Throws `guard.locationInUse` while a card is kept there. Saving or deleting the built-in
+	 * Unknown place throws `guard.locationBuiltIn` unless raw (the startup repair, a restore).
+	 */
 	deleteLocation(id: string, options?: WriteOptions): Promise<void>
 
 	/** In stored order, by id. */
@@ -273,10 +277,12 @@ export class InMemoryRepository implements Repository {
 	}
 
 	async saveLocation(location: LocationRecord, options?: WriteOptions): Promise<void> {
+		if (isBuiltInLocation(location.id) && !options?.raw) throw new MessageError("guard.locationBuiltIn")
 		this.put(this.locations, "location", encodeURIComponent(location.id), location, options)
 	}
 
 	async deleteLocation(id: string, options?: WriteOptions): Promise<void> {
+		if (isBuiltInLocation(id) && !options?.raw) throw new MessageError("guard.locationBuiltIn")
 		for (const card of this.cards.values()) {
 			if (card.location === id) {
 				throw new MessageError("guard.locationInUse")

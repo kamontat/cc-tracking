@@ -572,6 +572,17 @@ export function repositoryContract(name: string, create: () => Repository): void
 			expect(await repo.listLocations()).toHaveLength(1)
 		})
 
+		test("refuses to change or delete the built-in Unknown location, except raw", async () => {
+			const unknown = { id: "unknown", name: "Unknown", takesPurchases: false }
+			await repo.saveLocation(unknown, { raw: true })
+			expect(await guardKey(repo.saveLocation({ ...unknown, name: "Lost" }))).toBe("guard.locationBuiltIn")
+			expect(await guardKey(repo.saveLocation({ ...unknown, takesPurchases: true }))).toBe("guard.locationBuiltIn")
+			expect(await guardKey(repo.deleteLocation("unknown"))).toBe("guard.locationBuiltIn")
+			expect(await repo.listLocations()).toEqual([unknown])
+			await repo.deleteLocation("unknown", { raw: true })
+			expect(await repo.listLocations()).toEqual([])
+		})
+
 		test("a location can be deleted once no card is kept there", async () => {
 			await repo.saveLocation(sampleLocation())
 			await repo.saveCard(sampleCard({ location: "krabi" }))

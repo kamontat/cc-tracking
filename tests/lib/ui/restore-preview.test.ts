@@ -12,7 +12,7 @@ import {
 	sampleOwner,
 	samplePurchase,
 } from "#lib/storage/contract"
-import { planMerge } from "#lib/storage/merge-plan"
+import { planMerge, planRestore } from "#lib/storage/merge-plan"
 import { PREVIEW_ITEM_LIMIT, previewTab, restorePreview } from "#lib/ui/restore-preview"
 
 const T1 = "2026-11-01T00:00:00.000Z"
@@ -30,7 +30,7 @@ const base = (patch: Partial<MergeSnapshot> = {}): MergeSnapshot => ({
 	deleted: [],
 	...patch,
 })
-const file = (patch: Partial<MergeSnapshot> = {}): Backup => ({ version: 8, exportedAt: T2, ...base(patch) })
+const file = (patch: Partial<MergeSnapshot> = {}): Backup => ({ version: 9, exportedAt: T2, ...base(patch) })
 
 /** Each purchase in a preview as its action, label and reason. */
 const purchases = (preview: ReturnType<typeof restorePreview>) =>
@@ -72,7 +72,7 @@ describe("restorePreview", () => {
 			["keep", "05 Sep 2026 · ฿100.00 · KBank Visa", "Changed here more recently", null],
 			["keep", "05 Sep 2026 · ฿100.00 · KBank Visa", "Only here", null],
 		])
-		expect(preview.counts).toEqual({ add: 1, update: 0, delete: 1, keep: 3, same: 4 })
+		expect(preview.counts).toEqual({ add: 1, update: 0, archive: 0, delete: 1, keep: 3, same: 4 })
 	})
 
 	test("Replace adds, updates or deletes the same records, warning where a newer change here is lost", () => {
@@ -153,7 +153,7 @@ describe("restorePreview", () => {
 		setLocale("en")
 		const preview = restorePreview(planMerge(base(), file()), "merge")
 		expect(preview.nothing).toBe(true)
-		expect(preview.counts).toEqual({ add: 0, update: 0, delete: 0, keep: 0, same: 4 })
+		expect(preview.counts).toEqual({ add: 0, update: 0, archive: 0, delete: 0, keep: 0, same: 4 })
 	})
 
 	test("Replace over records only here deletes them all", () => {
@@ -162,6 +162,40 @@ describe("restorePreview", () => {
 		const preview = restorePreview(planMerge(here, file()), "replace")
 		expect(preview.nothing).toBe(false)
 		expect(preview.deletes).toBe(1)
+	})
+
+	test("a card the copy deleted but records here use is archived, saying why (DD-253)", () => {
+		setLocale("en")
+		const here = base({ purchases: [samplePurchase({ updatedAt: T2 })] })
+		const there = file({ cards: [], deleted: [{ kind: "card", key: "k1", deletedAt: T2 }] })
+		const preview = restorePreview(planMerge(here, there), "merge")
+		const card = preview.kinds.find((kind) => kind.kind === "card")?.items[0]
+		expect(card?.action).toBe("archive")
+		expect(card?.reason).toBe("Deleted in the copy, but records here use it, so it is archived instead")
+		expect(preview.counts.archive).toBe(1)
+		expect(preview.nothing).toBe(false)
+	})
+
+	test("Replace over cards archives a card only here that records use, and deletes the rest only here", () => {
+		setLocale("en")
+		const here = base({
+			cards: [sampleCard(), sampleCard({ id: "k2", name: "Spare" })],
+			purchases: [samplePurchase({ cardId: "k2" })],
+		})
+		const plan = planRestore(here, file(), { scope: { kinds: ["cards"] }, strategy: "replace" })
+		const cards = restorePreview(plan, "replace").kinds.find((kind) => kind.kind === "card")?.items
+		expect(cards?.map((item) => [item.action, item.reason ?? null])).toEqual([
+			["archive", "Not in the copy, but records here use it, so it is archived instead"],
+			["same", null],
+		])
+	})
+
+	test("Replace over a scope says a record only here is only here", () => {
+		setLocale("en")
+		const here = base({ payments: [sampleCardPayment()] })
+		const plan = planRestore(here, file(), { scope: { kinds: ["payments"] }, strategy: "replace" })
+		const item = restorePreview(plan, "replace").kinds.find((kind) => kind.kind === "payment")?.items[0]
+		expect([item?.action, item?.reason]).toEqual(["delete", "Only here"])
 	})
 
 	test("reads in Thai", () => {

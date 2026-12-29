@@ -26,6 +26,7 @@
 	import { compareDates, dayMonth, today } from "#lib/domain/date"
 	import { overRoom as overRoomOf, roomFor } from "#lib/domain/home"
 	import { nextBill } from "#lib/domain/ledger"
+	import { isBuiltInLocation } from "#lib/domain/locations"
 	import { formatAmount, formatAmountInput } from "#lib/domain/money"
 	import { payFigures } from "#lib/domain/pay"
 	import { creditShift, isLocked } from "#lib/domain/saved-list"
@@ -429,6 +430,8 @@
 		if (card.archived) return { text: t("card.archivedNote") }
 		// No stored limit group is invalid data (RD-27): not offered, and nothing said about it.
 		if (data && !roomFor(card, data)) return { text: "" }
+		// A lost card: no tick fixes it, only saying where it is (DR-14).
+		if (isBuiltInLocation(card.location)) return { text: t("card.unknownPlace") }
 		if (data && !canPurchase(card, data.locations)) {
 			// The note's "Settings › Locations" is the link itself, cut out of the sentence at {link}.
 			const location = nameOfLocation(data.locations, card.location)

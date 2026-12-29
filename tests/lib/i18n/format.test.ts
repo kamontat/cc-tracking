@@ -109,3 +109,21 @@ test("names the places that take purchases, A to Z in the reader's language", ()
 	setLocale("en")
 	expect(purchasePlaces([])).toEqual([])
 })
+
+test("names the Unknown location from the catalog, whatever is stored", () => {
+	setLocale("en")
+	expect(locationName({ id: "unknown", name: "Somewhere" })).toBe("Unknown")
+	setLocale("th")
+	expect(locationName({ id: "unknown", name: "Unknown" })).toBe("ไม่ทราบ")
+	setLocale("en")
+})
+
+test("lists the Unknown location last, after every other place", () => {
+	setLocale("en")
+	const records = [
+		{ id: "unknown", name: "Unknown" },
+		{ id: "zz", name: "Zulu" },
+		{ id: "aa", name: "Alpha" },
+	]
+	expect(sortLocations(records).map((r) => r.id)).toEqual(["aa", "zz", "unknown"])
+})

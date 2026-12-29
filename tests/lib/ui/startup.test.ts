@@ -16,7 +16,16 @@ test("opens the store and seeds the three locations on a fresh one", async () =>
 	const repo = new InMemoryRepository()
 	const opened = await openRepository({ storage, createRepo: () => repo })
 	expect(opened).toEqual({ ok: true, repo })
-	expect((await repo.listLocations()).map((r) => r.id).sort()).toEqual(["bangkok", "krabi", "phichit"])
+	expect((await repo.listLocations()).map((r) => r.id).sort()).toEqual(["bangkok", "krabi", "phichit", "unknown"])
+})
+
+test("opens the store with the built-in Unknown place, even after the seed has run", async () => {
+	const storage = globalThis.localStorage
+	storage.setItem(SEED_KEY, "done")
+	const repo = new InMemoryRepository()
+	await repo.saveLocation({ id: "krabi", name: "Krabi", takesPurchases: true })
+	await openRepository({ storage, createRepo: () => repo })
+	expect((await repo.listLocations()).map((r) => r.id)).toEqual(["krabi", "unknown"])
 })
 
 test("opens the store, seeds the three owners and points every group at one", async () => {

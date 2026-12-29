@@ -3,10 +3,8 @@
 	import type { LocationRecord, OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { Repository } from "#lib/storage/repository"
-	import type { BackupCounts } from "#lib/storage/transfer-backup"
 	import type { AddressBar } from "#lib/ui/address-bar"
 	import type { PurgedDetail } from "#lib/ui/purge"
-	import type { RestoredDetail } from "#lib/ui/restore"
 	import type { Opened } from "#lib/ui/startup"
 
 	import { onMount, untrack } from "svelte"
@@ -14,16 +12,15 @@
 	import StorageMeter from "#components/atoms/StorageMeter.svelte"
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import SidePanel from "#components/molecules/SidePanel.svelte"
+	import DeletePanel from "#components/organisms/DeletePanel.svelte"
+	import ExportPanel from "#components/organisms/ExportPanel.svelte"
 	import LocationsEditor from "#components/organisms/LocationsEditor.svelte"
 	import OwnersEditor from "#components/organisms/OwnersEditor.svelte"
-	import PurgeSheet from "#components/organisms/PurgeSheet.svelte"
-	import RestoreSheet from "#components/organisms/RestoreSheet.svelte"
+	import RestorePanel from "#components/organisms/RestorePanel.svelte"
 	import { today } from "#lib/domain/date"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { forceRefresh } from "#lib/offline/register"
-	import { SEED_KEY, seedLocations } from "#lib/storage/seed-locations"
-	import { OWNERS_SEED_KEY, seedOwners } from "#lib/storage/seed-owners"
-	import { countRecords, exportBackup } from "#lib/storage/transfer-backup"
+	import { exportBackup } from "#lib/storage/transfer-backup"
 	import { browserBar } from "#lib/ui/address-bar"
 	import {
 		type DataSummary,
@@ -37,19 +34,20 @@
 	import { developerMode, setDeveloperMode } from "#lib/ui/developer-mode.svelte"
 	import { applyExperiments, EXPERIMENTS, experiments, setExperiment } from "#lib/ui/experiments.svelte"
 	import { createPageState } from "#lib/ui/page-state"
-	import { countsText } from "#lib/ui/record-counts"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
-	import { backupFilename, locationsSummary, ownersSummary, prepareBackupFile } from "#lib/ui/settings"
+	import { locationsSummary, ownersSummary } from "#lib/ui/settings"
 	import { openRepository } from "#lib/ui/startup"
 
 	/**
-	 * The Settings page's island (RD-19): its sections in `.set` panels, Your data, Display,
-	 * Locations and owners, Experiments and Developer in the main column, Backup, Reset and About
-	 * beside them from 900px (CD-11). The
-	 * Locations and Owners rows each open their editor in the detail panel beside the page
-	 * (`?panel=locations`, `?panel=owners`, RD-17, RD-30), whose writes sum the rows up again; the
-	 * Data summary row opens what the store holds (`?panel=data`, RD-31). Display and About come in as slots, since they need none of the reader's data; the rest reads or writes the store,
-	 * so it renders in the browser (PRD DD-172). app.css draws its markup.
+	 * The Settings page's island (RD-19): its sections in `.set` panels, Data, Experiments and
+	 * Developer in the main column, Display, Locations and owners and About beside them from 900px;
+	 * in one column Data, Display, Locations and owners, Experiments, Developer, About (CD-11). The Locations and Owners rows each open their editor in the detail panel
+	 * beside the page (`?panel=locations`, `?panel=owners`, RD-17, RD-30), whose writes sum the
+	 * rows up again; the Data section's rows open what the store holds (`?panel=data`, RD-31) and
+	 * Export, Restore and Delete (`?panel=export`, `restore`, `delete`, DD-253), each a filter
+	 * sheet in the panel, which closes when it has done its work and the section says what it did.
+	 * Display and About come in as slots, since they need none of the reader's data; the rest reads
+	 * or writes the store, so it renders in the browser (PRD DD-172). app.css draws its markup.
 	 */
 	interface Props {
 		/** Opens the store; tests pass one over an in-memory repository. */
@@ -83,7 +81,7 @@
 	}: Props = $props()
 
 	/** The panels a row opens, by the name the address gives them. */
-	const PANELS = ["locations", "owners", "data"] as const
+	const PANELS = ["locations", "owners", "data", "export", "restore", "delete"] as const
 	type PanelName = (typeof PANELS)[number]
 	const isPanel = (id: string): id is PanelName => (PANELS as readonly string[]).includes(id)
 
@@ -141,15 +139,6 @@
 	/** Bumped after every load, so the banner re-reads the page state's error. */
 	let painted = $state(0)
 
-	/** Which sheet is open; closing one forgets its steps, so the next opens fresh. */
-	let openSheet = $state<"restore" | "purge" | null>(null)
-	let copied = $state(false)
-	// Counts and names rather than sentences, so each message follows a language switch.
-	let imported = $state<RestoredDetail | null>(null)
-	let resetCounts = $state<BackupCounts | null>(null)
-	let resetDone = $state(false)
-	let purged = $state<PurgedDetail | null>(null)
-
 	const countData = async (store: Repository) => {
 		data = summariseData(await exportBackup(store, new Date()), storedBytes(storage))
 	}
@@ -175,7 +164,7 @@
 	})
 
 	/** Runs `action` against the store through the page state's guard. */
-	const guard = (action: (repo: Repository) => Promise<void>, messageKey: MessageKey) => {
+	const _guard = (action: (repo: Repository) => Promise<void>, messageKey: MessageKey) => {
 		const store = repo
 		return store ? page.guard(() => action(store), messageKey) : Promise.resolve()
 	}
@@ -183,104 +172,18 @@
 	/** Turns Developer mode on or off (DD-224) for this visit only: nothing is stored (DD-229). */
 	const onDeveloper = () => setDeveloperMode(!developerMode.on)
 
-	const onExport = () =>
-		guard(async (store) => {
-			const { filename, text } = await prepareBackupFile(store)
-			const url = URL.createObjectURL(new Blob([text], { type: "application/json" }))
-			const link = document.createElement("a")
-			link.href = url
-			link.download = filename
-			link.click()
-			// Revoking synchronously after click() risks revoking before the browser has started
-			// reading the blob (a long-standing source of dropped downloads); a tick later is safe.
-			setTimeout(() => URL.revokeObjectURL(url), 0)
-		}, "backup.error.export")
-
-	const onCopy = () => {
-		copied = false
-		return guard(async (store) => {
-			// Compact, unlike the file: pasted text is carried around, not read, so skip the indent.
-			await navigator.clipboard.writeText(JSON.stringify(await exportBackup(store, new Date())))
-			copied = true
-		}, "backup.error.copy")
-	}
-
-	/** Only offered where the browser exposes it: older Firefox and plain-http pages do not. */
-	const canWriteClipboard = typeof navigator !== "undefined" && typeof navigator.clipboard?.writeText === "function"
-
-	const toggleSheet = (sheet: "restore" | "purge") => {
-		openSheet = openSheet === sheet ? null : sheet
-	}
-
-	/** The restore sheet wrote a copy: show its counts, and read the locations again. */
-	const onRestored = (detail: RestoredDetail) => {
-		imported = detail
-		resetDone = false
-		purged = null
-		openSheet = null
+	/**
+	 * A restore or delete rewrote the store: read it again for the rows, and bump `rewritten` so
+	 * an open editor reads it too. The data panel that did it stays open and says so itself.
+	 */
+	const reread = () => {
 		rewritten++
 		void page.load()
 	}
 
-	/** The purge sheet deleted old purchases: say how many in the Reset panel. */
-	const onPurged = (detail: PurgedDetail) => {
-		purged = detail
-		resetDone = false
-		openSheet = null
-		void page.load()
-	}
-
-	const onStartReset = () => {
-		resetDone = false
-		purged = null
-		return guard(async (store) => {
-			resetCounts = await countRecords(store)
-		}, "reset.error")
-	}
-
-	const onConfirmReset = () => {
-		imported = null
-		purged = null
-		return guard(async (store) => {
-			resetCounts = null
-			await store.clearAll()
-			// Seed the starting places again, so Home and the Locations page are not empty. The
-			// marker goes first: an in-memory repository's clearAll leaves storage alone.
-			storage.removeItem(SEED_KEY)
-			await seedLocations(store, storage)
-			// Likewise the starting owners, so a new limit group has someone to belong to.
-			storage.removeItem(OWNERS_SEED_KEY)
-			await seedOwners(store, storage)
-			owners = await store.listOwners()
-			setDeveloperMode(false)
-			await countData(store)
-			rewritten++
-			resetDone = true
-		}, "reset.error")
-	}
-
-	const importedMessage = $derived.by(() => {
-		void lang
-		if (!imported) return ""
-		return imported.file === undefined
-			? t("backup.importedText", { counts: countsText(imported) })
-			: t("backup.imported", { counts: countsText(imported), file: imported.file })
-	})
-
-	const resetMessage = $derived.by(() => {
-		void lang
-		if (resetDone) return t("reset.done")
-		if (!purged) return ""
-		return t(purged.count === 1 ? "purge.done.one" : "purge.done.many", {
-			count: purged.count,
-			age: t(`purge.span.${purged.age}`),
-		})
-	})
-
-	/** What *Delete all data* would delete, kind by kind, following a language switch. */
-	const askText = (counts: BackupCounts) => {
-		void lang
-		return t("reset.ask", { counts: countsText(counts) })
+	const onDeleted = (detail: PurgedDetail | { everything: true }) => {
+		if ("everything" in detail) setDeveloperMode(false)
+		reread()
 	}
 
 	const summary = $derived.by(() => {
@@ -311,7 +214,10 @@
 	const PANEL_TITLES: Record<PanelName, MessageKey> = {
 		locations: "settings.locations.title",
 		owners: "settings.owners.title",
-		data: "settings.data.title",
+		data: "settings.data.summaryTitle",
+		export: "settings.export.title",
+		restore: "backup.restore.title",
+		delete: "settings.delete.title",
 	}
 
 	const onRetry = () => {
@@ -362,38 +268,42 @@
 						>
 						<span class="set-row__chev" aria-hidden="true">›</span>
 					</a>
-				</div>
-			</section>
-			<section class="set-section" data-section="display">
-				<h2>{tr("settings.display.title")}</h2>
-				<div class="set">{@render display?.()}</div>
-			</section>
-			<section class="set-section" data-section="locations">
-				<h2>{tr("settings.places.title")}</h2>
-				<div class="set">
+
 					<a
 						class="set-row"
-						data-row="locations"
-						href="/settings?panel=locations"
-						aria-current={current === "locations" ? "true" : undefined}
-						onclick={onRow("locations")}>
+						data-row="export"
+						href="/settings?panel=export"
+						aria-current={current === "export" ? "true" : undefined}
+						onclick={onRow("export")}>
 						<span class="set-row__text"
-							>{tr("settings.locations.manage")}<small class="set-row__sub">{summary}</small></span
+							>{tr("settings.data.export")}<small class="set-row__sub">{tr("settings.data.exportHint")}</small></span
 						>
-						<span class="set-row__chev" aria-hidden="true">›</span>
+						<span class="set-row__action">{tr("settings.data.exportAction")}</span>
 					</a>
 					<a
 						class="set-row"
-						data-row="owners"
-						href="/settings?panel=owners"
-						aria-current={current === "owners" ? "true" : undefined}
-						onclick={onRow("owners")}>
+						data-row="restore"
+						href="/settings?panel=restore"
+						aria-current={current === "restore" ? "true" : undefined}
+						onclick={onRow("restore")}>
 						<span class="set-row__text"
-							>{tr("settings.owners.manage")}<small class="set-row__sub">{ownersLine}</small></span
+							>{tr("settings.data.restore")}<small class="set-row__sub">{tr("settings.data.restoreHint")}</small></span
 						>
-						<span class="set-row__chev" aria-hidden="true">›</span>
+						<span class="set-row__action" data-variant="quiet">{tr("settings.data.restoreAction")}</span>
+					</a>
+					<a
+						class="set-row"
+						data-row="delete"
+						href="/settings?panel=delete"
+						aria-current={current === "delete" ? "true" : undefined}
+						onclick={onRow("delete")}>
+						<span class="set-row__text"
+							>{tr("settings.data.delete")}<small class="set-row__sub">{tr("settings.data.deleteHint")}</small></span
+						>
+						<span class="set-row__action" data-variant="danger">{tr("settings.data.deleteAction")}</span>
 					</a>
 				</div>
+				<p class="set-note">{tr("settings.data.note")}</p>
 			</section>
 			<section class="set-section" data-section="experiments">
 				<h2>{tr("settings.experiments.title")}</h2>
@@ -441,102 +351,36 @@
 			</section>
 		</div>
 		<div class="settings-grid__side">
-			<section class="set-section" data-section="backup">
-				<h2>{tr("backup.title")}</h2>
-				<div class="set">
-					<button class="set-row" type="button" data-row="download" onclick={onExport}>
-						<span class="set-row__text"
-							>{tr("settings.backup.download")}<small class="set-row__sub">{backupFilename(new Date())}</small></span
-						>
-						<span class="set-row__action">{tr("settings.backup.downloadAction")}</span>
-					</button>
-					{#if canWriteClipboard}
-						<button class="set-row" type="button" data-row="copy" onclick={onCopy}>
-							<span class="set-row__text"
-								>{tr("settings.backup.copy")}<small class="set-row__sub">{tr("settings.backup.copyHint")}</small></span
-							>
-							<span class="set-row__action" data-variant="quiet" aria-live="polite"
-								>{copied ? tr("settings.backup.copied") : tr("settings.backup.copyAction")}</span
-							>
-						</button>
-					{/if}
-					<button
-						class="set-row"
-						type="button"
-						data-row="restore"
-						aria-haspopup="dialog"
-						aria-expanded={openSheet === "restore"}
-						onclick={() => toggleSheet("restore")}>
-						<span class="set-row__text"
-							>{tr("backup.restore.title")}<small class="set-row__sub">{tr("settings.backup.restoreHint")}</small></span
-						>
-						<span class="set-row__action" data-variant="quiet">{tr("settings.backup.restoreAction")}</span>
-					</button>
-				</div>
-				<p class="set-note">{tr("backup.warning")}</p>
-				<p class="import-status" role="status">{importedMessage}</p>
-				{#if openSheet === "restore" && repo}
-					<RestoreSheet
-						{repo}
-						{storage}
-						onrestored={onRestored}
-						onclose={() => {
-							openSheet = null
-						}} />
-				{/if}
+			<section class="set-section" data-section="display">
+				<h2>{tr("settings.display.title")}</h2>
+				<div class="set">{@render display?.()}</div>
 			</section>
-			<section class="set-section" data-section="reset">
-				<h2>{tr("reset.title")}</h2>
+			<section class="set-section" data-section="locations">
+				<h2>{tr("settings.places.title")}</h2>
 				<div class="set">
-					<button
+					<a
 						class="set-row"
-						type="button"
-						data-row="purge"
-						aria-haspopup="dialog"
-						aria-expanded={openSheet === "purge"}
-						onclick={() => toggleSheet("purge")}>
+						data-row="locations"
+						href="/settings?panel=locations"
+						aria-current={current === "locations" ? "true" : undefined}
+						onclick={onRow("locations")}>
 						<span class="set-row__text"
-							>{tr("settings.reset.purge")}<small class="set-row__sub">{tr("settings.reset.purgeHint")}</small></span
+							>{tr("settings.locations.manage")}<small class="set-row__sub">{summary}</small></span
 						>
-						<span class="set-row__action" data-variant="quiet">{tr("settings.reset.purgeAction")}</span>
-					</button>
-					{#if resetCounts === null}
-						<button class="set-row" type="button" data-row="delete-all" onclick={onStartReset}>
-							<span class="set-row__text"
-								>{tr("settings.reset.all")}<small class="set-row__sub">{tr("settings.reset.allHint")}</small></span
-							>
-							<span class="set-row__action" data-variant="danger">{tr("settings.reset.allAction")}</span>
-						</button>
-					{:else}
-						{@const counts = resetCounts}
-						<div class="set-ask">
-							<p class="set-ask__note">{askText(counts)}</p>
-							<div class="set-ask__actions">
-								<button
-									type="button"
-									data-action="keep-data"
-									onclick={() => {
-										resetCounts = null
-									}}>
-									{tr("reset.keep")}
-								</button>
-								<button data-variant="danger" type="button" data-action="delete-everything" onclick={onConfirmReset}>
-									{tr("reset.deleteEverything")}
-								</button>
-							</div>
-						</div>
-					{/if}
+						<span class="set-row__chev" aria-hidden="true">›</span>
+					</a>
+					<a
+						class="set-row"
+						data-row="owners"
+						href="/settings?panel=owners"
+						aria-current={current === "owners" ? "true" : undefined}
+						onclick={onRow("owners")}>
+						<span class="set-row__text"
+							>{tr("settings.owners.manage")}<small class="set-row__sub">{ownersLine}</small></span
+						>
+						<span class="set-row__chev" aria-hidden="true">›</span>
+					</a>
 				</div>
-				<p class="reset-status" role="status">{resetMessage}</p>
-				{#if openSheet === "purge" && repo}
-					<PurgeSheet
-						{repo}
-						today={today()}
-						onpurged={onPurged}
-						onclose={() => {
-							openSheet = null
-						}} />
-				{/if}
 			</section>
 			<section class="set-section" data-section="about">
 				<h2>{tr("about.title")}</h2>
@@ -565,7 +409,8 @@
 			title={tr(PANEL_TITLES[current])}
 			detail={current === "data" ? tr("settings.data.storageSub") : undefined}
 			onclose={() => panel.close()}>
-			{#key `${current}:${rewritten}`}
+			<!-- A data panel keeps its own state across a rewrite it made; the editors read again. -->
+			{#key `${current}:${current === "export" || current === "restore" || current === "delete" ? 0 : rewritten}`}
 				{#if current === "data"}
 					<dl class="set">
 						{#each dataRows as fact (fact.row)}
@@ -583,9 +428,15 @@
 							</div>
 						{/each}
 					</dl>
+				{:else if current === "export" && repo}
+					<ExportPanel {repo} today={today()} />
+				{:else if current === "restore" && repo}
+					<RestorePanel {repo} {storage} today={today()} onrestored={reread} />
+				{:else if current === "delete" && repo}
+					<DeletePanel {repo} {storage} today={today()} ondeleted={onDeleted} />
 				{:else if current === "locations"}
 					<LocationsEditor open={openOnce} onchange={() => void page.load()} />
-				{:else}
+				{:else if current === "owners"}
 					<OwnersEditor open={openOnce} onchange={() => void page.load()} />
 				{/if}
 			{/key}

@@ -4,15 +4,68 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-29: Experiments on by default, and a card's usage history in its panel
+## 2026-12-29: Pick what to export, restore or delete, a built-in Unknown place, and experiments on with a card's usage history
 
 ### BREAKING CHANGES
 
+- _Download a copy_, _Copy as text_, _Clean old data_ and _Delete all data_ are no longer rows in
+  _Settings_. They now live in the _Export a copy…_ and _Delete data…_ panels of the new _Data_
+  section. A copy made now can't be restored by an older version of the app.
 - Every experiment now starts on, _Trends_ included, even if you had turned it off before. Turn
   off any you don't want in _Settings_ > _Experiments_; the app remembers it in this browser.
 
 ### Features
 
+- _Settings_ has one _Data_ section in place of _Your data_, _Backup_ and _Reset_: _Data
+  summary_, _Export a copy…_, _Restore a copy…_ and _Delete data…_, each opening its panel
+  beside the page.
+- _Export a copy…_ picks _Kinds_ (_Cards and places_, _Purchases_, _Payments_, _Purchase
+  lists_) and a _Period_, shows what goes in, kind by kind, then _Download_ or _Copy_. With only
+  _Cards and places_, the file is a small `cc-tracking-cards-<date>.json` that carries card
+  details to another browser without its purchases and payments.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![The Data section beside the Export panel with only Cards and places ticked](docs/changelog/2026-12-29/export-en.png)
+
+  </details>
+
+- _Restore a copy…_ asks with the same _Kinds_ and _Period_, and a _Strategy_: _Merge: newer
+  side wins_ or _Replace: the copy wins_. Only what you pick is touched, either way. Restoring
+  cards only updates a card's place, statement day and the rest, and leaves its purchases
+  alone.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  <img src="docs/changelog/2026-12-29/restore-en.png" width="320" alt="Restore a copy of cards only, with two cards updated: a new location and a new billing cycle">
+
+  </details>
+
+- A card deleted in the copy that still has purchases here is archived rather than deleted.
+- _Delete data…_ picks _Kinds_, _Older than_ (_6 months_, _1 year_, _3 years_, _All_ or a
+  _Custom_ day) and a _Strategy_: _Paid off only_ keeps every balance as it is, _Everything
+  matching_ deletes just what you ticked and lists each card whose owed or credit changes.
+  Each kind opens on the records that go. Ticking _Cards and places_ deletes everything.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  <img src="docs/changelog/2026-12-29/delete-en.png" width="320" alt="Delete data with only Payments ticked, warning that two cards' owed will rise">
+
+  </details>
+
+- A built-in place, _Unknown_, holds cards whose place isn't known. It can't be renamed or
+  deleted, can't take purchases, and sits last in _Manage locations_ with a lock and _Built
+  in_. A card kept there says so in its panel.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Manage locations with Unknown pinned last, locked and marked Built in](docs/changelog/2026-12-29/locations-en.png)
+
+  </details>
 - A new experiment, _Usage history_, shows in each card's panel, between the annual fee and the
   _Statements_: what the card spent on each of its last 12 statements as bars, with the
   _12 statements_ total, the _Average a statement_ and when it was _Last used_.
@@ -26,11 +79,34 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
 ### Improvements
 
+- Each data panel says what it did, or what's wrong, in one banner over its buttons, and stays
+  open: a download, a copy, a restore or a delete. A date that isn't right is marked on the
+  date itself.
+- _Settings_ puts _Data_, _Experiments_ and _Developer_ on the left and _Display_, _Locations
+  and owners_ and _About_ on the right; on a phone, _Data_ comes first, then _Display_.
+- A card whose place no longer exists now moves to _Unknown_ instead of Bangkok.
 - Experiments are on unless you turn them off, so a new one shows up for you to try straight
   away.
 
+### Decisions
+
+- Cards only, because purchases and payments are kept in one browser while card details are
+  sometimes edited in another: the cards-only copy updates those details without the whole file.
+- Presets were dropped for the filter itself (kinds, period, strategy), and the panels reuse the
+  ledger's filter look rather than a new design.
+
 ### Technical
 
+- New `DataScope` (`#lib/domain/data-scope`); backups are version 9 with an optional `scope`
+  (`{ kinds, from?, to? }`), read from version 3 to 9 (DC-05, DD-253).
+- `planRestore` plans Merge and Replace over a scope; a new `archived` outcome keeps a card in
+  use, stamped now. `applyRestore` writes the plan.
+- `/settings?panel=` takes `export`, `restore` and `delete` (ENDPOINTS.md). `ExportPanel`,
+  `RestorePanel` and `DeletePanel` replace `RestoreSheet` and `PurgeSheet`; `KindRows`,
+  `PeriodChoices` and `.data-foot` are shared, and `resetAll` replaces the page's reset.
+- Delete's ways (`DeleteWay`: `paid`, `all`) take a cutoff day (`previewClean`, DD-252).
+- The built-in location is `unknown` (`UNKNOWN_LOCATION`, `ensureUnknownLocation`); storage
+  refuses a non-raw write to it (`guard.locationBuiltIn`, DD-251).
 - Experiment switches are saved as the names switched off, `cc:experiments-off` (space-separated);
   a blocked store reads as all on, and the old on-list `cc:experiments` is no longer read
   (DD-231).

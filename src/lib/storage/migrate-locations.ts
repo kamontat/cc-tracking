@@ -1,8 +1,7 @@
 import type { LocationRecord } from "#lib/domain/types"
 import type { Repository } from "#lib/storage/repository"
 
-import { DEFAULT_LOCATION } from "#lib/domain/location"
-import { defaultLocations } from "#lib/domain/locations"
+import { defaultLocations, UNKNOWN_LOCATION } from "#lib/domain/locations"
 
 export const MIGRATION_KEY = "cc:migration:location"
 
@@ -10,10 +9,10 @@ export const MIGRATION_KEY = "cc:migration:location"
  * Points every card at a stored location record, once per load.
  *
  * Cards written before the field was a closed set still hold free text, and a default record
- * can have gone. So each card is checked against the stored record ids: one kept at a default place whose record is missing
- * (`bangkok`, `phichit`, `krabi`) gets that default record back, taking no purchases; any
- * other unknown value moves the card to the `DEFAULT_LOCATION` record when stored, else to the
- * first record by id, so the result never depends on the reader's language.
+ * can have gone. So each card is checked against the stored record ids: one kept at a default
+ * place whose record is missing (`bangkok`, `phichit`, `krabi`) gets that default record back,
+ * taking no purchases; any other unknown value moves the card to the built-in Unknown place
+ * (stored first if it is missing), since a guess at a real place would be wrong.
  *
  * Returns the names of the cards it moved, and records them under `MIGRATION_KEY` so the
  * cards page can say which ones need a human to pick the right location.
@@ -37,14 +36,8 @@ export async function migrateLocations(repo: Repository, storage: Storage): Prom
 				await restore(lost)
 				continue
 			}
-			// With no record at all, the `DEFAULT_LOCATION` record comes back to hold the card.
-			const fallback = defaults.find((record) => record.id === DEFAULT_LOCATION)
-			if (records.length === 0 && fallback) await restore(fallback)
-			const target =
-				records.find((record) => record.id === DEFAULT_LOCATION) ??
-				records.toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0]
-			if (!target) continue
-			await repo.saveCard({ ...card, location: target.id }, { raw: true })
+			if (!records.some((record) => record.id === UNKNOWN_LOCATION.id)) await restore({ ...UNKNOWN_LOCATION })
+			await repo.saveCard({ ...card, location: UNKNOWN_LOCATION.id }, { raw: true })
 			reset.push(card.name)
 		} catch (failure) {
 			// One card that will not write must not hold back the rest, nor the page behind it.

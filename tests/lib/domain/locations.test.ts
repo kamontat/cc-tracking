@@ -2,7 +2,15 @@ import type { Card, LocationRecord } from "#lib/domain/types"
 
 import { describe, expect, test } from "vitest"
 
-import { canDeleteLocation, defaultLocations, locationId, renameLocation, takesPurchases } from "#lib/domain/locations"
+import {
+	canDeleteLocation,
+	defaultLocations,
+	isBuiltInLocation,
+	locationId,
+	renameLocation,
+	takesPurchases,
+	UNKNOWN_LOCATION,
+} from "#lib/domain/locations"
 import { defaultSettings } from "#lib/domain/settings"
 
 const card = (location: string, archived = false): Card => ({
@@ -65,5 +73,22 @@ describe("locations", () => {
 		expect(takesPurchases(records, "krabi")).toBe(true)
 		expect(takesPurchases(records, "bangkok")).toBe(false)
 		expect(takesPurchases(records, "unknown")).toBe(false)
+	})
+})
+
+describe("the built-in Unknown location", () => {
+	test("is a fixed record that takes no purchases", () => {
+		expect(UNKNOWN_LOCATION).toEqual({ id: "unknown", name: "Unknown", takesPurchases: false })
+		expect(isBuiltInLocation("unknown")).toBe(true)
+		expect(isBuiltInLocation("krabi")).toBe(false)
+	})
+
+	test("can never be deleted, even with no card there", () => {
+		expect(canDeleteLocation("unknown", [])).toBe(false)
+	})
+
+	test("a new location named Unknown gets another id", () => {
+		expect(locationId("Unknown", [UNKNOWN_LOCATION])).toBe("unknown-2")
+		expect(locationId("Unknown", [])).toBe("unknown-2")
 	})
 })

@@ -1,19 +1,28 @@
-import type { PlainDate } from "#lib/domain/types"
+import type { Card, CardPayment, PlainDate, Purchase, PurchaseList, StatementDates } from "#lib/domain/types"
 import type { Repository } from "#lib/storage/repository"
 
-import { compareDates } from "#lib/domain/date"
-import { type PurgeAge, type PurgePlan, planPurge, purgeCutoff } from "#lib/domain/purge"
+import {
+	type BalanceShift,
+	balanceShifts,
+	type PurgeAge,
+	type PurgeKind,
+	type PurgePlan,
+	pickPlan,
+	planByType,
+	planPurge,
+	purgeCutoff,
+} from "#lib/domain/purge"
 
-/**
- * Plan what deleting old purchases would remove (RD-18). `older` counts every purchase dated
- * before `cutoff`, so a screen can say how many of them stay.
- */
-export async function previewPurge(
-	repo: Repository,
-	age: PurgeAge,
-	today: PlainDate,
-): Promise<{ plan: PurgePlan; older: number; cutoff: PlainDate }> {
-	const cutoff = purgeCutoff(age, today)
+/** Everything a clean plans from, read once so each choice in the sheet recounts at once. */
+export type PurgeData = {
+	cards: Card[]
+	purchases: Purchase[]
+	payments: CardPayment[]
+	frozen: StatementDates[]
+	lists: PurchaseList[]
+}
+
+export async function readPurgeData(repo: Repository): Promise<PurgeData> {
 	const cards = await repo.listCards()
 	const perCard = await Promise.all(
 		cards.map(async (card) => ({
@@ -22,18 +31,65 @@ export async function previewPurge(
 			frozen: await repo.listStatementDates(card.id),
 		})),
 	)
-	const purchases = perCard.flatMap((c) => c.purchases)
-	const plan = planPurge(
+	return {
 		cards,
-		purchases,
-		perCard.flatMap((c) => c.payments),
-		perCard.flatMap((c) => c.frozen),
-		await repo.listPurchaseLists(),
-		cutoff,
+		purchases: perCard.flatMap((c) => c.purchases),
+		payments: perCard.flatMap((c) => c.payments),
+		frozen: perCard.flatMap((c) => c.frozen),
+		lists: await repo.listPurchaseLists(),
+	}
+}
+
+/**
+ * How *Delete data* deletes (DD-253): `paid` takes only what is paid off, a paid purchase with the
+ * payments that paid it, so no balance moves; `all` takes every record it is pointed at.
+ */
+export type DeleteWay = "paid" | "all"
+
+/** What the Delete panel has picked: the kinds, the first day kept, and the way. */
+export type PurgeChoice = {
+	/** Records dated before this day go. */
+	cutoff: PlainDate
+	way: DeleteWay
+	kinds: ReadonlySet<PurgeKind>
+}
+
+export type PurgePreview = {
+	cutoff: PlainDate
+	plan: PurgePlan
+	/** Cards whose owed or credit the plan moves; always none for *Paid off only*. */
+	shifts: BalanceShift[]
+}
+
+/**
+ * Plans a clean from what was read, for the panel's choice. *Paid off only* takes the paid
+ * purchases and their payments when either is ticked, since they go together, and the saved
+ * lists when ticked; *Everything matching* takes exactly the ticked kinds (DD-252).
+ */
+export function previewClean(data: PurgeData, choice: PurgeChoice, today: PlainDate): PurgePreview {
+	const { cutoff, kinds } = choice
+	if (choice.way === "paid") {
+		const full = planPurge(data.cards, data.purchases, data.payments, data.frozen, data.lists, cutoff, today)
+		const pairs = kinds.has("purchases") || kinds.has("payments")
+		return { cutoff, plan: pickPlan(full, { pairs, lists: kinds.has("lists") }), shifts: [] }
+	}
+	const plan = planByType(data.purchases, data.payments, data.lists, cutoff, kinds)
+	return { cutoff, plan, shifts: balanceShifts(data.cards, data.purchases, data.payments, data.frozen, plan, today) }
+}
+
+/** Plan what deleting old records would remove, keeping balances (RD-18). */
+export async function previewPurge(
+	repo: Repository,
+	age: PurgeAge,
+	today: PlainDate,
+): Promise<{ plan: PurgePlan; cutoff: PlainDate }> {
+	const cutoff = purgeCutoff(age, today)
+	const { plan } = previewClean(
+		await readPurgeData(repo),
+		{ cutoff, way: "paid", kinds: new Set(["purchases", "lists"]) },
 		today,
 	)
-	const older = purchases.filter((p) => compareDates(p.date, cutoff) < 0).length
-	return { plan, older, cutoff }
+	return { plan, cutoff }
 }
 
 /**
