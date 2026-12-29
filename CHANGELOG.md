@@ -4,6 +4,41 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-29: Experiments on by default, and a card's usage history in its panel
+
+### BREAKING CHANGES
+
+- Every experiment now starts on, _Trends_ included, even if you had turned it off before. Turn
+  off any you don't want in _Settings_ > _Experiments_; the app remembers it in this browser.
+
+### Features
+
+- A new experiment, _Usage history_, shows in each card's panel, between the annual fee and the
+  _Statements_: what the card spent on each of its last 12 statements as bars, with the
+  _12 statements_ total, the _Average a statement_ and when it was _Last used_.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![A card panel with Usage history above Statements](docs/changelog/2026-12-29/usage-history-en.png)
+
+  </details>
+
+### Improvements
+
+- Experiments are on unless you turn them off, so a new one shows up for you to try straight
+  away.
+
+### Technical
+
+- Experiment switches are saved as the names switched off, `cc:experiments-off` (space-separated);
+  a blocked store reads as all on, and the old on-list `cc:experiments` is no longer read
+  (DD-231).
+- `EXPERIMENTS` is `["trends", "usage"]`. The boot script stamps every experiment not stored off
+  in `data-experiments`, and app.css has a hide rule pair for `usage`.
+- `CardPanel` draws `UsageChart` from `cardUsage` in a `.card-usage` section marked
+  `data-experiment="usage"`, so app.css hides it as soon as the switch goes off.
+
 ## 2026-12-22: Fix records where you see them, safer list buttons, Thai by default, and a clearer restore
 
 ### BREAKING CHANGES
