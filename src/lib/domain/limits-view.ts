@@ -18,10 +18,34 @@ export type LimitsGroup = "holder" | "status" | "none"
 
 export const LIMITS_GROUPS: readonly LimitsGroup[] = ["holder", "status", "none"]
 
-/** What narrows, orders and sections the Limits tab. An empty `owners` means any holder. */
-export type LimitsView = { q: string; owners: Owner[]; sort: LimitsSort; dir: SortDir; by: LimitsGroup }
+/**
+ * The bands of a group's share used (DD-256): under 20%, 20 to under 50%, 50 to under 80%, 80% up
+ * to the limit (getting full), and past it (room below zero).
+ */
+export type LimitsUsed = "0-20" | "20-50" | "50-80" | "80-100" | "over"
 
-export const DEFAULT_LIMITS_VIEW: LimitsView = { q: "", owners: [], sort: "name", dir: "asc", by: "holder" }
+export const LIMITS_USED: readonly LimitsUsed[] = ["0-20", "20-50", "50-80", "80-100", "over"]
+
+/** What narrows, orders and sections the Limits tab. An empty `owners` or `used` means any. */
+export type LimitsView = {
+	q: string
+	owners: Owner[]
+	used: LimitsUsed[]
+	sort: LimitsSort
+	dir: SortDir
+	by: LimitsGroup
+}
+
+export const DEFAULT_LIMITS_VIEW: LimitsView = { q: "", owners: [], used: [], sort: "name", dir: "asc", by: "holder" }
+
+/** A group's band by its share used (`usedPct`, as its tile shows it); over once its room is below zero. */
+export function usedBand(panel: GroupPanel): LimitsUsed {
+	if (panel.room < 0) return "over"
+	if (panel.usedPct >= 80) return "80-100"
+	if (panel.usedPct >= 50) return "50-80"
+	if (panel.usedPct >= 20) return "20-50"
+	return "0-20"
+}
 
 /** A group's state, as its bar shows it (DD-117): over once the room is below zero, high from 80%. */
 export type LimitLevel = "over" | "high" | "within"
@@ -88,7 +112,7 @@ const KEYS: Record<LimitsSort, (a: GroupPanel, b: GroupPanel) => number> = {
 
 /**
  * The group panels the Limits tab shows: those whose name, or one of whose cards' names, holds
- * the search (trimmed, any case), held by one of `owners`, in the view's order (ties A to Z).
+ * the search (trimmed, any case), held by one of `owners`, in one of the `used` bands, in the view's order (ties A to Z).
  */
 export function limitsResults(panels: readonly GroupPanel[], cards: readonly Card[], view: LimitsView): GroupPanel[] {
 	const q = view.q.trim().toLowerCase()
@@ -98,6 +122,7 @@ export function limitsResults(panels: readonly GroupPanel[], cards: readonly Car
 	]
 	return panels
 		.filter((panel) => view.owners.length === 0 || view.owners.includes(ownerOf(panel.group)))
+		.filter((panel) => view.used.length === 0 || view.used.includes(usedBand(panel)))
 		.filter((panel) => q === "" || names(panel).some((name) => name.toLowerCase().includes(q)))
 		.sort(directed(KEYS[view.sort], view.dir, KEYS.name))
 }

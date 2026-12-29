@@ -79,6 +79,22 @@ test("the Group tab offers holder, status and none, and applies the pick (DD-255
 	expect(applied.at(-1)?.by).toBe("status")
 })
 
+test("the Filter tab offers the share used, in bands, after the holders (DD-256)", async () => {
+	const { root, applied, click } = show()
+	expect([...root.querySelectorAll("[data-used]")].map((b) => text(b))).toEqual([
+		"Under 20%",
+		"20–50%",
+		"50–80%",
+		"80–100%",
+		"Over limit",
+	])
+	click('[data-used="0-20"]')
+	click('[data-used="over"]')
+	click(".detail-panel [data-action=apply]")
+	await settle()
+	expect(applied.at(-1)?.used).toEqual(["0-20", "over"])
+})
+
 test("counts live, and hands back the draft on apply", async () => {
 	const { root, click, applied } = show()
 	expect(text(root.querySelector("[data-action=apply]"))).toBe("Show 3 limits")
@@ -98,7 +114,7 @@ test("one limit reads singular", () => {
 })
 
 test("Clear all resets the draft but keeps the search", async () => {
-	const { click, applied } = show({ q: "kb", owners: ["KC"], sort: "room", dir: "asc", by: "status" })
+	const { click, applied } = show({ q: "kb", owners: ["KC"], used: ["over"], sort: "room", dir: "asc", by: "status" })
 	click("[data-action=clear]")
 	click("[data-action=apply]")
 	await settle()

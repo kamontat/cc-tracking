@@ -8,9 +8,11 @@ import {
 	LIMITS_DIRS,
 	LIMITS_GROUPS,
 	LIMITS_SORTS,
+	LIMITS_USED,
 	limitLevel,
 	limitsResults,
 	limitsSections,
+	usedBand,
 } from "#lib/domain/limits-view"
 
 const group = (id: string, o: Partial<LimitGroup> = {}): LimitGroup => ({
@@ -54,7 +56,7 @@ describe("the Limits tab's view", () => {
 	test("sorts by name, room or used; room and used run most first", () => {
 		expect(LIMITS_SORTS).toEqual(["name", "room", "used"])
 		expect(LIMITS_DIRS).toEqual({ name: "asc", room: "desc", used: "desc" })
-		expect(DEFAULT_LIMITS_VIEW).toEqual({ q: "", owners: [], sort: "name", dir: "asc", by: "holder" })
+		expect(DEFAULT_LIMITS_VIEW).toEqual({ q: "", owners: [], used: [], sort: "name", dir: "asc", by: "holder" })
 	})
 })
 
@@ -75,6 +77,32 @@ describe("limitsResults", () => {
 			"Amex",
 			"SCB",
 		])
+	})
+
+	test("filters by the share of the limit used, any of the bands picked (DD-256)", () => {
+		expect(LIMITS_USED).toEqual(["0-20", "20-50", "50-80", "80-100", "over"])
+		const over = panel(group("g4", { name: "KTC" }), -5_000, 105)
+		const all = [...PANELS, over]
+		const pick = (used: (typeof LIMITS_USED)[number][]) =>
+			names(limitsResults(all, CARDS, { ...DEFAULT_LIMITS_VIEW, used }))
+		expect(pick(["0-20"])).toEqual(["Amex"])
+		expect(pick(["50-80"])).toEqual(["SCB"])
+		expect(pick(["80-100"])).toEqual(["KBank"])
+		expect(pick(["over"])).toEqual(["KTC"])
+		expect(pick(["0-20", "over"])).toEqual(["Amex", "KTC"])
+		expect(pick([])).toHaveLength(4)
+	})
+
+	test("a group's band: by its share used, over once its room is below zero", () => {
+		expect(usedBand(panel(KBANK, 1, 0))).toBe("0-20")
+		expect(usedBand(panel(KBANK, 1, 19))).toBe("0-20")
+		expect(usedBand(panel(KBANK, 1, 20))).toBe("20-50")
+		expect(usedBand(panel(KBANK, 1, 49))).toBe("20-50")
+		expect(usedBand(panel(KBANK, 1, 50))).toBe("50-80")
+		expect(usedBand(panel(KBANK, 1, 79))).toBe("50-80")
+		expect(usedBand(panel(KBANK, 0, 80))).toBe("80-100")
+		expect(usedBand(panel(KBANK, 0, 100))).toBe("80-100")
+		expect(usedBand(panel(KBANK, -1, 100))).toBe("over")
 	})
 
 	test("sorts by room or by the share used, either way, ties by name", () => {

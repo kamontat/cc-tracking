@@ -230,3 +230,17 @@ test("follows a language switch", async () => {
 	await settle()
 	expect(text($('[data-action="add-limit"]'))).not.toBe("Add limit")
 })
+
+test("f.used keeps the groups in the bands picked, each band a chip that clears it (DD-256)", async () => {
+	const { history } = await setup("/cards/limits?f.used=0-20&f.used=over&by=none")
+	expect(groups()).toEqual(["g3", "g1", "g2"])
+	expect([...document.querySelectorAll("[data-chip]")].map((el) => el.getAttribute("data-chip"))).toEqual([
+		"used:0-20",
+		"used:over",
+	])
+	expect(text($('[data-chip="used:0-20"]'))).toContain("Under 20%")
+	expect(text($('[data-action="filter"]'))).toContain("2")
+	await press('[data-chip="used:0-20"]')
+	expect(history.now()).toBe("/cards/limits?f.used=over&by=none")
+	expect(groups()).toEqual([])
+})

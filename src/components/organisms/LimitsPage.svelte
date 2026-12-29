@@ -37,7 +37,7 @@
 	 * The Limits tab's island (`/cards/limits`, PRD RD-22): the search row (search, *Filter*, the
 	 * sort and group chips and *+ Add limit* at its end), the filter chips, and a tile per limit
 	 * group in sections by holder or status (DD-255). The list's settings live in the address
-	 * (`?q=&f.owners=&sort=&dir=&by=`, RD-29), rewritten in place as
+	 * (`?q=&f.owners=&f.used=&sort=&dir=&by=`, RD-29), rewritten in place as
 	 * they change. A group opens in its limit panel (`?limit=<id>`, `LimitPanel`), beside the list
 	 * from 900px and over it below; a group's card opens the card's panel a step deeper
 	 * (`?card=<id>`, `CardPanel`, which wins when both keys are there). *+ Add limit* opens a blank
@@ -121,13 +121,21 @@
 		address.replace(panel.keep(`${LIMITS_ADDRESS}${writeLimitsView(view)}`))
 	}
 
-	const chips = $derived(
-		view.owners.map((owner) => ({
-			key: `owner:${owner}`,
-			label: ownerName(owner, data?.money.owners),
-			clear: () => change({ owners: view.owners.filter((o) => o !== owner) }),
-		})),
-	)
+	const chips = $derived.by(() => {
+		void lang
+		return [
+			...view.owners.map((owner) => ({
+				key: `owner:${owner}`,
+				label: ownerName(owner, data?.money.owners),
+				clear: () => change({ owners: view.owners.filter((o) => o !== owner) }),
+			})),
+			...view.used.map((band) => ({
+				key: `used:${band}`,
+				label: t(`limits.used.${band}`),
+				clear: () => change({ used: view.used.filter((u) => u !== band) }),
+			})),
+		]
+	})
 
 	const results = $derived(data ? limitsResults(data.panels, data.money.cards, view) : [])
 

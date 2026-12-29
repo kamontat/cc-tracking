@@ -202,15 +202,16 @@ address opened with `card` already in it, rewrites it without `card`. A tile lin
 
 Every limit group, one compact tile each, in sections (DD-197, DD-255).
 
-| Key        | Values                     | Default                                  | Notes                                                                                                                    |
-| ---------- | -------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `q`        | any text                   | empty                                    | Search: a group's name, or the name of one of its cards.                                                                 |
-| `f.owners` | stored owner id (repeated) | any                                      | The group's account holder.                                                                                              |
-| `sort`     | `name`, `room`, `used`     | `name`                                   | A to Z by name; by room left; by the share of the limit used. Ties A to Z.                                               |
-| `dir`      | `asc`, `desc`              | `desc` for `room` and `used`, else `asc` | Direction.                                                                                                               |
-| `by`       | `holder`, `status`, `none` | `holder`                                 | Sections: by account holder; by over limit, getting full and room to spend; or one list.                                 |
-| `limit`    | limit group id             | none                                     | Opens the group's limit panel. An empty id or a group not stored opens nothing, and the key is taken out of the address. |
-| `card`     | card id                    | none                                     | Opens the card's panel (a group's card), as on `/cards`; wins over `limit`.                                              |
+| Key        | Values                                                | Default                                  | Notes                                                                                                                    |
+| ---------- | ----------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `q`        | any text                                              | empty                                    | Search: a group's name, or the name of one of its cards.                                                                 |
+| `f.owners` | stored owner id (repeated)                            | any                                      | The group's account holder.                                                                                              |
+| `f.used`   | `0-20`, `20-50`, `50-80`, `80-100`, `over` (repeated) | any                                      | The share of the limit used, in bands; `over` is room below zero (DD-256).                                               |
+| `sort`     | `name`, `room`, `used`                                | `name`                                   | A to Z by name; by room left; by the share of the limit used. Ties A to Z.                                               |
+| `dir`      | `asc`, `desc`                                         | `desc` for `room` and `used`, else `asc` | Direction.                                                                                                               |
+| `by`       | `holder`, `status`, `none`                            | `holder`                                 | Sections: by account holder; by over limit, getting full and room to spend; or one list.                                 |
+| `limit`    | limit group id                                        | none                                     | Opens the group's limit panel. An empty id or a group not stored opens nothing, and the key is taken out of the address. |
+| `card`     | card id                                               | none                                     | Opens the card's panel (a group's card), as on `/cards`; wins over `limit`.                                              |
 
 Search, filter and sort changes rewrite the address (`replaceState`), keeping the open record.
 A group's tile opens its panel the way a card's tile does on `/cards` (push from nothing, rewrite
