@@ -244,6 +244,7 @@ export const th: Catalog = {
 	"cards.filter.status": "สถานะ",
 	"cards.status.ready": "พร้อมใช้",
 	"cards.filter.state": "ยอดคงค้าง",
+	"cards.filter.group": "กลุ่มวงเงิน",
 	"cards.state.owes": "มียอดค้าง",
 	"cards.state.open": "มียอดค้างรอบนี้",
 	"cards.state.overdue": "เลยกำหนด",

@@ -500,6 +500,21 @@ test("Annual fee is applied from the sheet, kept in the address, shown as a chip
 	expect(shownTiles()).toEqual(["A", "B"])
 })
 
+test("Limit group is applied from the sheet, kept in the address and shown as a chip", async () => {
+	const { address } = await setup("/cards?by=none")
+	expect(shownTiles()).toEqual(["A", "B"])
+	await press('[data-action="filter"]')
+	await press('.detail-panel [data-group="g2"]')
+	await press(".detail-panel [data-action=apply]")
+	await exit()
+	expect(address.now()).toBe("/cards?f.groups=g2&by=none")
+	expect(shownTiles()).toEqual(["B"])
+	expect(flat($('[data-chip="group:g2"]'))).toBe("SCB (NT) ×")
+	await press('[data-chip="group:g2"]')
+	expect(address.now()).toBe("/cards?by=none")
+	expect(shownTiles()).toEqual(["A", "B"])
+})
+
 test("a fee waiver still to meet within 60 days is tagged on its tile", async () => {
 	await setup("/cards?by=none", {
 		before: async (repo) => {

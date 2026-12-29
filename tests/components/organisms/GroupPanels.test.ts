@@ -132,13 +132,11 @@ test("not grouped: one list with no section head", () => {
 	expect(root.querySelectorAll("button[data-group]")).toHaveLength(3)
 })
 
-test("a tile: its mark, name (holder) and room, then the bar, its word and the share of the limit", () => {
+test("a tile: its name (holder) and room, then the bar, its word and the share of the limit", () => {
 	const { root } = show()
 	const first = tile(root, "g1")
-	const mark = first?.querySelector(".gmark")
-	expect(mark?.getAttribute("data-g")).toBe("blue")
-	expect(mark?.getAttribute("data-p")).toBe("dots")
-	expect(mark?.getAttribute("aria-hidden")).toBe("true")
+	// The tile's own ground wears the colour and pattern, so it carries no separate mark (DD-255).
+	expect(first?.querySelector(".gmark")).toBeNull()
 	expect(text(first?.querySelector(".lname"))).toBe("SCB Business (Kamontat)")
 	expect(text(first?.querySelector(".lroom"))).toBe("฿61,550.00")
 	expect(text(first?.querySelector(".lpct"))).toBe("69% of ฿200,000.00")
@@ -195,7 +193,6 @@ test("no groups says what the page passes", () => {
 test("a group with no colour wears none; tiles take the soft tint, a 3-across grid from 900px", async () => {
 	const { root } = show()
 	expect(tile(root, "g/2")?.hasAttribute("data-g")).toBe(false)
-	expect(tile(root, "g/2")?.querySelector(".gmark")?.hasAttribute("data-g")).toBe(false)
 	const css = await source()
 	expect(css).toMatch(/\.ltile\[data-g\][^}]*var\(--g-soft\)/)
 	expect(css).toMatch(/grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(var\(--cc-limit-tile-min\),\s*1fr\)\)/)

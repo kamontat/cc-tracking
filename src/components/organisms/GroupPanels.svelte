@@ -120,11 +120,6 @@
 							aria-current={group.id === current ? "true" : undefined}
 							onclick={() => onopengroup(group.id)}>
 							<span class="lhead">
-								<span
-									class="gmark"
-									data-g={color}
-									data-p={color ? patternOf(group) : undefined}
-									aria-hidden="true"></span>
 								<span class="lname">{group.name} <small>({ownerName(ownerOf(group), owners)})</small></span>
 								<span class="lroom" data-numeric data-over={panel.room < 0 ? "" : undefined}
 									>{formatAmount(panel.room)}</span

@@ -58,9 +58,10 @@ export function writeCardFilter(p: URLSearchParams, filter: CardFilter): void {
 }
 
 /**
- * The Cards tab's state from `/cards?q=&f.locations=&f.owners=&f.status=&f.usage=&f.states=&f.fee=&sort=&dir=&by=` (RD-29);
+ * The Cards tab's state from `/cards?q=&f.locations=&f.owners=&f.groups=&f.status=&f.usage=&f.states=&f.fee=&sort=&dir=&by=` (RD-29);
  * unknown values read as defaults, and a missing `dir` as the sort's own (`CARDS_DIRS`). An
- * `f.locations` is kept only when it is one of `locationIds`, an `f.owners` one of `ownerIds`;
+ * `f.locations` is kept only when it is one of `locationIds`, an `f.owners` one of `ownerIds`,
+ * an `f.groups` one of `groupIds` (in the address's order, once each, DD-257);
  * `f.status`, `f.usage`, `f.states` and `f.fee` read in `CARDS_STATUSES`', `CARDS_USAGES`',
  * `CARDS_STATES`' and `CARDS_FEES`' order, once each.
  */
@@ -68,6 +69,7 @@ export function readCardsView(
 	search: string,
 	locationIds: readonly string[],
 	ownerIds: readonly string[] = STARTING_OWNER_IDS,
+	groupIds: readonly string[] = [],
 ): CardsView {
 	const p = new URLSearchParams(search)
 	const sort = p.get("sort")
@@ -78,6 +80,7 @@ export function readCardsView(
 	const fee = p.getAll("f.fee")
 	return {
 		...readCardFilter(p, locationIds, ownerIds),
+		groups: [...new Set(p.getAll("f.groups"))].filter((id) => groupIds.includes(id)),
 		usage: CARDS_USAGES.filter((value) => usage.includes(value)),
 		states: CARDS_STATES.filter((value) => states.includes(value)),
 		status: CARDS_STATUSES.filter((value) => status.includes(value)),
@@ -88,10 +91,11 @@ export function readCardsView(
 	}
 }
 
-/** `""` for the defaults, else `?` and the fields that differ, `f.locations`, `f.owners`, `f.status`, `f.usage`, `f.states` and `f.fee` repeated. */
+/** `""` for the defaults, else `?` and the fields that differ, `f.locations`, `f.owners`, `f.groups`, `f.status`, `f.usage`, `f.states` and `f.fee` repeated. */
 export function writeCardsView(view: CardsView): string {
 	const p = new URLSearchParams()
 	writeCardFilter(p, view)
+	for (const group of view.groups) p.append("f.groups", group)
 	for (const status of view.status) p.append("f.status", status)
 	for (const usage of view.usage) p.append("f.usage", usage)
 	for (const state of view.states) p.append("f.states", state)

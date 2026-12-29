@@ -135,6 +135,7 @@ describe("cardsResults", () => {
 			sort: "card",
 			dir: "asc",
 			by: "place",
+			groups: [],
 			usage: [],
 			states: [],
 			status: [],
@@ -425,6 +426,16 @@ describe("cardsResults", () => {
 		expect(shown(["fixed"])).toEqual(["c"])
 		expect(shown(["none"])).toEqual(["d"])
 		expect(shown(["met", "none"])).toEqual(["a", "d"])
+	})
+	test("limit group: a card in any of the picked groups; none picked is every group", () => {
+		const g2 = group("g2")
+		const g3 = group("g3")
+		const cs = [card("a", { limitGroupId: "g" }), card("b", { limitGroupId: "g2" }), card("c", { limitGroupId: "g3" })]
+		const shown = (groups: string[]) =>
+			cardsResults(cs, [g, g2, g3], rooms, view({ by: "none", groups }), order).flat?.map((c) => c.id)
+		expect(shown([])).toEqual(["a", "b", "c"])
+		expect(shown(["g2"])).toEqual(["b"])
+		expect(shown(["g3", "g"])).toEqual(["a", "c"])
 	})
 	test("fee: soonest bill month first, cards with no fee last either way, ties by id", () => {
 		const today = "2026-10-25"

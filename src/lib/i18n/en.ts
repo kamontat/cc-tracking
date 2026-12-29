@@ -235,6 +235,7 @@ export const en = {
 	"cards.filter.status": "Status",
 	"cards.status.ready": "Ready to use",
 	"cards.filter.state": "Balance",
+	"cards.filter.group": "Limit group",
 	"cards.state.owes": "Owes",
 	"cards.state.open": "Owes this statement",
 	"cards.state.overdue": "Overdue",

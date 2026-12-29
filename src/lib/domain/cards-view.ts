@@ -79,6 +79,8 @@ export type CardFilter = {
  * balance, its status and its annual fee (any of each).
  */
 export type CardsFilter = CardFilter & {
+	/** Limit groups' ids (DD-257): a card in any of them; none is every group. */
+	groups: string[]
 	usage: CardsUsage[]
 	states: CardsState[]
 	status: CardsStatus[]
@@ -99,6 +101,7 @@ export const DEFAULT_CARDS_VIEW: CardsView = {
 	q: "",
 	locations: [],
 	owners: [],
+	groups: [],
 	usage: [],
 	states: [],
 	status: [],
@@ -349,6 +352,7 @@ export function cardsResults(
 	// A card in no stored group is invalid data (RD-27): left out, like one kept at no stored place.
 	const matches = filterCards(cards, (c) => c, groups, view).filter((c) => {
 		const ledger = ledgers.get(c.id)
+		if (view.groups.length > 0 && !view.groups.includes(c.limitGroupId ?? "")) return false
 		if (view.status.includes("ready") && (c.archived || !canPurchase(c, locations))) return false
 		if (view.usage.length > 0 && !usagesOf(ledger).some((usage) => view.usage.includes(usage))) return false
 		if (view.fee.length > 0 && !view.fee.includes(cardFee(c, ledger, today))) return false

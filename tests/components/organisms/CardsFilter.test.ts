@@ -1,4 +1,4 @@
-import type { LocationRecord } from "#lib/domain/types"
+import type { LimitGroup, LocationRecord } from "#lib/domain/types"
 
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, test } from "vitest"
@@ -32,9 +32,16 @@ const settle = async () => {
 	flushSync()
 }
 
+const limitGroups: LimitGroup[] = [
+	{ id: "g2", name: "SCB", limit: 1, owner: "NT", color: "rose", pattern: "dots" },
+	{ id: "g1", name: "KBank", limit: 1, owner: "KC" },
+	{ id: "g3", name: "Amex", limit: 1, owner: "KC", color: "teal" },
+]
+
 type Props = {
 	view?: CardsView
 	locations?: LocationRecord[]
+	groups?: LimitGroup[]
 	count?: (view: CardsView) => number
 }
 
@@ -48,6 +55,7 @@ const show = (props: Props = {}) => {
 		props: {
 			view: props.view ?? DEFAULT_CARDS_VIEW,
 			locations: props.locations ?? places,
+			groups: props.groups ?? limitGroups,
 			count: props.count ?? ((v: CardsView) => 5 - v.locations.length - v.owners.length),
 			onapply: (view: CardsView) => applied.push(view),
 			onclose: () => {
@@ -77,6 +85,7 @@ test("offers Kept in, Account holder and Sort by, counting cards live", () => {
 	expect([...root.querySelectorAll("legend")].map((l) => text(l))).toEqual([
 		"Kept in",
 		"Account holder",
+		"Limit group",
 		"Status",
 		"Usage",
 		"Balance",
@@ -197,6 +206,7 @@ test("apply lets the sheet go, then hands back the draft view", async () => {
 			q: "kb",
 			locations: ["krabi"],
 			owners: ["RI"],
+			groups: [],
 			usage: ["unused"],
 			states: ["credit"],
 			status: ["ready"],
@@ -222,6 +232,7 @@ test("Clear all resets the draft but keeps the search", async () => {
 			q: "kb",
 			locations: ["krabi"],
 			owners: ["KC"],
+			groups: ["g1"],
 			usage: ["used"],
 			states: ["owes"],
 			status: ["ready"],
@@ -248,4 +259,24 @@ test("Close calls onclose and applies nothing", async () => {
 test("there is no Not in a group chip: every card has a limit group (RD-27)", () => {
 	const { root } = show()
 	expect(root.querySelector("[data-ungrouped]")).toBeNull()
+})
+
+test("Limit group offers every stored group A to Z as name (holder); any picked one is applied", async () => {
+	const { root, click, applied } = show()
+	expect([...root.querySelectorAll("[data-group]")].map((b) => text(b))).toEqual([
+		"Amex (KC)",
+		"KBank (KC)",
+		"SCB (NT)",
+	])
+	click("[data-group=g2]")
+	click("[data-group=g3]")
+	expect(root.querySelector("[data-group=g2]")?.getAttribute("aria-pressed")).toBe("true")
+	click("[data-action=apply]")
+	await settle()
+	expect(applied.at(-1)?.groups).toEqual(["g2", "g3"])
+})
+
+test("with no stored groups the Limit group section is left out", () => {
+	const { root } = show({ groups: [] })
+	expect([...root.querySelectorAll("legend")].map((l) => text(l))).not.toContain("Limit group")
 })

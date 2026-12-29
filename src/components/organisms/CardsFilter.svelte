@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { CardsFee, CardsState, CardsStatus, CardsUsage, CardsView } from "#lib/domain/cards-view"
-	import type { LocationRecord, OwnerRecord } from "#lib/domain/types"
+	import type { LimitGroup, LocationRecord, OwnerRecord } from "#lib/domain/types"
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { SheetTab } from "#lib/ui/sheet-tab"
 
@@ -17,12 +17,14 @@
 		CARDS_USAGES,
 		DEFAULT_CARDS_VIEW,
 	} from "#lib/domain/cards-view"
+	import { groupLabel } from "#lib/domain/owner"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { toggled } from "#lib/ui/toggle"
 
 	/**
 	 * The Cards page's filter sheet: the sheet every list of cards shares (`CardListFilter`) under
-	 * the heading *Filter cards*, with Cards' sorts, a *Status* section (*Ready to use*: a card that
+	 * the heading *Filter cards*, with Cards' sorts, a *Limit group* section (every stored group A
+	 * to Z as `name (holder)`, left out with none, DD-257), a *Status* section (*Ready to use*: a card that
 	 * can take a purchase now), a *Usage* section (*Used this statement*, *Not used this statement*,
 	 * *Used before*, *Never used*) and a *Balance* section (*Owes*, *Owes this statement*, *Overdue*,
 	 * *Due in 7 days*, *Has credit*) and an *Annual fee* section (*Waived this year*, *Not waived
@@ -38,6 +40,8 @@
 		locations: LocationRecord[]
 		/** The stored owners, every one offered, A to Z by name. */
 		owners?: readonly OwnerRecord[]
+		/** The stored limit groups, every one offered, A to Z by name. */
+		groups?: readonly LimitGroup[]
 		/** How many cards a view would show. */
 		count: (view: CardsView) => number
 		/** The draft view, once the sheet has slid away; the page takes the sheet off screen. */
@@ -46,7 +50,7 @@
 		onclose: () => void
 	}
 
-	const { view, locations, owners, count, onapply, onclose, tab }: Props = $props()
+	const { view, locations, owners, groups = [], count, onapply, onclose, tab }: Props = $props()
 
 	/** The reader's language; reading it makes a translation follow a switch. */
 	let lang = $state(getLocale())
@@ -54,6 +58,13 @@
 		void lang
 		return t(key, params)
 	}
+
+	const groupOptions = $derived.by(() => {
+		const locale = lang
+		return [...groups]
+			.sort((a, b) => a.name.localeCompare(b.name, locale) || a.id.localeCompare(b.id))
+			.map((group) => ({ value: group.id, label: groupLabel(group, owners) }))
+	})
 
 	const usageOptions = $derived.by(() => {
 		void lang
@@ -95,6 +106,14 @@
 	{onapply}
 	{onclose}>
 	{#snippet filters(draft: CardsView, set: (patch: Partial<CardsView>) => void)}
+		{#if groupOptions.length > 0}
+			<FilterChips
+				legend={tr("cards.filter.group")}
+				name="group"
+				options={groupOptions}
+				selected={draft.groups}
+				ontoggle={(group: string) => set({ groups: toggled(draft.groups, group) })} />
+		{/if}
 		<FilterChips
 			legend={tr("cards.filter.status")}
 			name="status"

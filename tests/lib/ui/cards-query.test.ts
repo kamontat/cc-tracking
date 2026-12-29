@@ -28,6 +28,7 @@ test("round trip with repeated f.locations and f.owners", () => {
 		q: "kb x",
 		locations: ["bangkok", "krabi"],
 		owners: ["KC", "RI"],
+		groups: [],
 		usage: [],
 		states: [],
 		status: [],
@@ -81,6 +82,13 @@ test("f.fee repeats, read in the fees' order once each; unknown ones are ignored
 	expect(readCardsView("?f.fee=none&f.fee=waived&f.fee=pending&f.fee=met&f.fee=met", [])).toEqual(view)
 	expect(readCardsView("?f.fee=fixed", []).fee).toEqual(["fixed"])
 	expect(readCardsView("?f.fee=zzz", []).fee).toEqual([])
+})
+
+test("f.groups repeats, keeping only stored groups' ids, in the address's order once each", () => {
+	const view: CardsView = { ...DEFAULT_CARDS_VIEW, groups: ["g2", "g1"] }
+	expect(writeCardsView(view)).toBe("?f.groups=g2&f.groups=g1")
+	expect(readCardsView("?f.groups=g2&f.groups=gone&f.groups=g1&f.groups=g2", [], undefined, ["g1", "g2"])).toEqual(view)
+	expect(readCardsView("?f.groups=g1", []).groups).toEqual([])
 })
 
 test("the fee sort runs soonest fee first, and survives a round trip", () => {
