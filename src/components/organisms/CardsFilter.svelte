@@ -7,6 +7,7 @@
 	import { onMount } from "svelte"
 
 	import FilterChips from "#components/molecules/FilterChips.svelte"
+	import GroupChoices from "#components/molecules/GroupChoices.svelte"
 	import CardListFilter from "#components/organisms/CardListFilter.svelte"
 	import {
 		CARDS_DIRS,
@@ -24,7 +25,8 @@
 	/**
 	 * The Cards page's filter sheet: the sheet every list of cards shares (`CardListFilter`) under
 	 * the heading *Filter cards*, with Cards' sorts, a *Limit group* section (every stored group A
-	 * to Z as `name (holder)`, left out with none, DD-257), a *Status* section (*Ready to use*: a card that
+	 * to Z as `name (holder)`, folded past ten and findable past fifteen (`GroupChoices`), left out
+	 * with none, DD-257), a *Status* section (*Ready to use*: a card that
 	 * can take a purchase now), a *Usage* section (*Used this statement*, *Not used this statement*,
 	 * *Used before*, *Never used*) and a *Balance* section (*Owes*, *Owes this statement*, *Overdue*,
 	 * *Due in 7 days*, *Has credit*) and an *Annual fee* section (*Waived this year*, *Not waived
@@ -62,7 +64,7 @@
 	const groupOptions = $derived.by(() => {
 		const locale = lang
 		return [...groups]
-			.sort((a, b) => a.name.localeCompare(b.name, locale) || a.id.localeCompare(b.id))
+			.sort((a, b) => a.name.localeCompare(b.name, locale, { numeric: true }) || a.id.localeCompare(b.id))
 			.map((group) => ({ value: group.id, label: groupLabel(group, owners) }))
 	})
 
@@ -107,9 +109,8 @@
 	{onclose}>
 	{#snippet filters(draft: CardsView, set: (patch: Partial<CardsView>) => void)}
 		{#if groupOptions.length > 0}
-			<FilterChips
+			<GroupChoices
 				legend={tr("cards.filter.group")}
-				name="group"
 				options={groupOptions}
 				selected={draft.groups}
 				ontoggle={(group: string) => set({ groups: toggled(draft.groups, group) })} />

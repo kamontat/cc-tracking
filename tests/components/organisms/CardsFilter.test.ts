@@ -280,3 +280,13 @@ test("with no stored groups the Limit group section is left out", () => {
 	const { root } = show({ groups: [] })
 	expect([...root.querySelectorAll("legend")].map((l) => text(l))).not.toContain("Limit group")
 })
+
+test("Limit group sorts numbers in names by value: Pool 2 before Pool 10", () => {
+	const pools = ["10", "2", "1"].map((n) => ({ id: `p${n}`, name: `Pool ${n}`, limit: 1, owner: "KC" }))
+	const { root } = show({ groups: pools })
+	expect([...root.querySelectorAll("[data-group]")].map((b) => text(b))).toEqual([
+		"Pool 1 (KC)",
+		"Pool 2 (KC)",
+		"Pool 10 (KC)",
+	])
+})
