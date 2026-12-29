@@ -121,8 +121,8 @@
 
 	const cardName = (id: string) => data?.cards.find((card) => card.id === id)?.name ?? id
 
-	/** A change of figure, signed: "+฿2.00", "−฿5.00". */
-	const delta = (from: number, to: number) => `${to > from ? "+" : ""}${formatAmount(to - from)}`
+	/** A change of figure, from what to what: "฿0.60 → ฿2.60". */
+	const change = (from: number, to: number) => `${formatAmount(from)} → ${formatAmount(to)}`
 
 	const failureText = $derived.by(() => {
 		void lang
@@ -288,7 +288,7 @@
 										>{cardName(shift.cardId)} <span class="shift__id">[{shift.cardId}]</span></span
 									>
 									<span class="shift__figure">{tr(`purge.shift.${figure}`)}</span>
-									<span class="shift__delta">{delta(move.before, move.after)}</span>
+									<span class="shift__change">{change(move.before, move.after)}</span>
 								</li>
 							{/if}
 						{/each}
@@ -327,12 +327,15 @@
 
 <style>
 	/* Whose balance moves: one line per card and figure, the change at the end. */
+	/* Held to a height and scrolled in place, so a long list never pushes the buttons out of reach. */
 	.shifts {
 		display: flex;
 		flex-direction: column;
 		gap: var(--cc-space-1);
+		max-block-size: var(--cc-data-shifts-max);
 		margin: var(--cc-space-2) 0 0;
 		padding: 0;
+		overflow-y: auto;
 		list-style: none;
 	}
 
@@ -355,7 +358,8 @@
 		color: var(--cc-text-muted);
 	}
 
-	.shift__delta {
+	.shift__change {
+		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
 		font-weight: 650;
 		color: var(--cc-danger);

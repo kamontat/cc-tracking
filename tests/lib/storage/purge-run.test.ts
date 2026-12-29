@@ -200,7 +200,8 @@ describe("previewClean (DD-252, DD-253)", () => {
 		const data = await readPurgeData(await seed())
 		const { plan, shifts } = previewClean(data, { cutoff: "2025-10-30", way: "all", kinds: kinds("purchases") }, TODAY)
 		expect(plan.purchaseIds.toSorted()).toEqual(["p1", "u1"])
-		expect(shifts.map((shift) => shift.cardId)).toEqual(["paid", "unpaid"])
+		// The unpaid card loses its only purchase and has no payment, so it starts over: not named.
+		expect(shifts.map((shift) => shift.cardId)).toEqual(["paid"])
 	})
 
 	test("a cutoff of tomorrow reaches every date", async () => {

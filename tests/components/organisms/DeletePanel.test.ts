@@ -203,7 +203,7 @@ test("custom asks for the day records are older than", async () => {
 	expect(input.hasAttribute("data-problem")).toBe(false)
 })
 
-test("Everything matching, payments alone: names each card whose balance moves, and by how much", async () => {
+test("Everything matching, payments alone: names each card whose balance moves, from what to what", async () => {
 	const { root, click, find } = await show(await populated())
 	await click('[data-way="all"]')
 	await click('[data-kind="purchases"]')
@@ -212,8 +212,16 @@ test("Everything matching, payments alone: names each card whose balance moves, 
 	const lines = [...root.querySelectorAll<HTMLElement>('[data-note="shifts"] li')].map((li) =>
 		li.textContent?.replace(/\s+/g, " ").trim(),
 	)
-	expect(lines).toEqual(["KBank Visa [kbank] Owed +฿2.00"])
+	expect(lines).toEqual(["KBank Visa [kbank] Owed ฿0.60 → ฿2.60"])
 	expect(find('[data-note="steady"]')).toBeNull()
+})
+
+test("Everything matching, every purchase and payment of any date: the card starts over, so nothing moves", async () => {
+	const { click, find } = await show(await populated())
+	await click('[data-way="all"]')
+	await click('[data-older="all"]')
+	expect(find('[data-note="shifts"]')).toBeNull()
+	expect(find('[data-note="steady"]')).not.toBeNull()
 })
 
 test("ticking Cards and places means everything: every kind, no date, no strategy", async () => {
