@@ -10,8 +10,11 @@
  * markup needs no JavaScript to follow them.
  */
 
-/** Every experiment, in Settings' order: Transactions' _Trends_, the card panel's _Usage history_. */
-export const EXPERIMENTS = ["trends", "usage"] as const
+/**
+ * Every experiment, in Settings' order: Transactions' _Trends_, the card panel's _Usage history_,
+ * and the limit panel's (`limit-usage`).
+ */
+export const EXPERIMENTS = ["trends", "usage", "limit-usage"] as const
 
 export type Experiment = (typeof EXPERIMENTS)[number]
 

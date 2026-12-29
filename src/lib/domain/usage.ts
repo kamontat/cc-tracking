@@ -2,7 +2,7 @@ import type { ReadyRow } from "#lib/domain/home"
 import type { Card, CardLedger, Period, PlainDate } from "#lib/domain/types"
 
 import { closeDateOf } from "#lib/domain/cycle"
-import { compareDates } from "#lib/domain/date"
+import { addPeriods, compareDates, comparePeriods } from "#lib/domain/date"
 import { sortReady } from "#lib/domain/home"
 import { recentPeriods } from "#lib/domain/statement"
 
@@ -57,6 +57,54 @@ export function cardUsage(
 			if (compareDates(p.date, today) > 0) continue
 			if (lastUsed === null || compareDates(p.date, lastUsed) > 0) lastUsed = p.date
 		}
+	}
+	const closed = statements.filter((s) => !s.open)
+	const sum = (xs: UsageStatement[]) => xs.reduce((n, s) => n + s.total, 0)
+	return {
+		statements,
+		total: sum(statements),
+		average: closed.length > 0 ? Math.round(sum(closed) / closed.length) : 0,
+		lastUsed,
+	}
+}
+
+/**
+ * What a limit group's cards spent together on each of the last `count` statements (the limit
+ * panel's _Usage history_): each card's `cardUsage`, added up by statement month. Cards that close
+ * on different days share a month's bar, which ends at the latest close among them, and is open
+ * while any card's statement for it still takes purchases; the newest month is the latest open one
+ * among the cards. Null for a group with no cards.
+ */
+export function groupUsage(
+	cards: readonly Card[],
+	ledgers: ReadonlyMap<string, CardLedger>,
+	today: PlainDate,
+	count = USAGE_STATEMENTS,
+): CardUsage | null {
+	const first = cards[0]
+	if (!first) return null
+	const usages = cards.map((card) => cardUsage(card, ledgers.get(card.id), today, count))
+	let newest = usages[0]?.statements.at(-1)?.period ?? ""
+	for (const u of usages) {
+		const period = u.statements.at(-1)?.period
+		if (period && comparePeriods(period, newest) > 0) newest = period
+	}
+	const statements: UsageStatement[] = []
+	for (let back = count - 1; back >= 0; back--) {
+		const period = addPeriods(newest, -back)
+		const found = usages.flatMap((u) => u.statements.filter((s) => s.period === period))
+		let closeDate = found[0]?.closeDate ?? closeDateOf(first.cycle, period)
+		for (const s of found) if (compareDates(s.closeDate, closeDate) > 0) closeDate = s.closeDate
+		statements.push({
+			period,
+			closeDate,
+			total: found.reduce((n, s) => n + s.total, 0),
+			open: found.some((s) => s.open),
+		})
+	}
+	let lastUsed: PlainDate | null = null
+	for (const u of usages) {
+		if (u.lastUsed !== null && (lastUsed === null || compareDates(u.lastUsed, lastUsed) > 0)) lastUsed = u.lastUsed
 	}
 	const closed = statements.filter((s) => !s.open)
 	const sum = (xs: UsageStatement[]) => xs.reduce((n, s) => n + s.total, 0)

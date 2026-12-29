@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-29: Pick what to export, restore or delete, limit tiles with a pattern per group, an Unknown place, and experiments on
+## 2026-12-29: Pick what to export, restore or delete, limit tiles with a pattern per group, an Unknown place, usage history, and experiments on
 
 ### BREAKING CHANGES
 
@@ -74,6 +74,18 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   <summary>Screenshot</summary>
 
   ![A card panel with Usage history above Statements](docs/changelog/2026-12-29/usage-history-en.png)
+
+  </details>
+
+- Another new experiment, _Limit usage history_, shows the same chart in each limit group's
+  panel, between the room and its cards: what all the group's cards spent together on each of
+  their last 12 statements. Cards that close on different days share a month's bar. It has its
+  own switch in _Settings_ > _Experiments_.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![A limit panel with Usage history between the room and the cards](docs/changelog/2026-12-29/limit-usage-en.png)
 
   </details>
 
@@ -159,10 +171,15 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - Experiment switches are saved as the names switched off, `cc:experiments-off` (space-separated);
   a blocked store reads as all on, and the old on-list `cc:experiments` is no longer read
   (DD-231).
-- `EXPERIMENTS` is `["trends", "usage"]`. The boot script stamps every experiment not stored off
-  in `data-experiments`, and app.css has a hide rule pair for `usage`.
+- `EXPERIMENTS` is `["trends", "usage", "limit-usage"]`. The boot script stamps every experiment
+  not stored off in `data-experiments`, and app.css has a hide rule pair for `usage` and
+  `limit-usage`.
 - `CardPanel` draws `UsageChart` from `cardUsage` in a `.card-usage` section marked
   `data-experiment="usage"`, so app.css hides it as soon as the switch goes off.
+- `LimitPanel` draws `UsageChart` from the new `groupUsage` (`#lib/domain/usage`) in a
+  `.limit-usage` section marked `data-experiment="limit-usage"`. `groupUsage` adds each card's
+  `cardUsage` up by statement period: the newest period is the latest open one among the cards, a
+  bar's close date is the latest among them, and it is open while any card's statement is.
 - `LimitGroup.pattern` (`plain`, `stripes`, `dots`, `grid`, `cross`, `checks`; missing reads as
   plain). Backups carry it without a version change; Merge keeps the stored pattern when the
   file has none (DD-254). `pickMark` ranks the colour-and-pattern pair, then the colour, then the

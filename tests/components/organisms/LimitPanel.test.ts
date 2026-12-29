@@ -2,12 +2,14 @@ import type { Card, LimitGroup } from "#lib/domain/types"
 
 import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, describe, expect, test } from "vitest"
 
 import LimitPanel from "#components/organisms/LimitPanel.svelte"
+import { addDays, today } from "#lib/domain/date"
 import { setLocale } from "#lib/i18n/index"
 import { InMemoryRepository } from "#lib/storage/repository"
 import { seedLocations } from "#lib/storage/seed-locations"
+import { setExperiment } from "#lib/ui/experiments.svelte"
 import { RecordPanel } from "#lib/ui/record-panel.svelte"
 import { fakeHistory } from "../../lib/ui/fake-history"
 
@@ -179,6 +181,40 @@ test("its cards are a row list, archived ones said so, each opening its card's p
 	history.userBack()
 	await settle()
 	expect(title()).toBe("Pool")
+})
+
+describe("usage history, an experiment (DD-231)", () => {
+	const usage = () => $(".limit-detail .limit-usage")
+	const recent = addDays(today(), -70)
+
+	test("sits between the room and the cards, titled, its bars the group's cards added up", async () => {
+		const repo = await stocked()
+		await repo.savePurchase({ id: "a", cardId: "7", date: recent, amount: 350_00, note: "" })
+		await repo.savePurchase({ id: "b", cardId: "12.3", date: recent, amount: 150_00, note: "" })
+		await repo.savePurchase({ id: "c", cardId: "31", date: recent, amount: 25_00, note: "" })
+		await show(repo)
+		const section = usage()
+		expect(section?.getAttribute("data-experiment")).toBe("limit-usage")
+		expect(text(section?.querySelector("h3"))).toBe("Usage history")
+		expect(section?.previousElementSibling?.classList.contains("limit-hero")).toBe(true)
+		expect(section?.nextElementSibling?.classList.contains("limit-cards")).toBe(true)
+		expect(section?.querySelectorAll(".chart > li")).toHaveLength(12)
+		expect(section?.querySelector(".usage")?.getAttribute("data-g")).toBe("teal")
+		expect(text(section?.querySelector(".stats"))).toContain("฿525.00")
+	})
+
+	test("is not drawn while the experiment is off", async () => {
+		setExperiment("limit-usage", false)
+		await show(await stocked())
+		expect($(".limit-detail .limit-cards")).not.toBeNull()
+		expect(usage()).toBeNull()
+	})
+
+	test("a group no card uses has no usage history", async () => {
+		await show(await stocked(), "/cards/limits?limit=g2")
+		expect($(".limit-detail .empty")).not.toBeNull()
+		expect(usage()).toBeNull()
+	})
 })
 
 test("a group no card uses says so", async () => {

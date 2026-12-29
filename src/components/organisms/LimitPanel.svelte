@@ -10,6 +10,7 @@
 
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
 	import SidePanel from "#components/molecules/SidePanel.svelte"
+	import UsageChart from "#components/molecules/UsageChart.svelte"
 	import GroupForm from "#components/organisms/GroupForm.svelte"
 	import { groupPanels } from "#lib/domain/cards-view"
 	import { today } from "#lib/domain/date"
@@ -17,8 +18,10 @@
 	import { formatAmount } from "#lib/domain/money"
 	import { ownerName, ownerOf } from "#lib/domain/owner"
 	import { groupRoom } from "#lib/domain/room"
+	import { groupUsage } from "#lib/domain/usage"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { cardLine, groupColor, groupPattern } from "#lib/ui/card-label"
+	import { experiments } from "#lib/ui/experiments.svelte"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
 	import { openRepository } from "#lib/ui/startup"
@@ -28,7 +31,8 @@
 	 * holds `panel` (`?limit=<id>`). The head is the group's colour, its name over its holder and
 	 * how many cards draw on it, and *Edit*. The body is the room, what is used of the limit, the
 	 * bar in the tiles' rail colours with `N% used` (and *getting full* from 80%, or *over limit*),
-	 * then its cards as a row list, archived ones included, each opening that card's panel a step
+	 * then *Usage history* (the *Limit usage history* experiment, DD-231: what its cards spent
+	 * together on each of their last 12 statements, `groupUsage`), then its cards as a row list, archived ones included, each opening that card's panel a step
 	 * deeper (`panel.deeper`), so Back returns here.
 	 *
 	 * *Edit* puts the group form in the panel's place (form `edit`), with ‹ and *Cancel* back to the
@@ -147,6 +151,9 @@
 		const rooms = new Map([[group.id, groupRoom(group, money.cards, money.ledgers, money.lists, "")]])
 		return groupPanels([group], money.cards, rooms)[0] ?? null
 	})
+
+	/** What the group's cards spent together over their last 12 statements; null with no cards. */
+	const usage = $derived(data ? groupUsage(cards, data.ledgers, now) : null)
 
 	/** The bar's tint, as a card tile's rail: over below zero room, high from 80%, else within. */
 	const level = $derived(!figures ? "within" : figures.room < 0 ? "over" : figures.full ? "high" : "within")
@@ -333,6 +340,13 @@
 				<small data-note>{note}</small>
 			</section>
 		{/if}
+		{#if usage && experiments.on("limit-usage")}
+			<!-- data-experiment lets app.css hide it the moment the switch goes off, like a tab. -->
+			<section class="limit-usage" data-experiment="limit-usage">
+				<h3>{tr("card.usage")}</h3>
+				<UsageChart {usage} tone={toGroupColor(group?.color) ?? undefined} />
+			</section>
+		{/if}
 		<section class="limit-cards">
 			<h3>{tr("cards.title")}</h3>
 			{#if cards.length === 0}
@@ -456,12 +470,14 @@
 		background: var(--cc-danger);
 	}
 
+	.limit-usage,
 	.limit-cards {
 		display: flex;
 		flex-direction: column;
 		gap: var(--cc-space-2);
 	}
 
+	.limit-usage h3,
 	.limit-cards h3 {
 		margin: 0;
 		font-size: var(--cc-text-md);

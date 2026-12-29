@@ -155,6 +155,14 @@ a:any-link:hover {
 	display: none;
 }
 
+:root:not([data-experiments~="limit-usage"]) [data-experiment="limit-usage"] {
+	display: none;
+}
+
+:root[data-experiments~="limit-usage"] [data-experiment-off="limit-usage"] {
+	display: none;
+}
+
 /* Developer mode is on this visit (DD-229): a danger pill after the date, linking to its switch.
    The wrapper and the island step aside, so an off mark leaves no gap in the run. */
 .site-header__dev {

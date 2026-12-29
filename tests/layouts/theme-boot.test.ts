@@ -107,13 +107,14 @@ const runExperiments = (text: string, getItem: (key: string) => string | null) =
 test("the stored experiments are stamped before paint, as readExperiments() reads them", async () => {
 	const text = await bootText()
 	for (const [saved, stamped] of [
-		[null, "trends usage"],
-		["", "trends usage"],
-		["ready", "trends usage"],
-		["trends", "usage"],
-		["ready usage", "trends"],
-		["on trends rockets", "usage"],
-		["trends usage", null],
+		[null, "trends usage limit-usage"],
+		["", "trends usage limit-usage"],
+		["ready", "trends usage limit-usage"],
+		["trends", "usage limit-usage"],
+		["ready usage", "trends limit-usage"],
+		["on trends rockets", "usage limit-usage"],
+		["limit-usage", "trends usage"],
+		["trends usage limit-usage", null],
 	] as const) {
 		localStorage.clear()
 		if (saved !== null) localStorage.setItem("cc:experiments-off", saved)
@@ -127,7 +128,7 @@ test("the stored experiments are stamped before paint, as readExperiments() read
 		runExperiments(text, () => {
 			throw new Error("SecurityError")
 		}),
-	).toBe("trends usage")
+	).toBe("trends usage limit-usage")
 })
 
 test("the boot script knows every experiment", async () => {
