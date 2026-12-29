@@ -106,9 +106,21 @@ describe("pickMark", () => {
 	const marked = (id: string, color: GroupColor, pattern?: GroupPattern): LimitGroup =>
 		({ id, name: id, limit: 100, color, ...(pattern ? { pattern } : {}) }) as LimitGroup
 
-	test("with colours free, a new group takes a free colour, plain", () => {
+	test("with no groups, the colour and the pattern are both drawn at random", () => {
+		expect(pickMark([], () => 0)).toEqual({ color: GROUP_COLORS[0], pattern: "plain" })
+		expect(pickMark([], () => 0.999)).toEqual({ color: GROUP_COLORS.at(-1), pattern: "checks" })
+		const patterns = new Set([0.01, 0.03, 0.05, 0.07, 0.09, 0.11].map((r) => pickMark([], () => r).pattern))
+		expect(patterns.size).toBeGreaterThan(1)
+	})
+
+	test("with a colour free, a new group takes it, in a pattern no group wears", () => {
 		const taken = GROUP_COLORS.filter((c) => c !== "plum").map((c) => marked(c, c))
-		for (const r of [0, 0.5, 0.999]) expect(pickMark(taken, () => r)).toEqual({ color: "plum", pattern: "plain" })
+		const picks = [0, 0.5, 0.999].map((r) => pickMark(taken, () => r))
+		for (const mark of picks) {
+			expect(mark.color).toBe("plum")
+			expect(mark.pattern).not.toBe("plain")
+		}
+		expect(new Set(picks.map((m) => m.pattern)).size).toBe(3)
 	})
 
 	test("with every colour taken plain, it takes a pattern no group wears", () => {
@@ -143,11 +155,10 @@ describe("pickMark", () => {
 	})
 
 	test("never lands on the mark to avoid while another is as good", () => {
-		const taken = GROUP_COLORS.filter((c) => c !== "plum" && c !== "slate").map((c) => marked(c, c))
+		const taken = GROUP_COLORS.flatMap((c) => GROUP_PATTERNS.map((p) => marked(`${c}-${p}`, c, p))).filter(
+			(g) => g.id !== "plum-dots" && g.id !== "slate-grid",
+		)
 		for (const r of [0, 0.999])
-			expect(pickMark(taken, () => r, { color: "plum", pattern: "plain" })).toEqual({
-				color: "slate",
-				pattern: "plain",
-			})
+			expect(pickMark(taken, () => r, { color: "plum", pattern: "dots" })).toEqual({ color: "slate", pattern: "grid" })
 	})
 })

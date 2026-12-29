@@ -271,7 +271,7 @@ test("an existing group fills the fields and keeps its id", async () => {
 	expect(root.querySelector("[data-owner=KC]")?.getAttribute("aria-checked")).toBe("true")
 	await type("name", "SCB Biz")
 	await submit()
-	expect(saved).toEqual([{ ...scb, name: "SCB Biz", color: expect.any(String), pattern: "plain" }])
+	expect(saved).toEqual([{ ...scb, name: "SCB Biz", color: expect.any(String), pattern: expect.any(String) }])
 })
 
 test("Delete group asks twice, focus following the swap", async () => {
@@ -409,14 +409,18 @@ test("Random picks a colour no other group uses", async () => {
 	expect(pressed(root)).toEqual(["green"])
 })
 
-test("Random never draws the colour already chosen while another is free", async () => {
-	const { root } = await show({
-		group: { ...scb, color: "green" },
-		groups: [{ ...scb, color: "green" }, withColor("g2", "blue")],
-		random: () => 0,
-	})
-	await click('[data-action="random-color"]')
-	expect(pressed(root)).toEqual(["purple"])
+test("Random never draws the pair already chosen, nor a colour another group wears", async () => {
+	for (const r of [0, 0.5, 0.999]) {
+		const { root } = await show({
+			group: { ...scb, color: "green" },
+			groups: [{ ...scb, color: "green" }, withColor("g2", "blue")],
+			random: () => r,
+		})
+		await click('[data-action="random-color"]')
+		const [color] = pressed(root)
+		expect(color).not.toBe("blue")
+		expect([color, ...patternPressed(root)]).not.toEqual(["green", "plain"])
+	}
 })
 
 test("Random keeps the colour when it is the only free one", async () => {

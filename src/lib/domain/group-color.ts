@@ -94,9 +94,8 @@ export function patternOf(group: Pick<LimitGroup, "pattern">): GroupPattern {
 
 /**
  * A mark for a new group (DD-254): random among the least used, ranked by how many groups in
- * `groups` wear the pair, then the colour, then plain before a pattern, then the pattern. So the
- * first twelve groups each take a colour of their own, plain, and only then do patterns come in,
- * spread over the colours. `avoid` is a mark to leave out, so *Random* never lands on the one
+ * `groups` wear the pair, then the colour, then the pattern. So the first twelve groups each take
+ * a colour of their own, each in a drawn pattern, and the patterns spread over the colours. `avoid` is a mark to leave out, so *Random* never lands on the one
  * already chosen. `random` is injectable so a test can pin the draw.
  */
 export function pickMark(groups: LimitGroup[], random: () => number = Math.random, avoid?: GroupMark): GroupMark {
@@ -115,7 +114,6 @@ export function pickMark(groups: LimitGroup[], random: () => number = Math.rando
 	const rank = (m: GroupMark) => [
 		pairs.get(`${m.color}:${m.pattern}`) ?? 0,
 		colors.get(m.color) ?? 0,
-		m.pattern === "plain" ? 0 : 1,
 		patterns.get(m.pattern) ?? 0,
 	]
 	const before = (a: number[], b: number[]) => {
