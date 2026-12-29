@@ -20,7 +20,7 @@
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { applyPurge, type PurgeData, previewClean, readPurgeData } from "#lib/storage/purge-run"
 	import { resetAll } from "#lib/storage/reset-all"
-	import { deleteCutoff, deleteRows, everythingRows, OLDER_THAN } from "#lib/ui/data-panels"
+	import { beforeProblems, deleteCutoff, deleteRows, everythingRows, OLDER_THAN } from "#lib/ui/data-panels"
 
 	/**
 	 * *Delete data* (RD-18, DD-252, DD-253), in the detail panel beside Settings, as a filter
@@ -68,9 +68,17 @@
 	const everything = $derived(kinds.includes("cards"))
 	const ticked = $derived(new Set(kinds.filter((kind): kind is PurgeKind => kind !== "cards")))
 	const cutoff = $derived(deleteCutoff(older, before, today))
+	/** A custom age with no day picked says so on its date (UI-23), and the delete waits. */
+	const problems = $derived.by(() => {
+		void lang
+		return everything ? {} : beforeProblems(older, before)
+	})
+	const blocked = $derived(Object.keys(problems).length > 0)
 	/** The day shown as the cutoff: none when it reaches every date. */
 	const shownCutoff = $derived(cutoff === addDays(today, 1) ? null : cutoff)
-	const preview = $derived(data && !everything ? previewClean(data, { cutoff, way, kinds: ticked }, today) : null)
+	const preview = $derived(
+		data && !everything && !blocked ? previewClean(data, { cutoff, way, kinds: ticked }, today) : null,
+	)
 	const plan = $derived(preview?.plan)
 	const count = $derived.by(() => {
 		if (everything) {
@@ -209,9 +217,7 @@
 
 <div class="filter-panel" data-panel="delete">
 	<FilterChips legend={tr("data.kinds")} name="kind" options={kindOptions} selected={kinds} ontoggle={toggleKind} />
-	{#if everything}
-		<p class="set-note" data-note="everything">{tr("delete.cardsHint")}</p>
-	{:else}
+	{#if !everything}
 		<PeriodChoices
 			legend={tr("data.olderThan")}
 			name="older"
@@ -219,6 +225,8 @@
 			value={older}
 			to={before}
 			before
+			required
+			{problems}
 			labels={{ from: tr("tx.filter.from"), to: tr("tx.filter.to"), before: tr("data.before") }}
 			onchange={(patch) => {
 				if (patch.value !== undefined) older = patch.value as OlderThan
@@ -235,63 +243,67 @@
 				changed()
 			}} />
 	{/if}
-	{#if data === null && failure === null}
-		<p class="set-note">{tr("purge.counting")}</p>
-	{:else if rows.length > 0}
+	{#if rows.length > 0}
 		<KindRows name="delete-rows" {rows} moreLabel={(n) => tr("backup.preview.more", { count: n })} />
 	{/if}
-	{#if preview && preview.shifts.length > 0}
-		<div class="data-note" data-tone="warn" data-note="shifts">
-			<strong>{tr("purge.shifts")}</strong>
-			<ul class="shifts">
-				{#each preview.shifts as shift (shift.cardId)}
-					{#each [
-						["owed", shift.owed],
-						["credit", shift.credit],
-					] as const as [figure, move] (figure)}
-						{#if move.before !== move.after}
-							<li data-card={shift.cardId} data-figure={figure}>
-								<span class="shift__card"
-									>{cardName(shift.cardId)} <span class="shift__id">[{shift.cardId}]</span></span
-								>
-								<span class="shift__figure">{tr(`purge.shift.${figure}`)}</span>
-								<span class="shift__delta">{delta(move.before, move.after)}</span>
-							</li>
-						{/if}
-					{/each}
-				{/each}
-			</ul>
-		</div>
-	{:else if money && count > 0}
-		<p class="data-note" data-tone="good" data-note="steady">{tr("purge.steady")}</p>
-	{:else if everything}
-		<p class="set-note" data-note="start-over">{tr("delete.everything.note")}</p>
-	{/if}
-	{#if failure !== null}
-		<p role="alert" class="data-note" data-tone="bad">{failureText}</p>
-	{/if}
-	{#if asking}
-		<p class="data-note" data-tone="bad" data-note="ask">{askText}</p>
-	{/if}
 </div>
-<div class="filter-footer">
-	{#if asking}
-		<button type="button" data-variant="quiet" data-action="keep" disabled={busy} onclick={changed}>
-			{tr(everything ? "restore.keep" : "purge.keep")}
+<div class="data-foot">
+	<div class="data-banner" role="status">
+		{#if failure !== null}
+			<p role="alert" class="data-note" data-tone="bad">{failureText}</p>
+		{/if}
+		{#if data === null && failure === null}
+			<p class="data-note">{tr("purge.counting")}</p>
+		{:else if preview && preview.shifts.length > 0}
+			<div class="data-note" data-tone="warn" data-note="shifts">
+				<strong>{tr("purge.shifts")}</strong>
+				<ul class="shifts">
+					{#each preview.shifts as shift (shift.cardId)}
+						{#each [
+							["owed", shift.owed],
+							["credit", shift.credit],
+						] as const as [figure, move] (figure)}
+							{#if move.before !== move.after}
+								<li data-card={shift.cardId} data-figure={figure}>
+									<span class="shift__card"
+										>{cardName(shift.cardId)} <span class="shift__id">[{shift.cardId}]</span></span
+									>
+									<span class="shift__figure">{tr(`purge.shift.${figure}`)}</span>
+									<span class="shift__delta">{delta(move.before, move.after)}</span>
+								</li>
+							{/if}
+						{/each}
+					{/each}
+				</ul>
+			</div>
+		{:else if money && count > 0}
+			<p class="data-note" data-tone="good" data-note="steady">{tr("purge.steady")}</p>
+		{:else if everything}
+			<p class="data-note" data-note="start-over">{tr("delete.everything.note")}</p>
+		{/if}
+		{#if asking}
+			<p class="data-note" data-tone="bad" data-note="ask">{askText}</p>
+		{/if}
+	</div>
+	<div class="filter-footer">
+		{#if asking}
+			<button type="button" data-variant="quiet" data-action="keep" disabled={busy} onclick={changed}>
+				{tr(everything ? "restore.keep" : "purge.keep")}
+			</button>
+		{:else}
+			<button type="button" data-variant="quiet" data-action="reset" disabled={busy} onclick={reset}>
+				{tr("data.reset")}
+			</button>
+		{/if}
+		<button
+			type="button"
+			data-variant="danger"
+			data-action="apply"
+			disabled={busy || data === null || count === 0 || blocked}
+			onclick={apply}>
+			{buttonText}
 		</button>
-	{:else}
-		<button type="button" data-variant="quiet" data-action="reset" disabled={busy} onclick={reset}>
-			{tr("data.reset")}
-		</button>
-	{/if}
-	<button
-		type="button"
-		data-variant="danger"
-		data-action="apply"
-		disabled={busy || data === null || count === 0}
-		onclick={apply}>
-		{buttonText}
-	</button>
+	</div>
 </div>
 
 <style>

@@ -1,9 +1,12 @@
 <script lang="ts">
+	import FieldProblem from "#components/atoms/FieldProblem.svelte"
+
 	/**
-	 * A data panel's period (DD-253): its presets as pill chips in a filter section (the picked one
-	 * taps off, so none picked means any date), and `custom` opening dates under them, as the
-	 * ledger's *Date* does: *From* and *To*, or with `before` the one day records are older than.
-	 * Each change goes to `onchange` as a patch.
+	 * A data panel's period (DD-253): its presets as pill chips in a filter section, and `custom`
+	 * opening dates under them, as the ledger's *Date* does: *From* and *To*, or with `before` the
+	 * one day records are older than. By default the picked chip taps off, so none picked means any
+	 * date; with `required` one is always picked. A date with a problem says so under itself, in
+	 * the danger colour (UI-23). Each change goes to `onchange` as a patch.
 	 */
 	type Patch = { value?: string; from?: string; to?: string }
 
@@ -18,12 +21,48 @@
 		to?: string
 		/** Custom asks one date, the day records must be older than, under `labels.before`. */
 		before?: boolean
+		/** A chip always stays picked: tapping the picked one keeps it. */
+		required?: boolean
 		labels: { from: string; to: string; before: string }
+		/** What is wrong with a date, in the reader's language, shown under it. */
+		problems?: { from?: string; to?: string }
 		onchange: (patch: Patch) => void
 	}
 
-	const { legend, name, options, value, from = "", to = "", before = false, labels, onchange }: Props = $props()
+	const {
+		legend,
+		name,
+		options,
+		value,
+		from = "",
+		to = "",
+		before = false,
+		required = false,
+		labels,
+		problems = {},
+		onchange,
+	}: Props = $props()
+
+	const uid = $props.id()
+	const pick = (option: string) => onchange({ value: value === option && !required ? "" : option })
 </script>
+
+{#snippet date(field: "from" | "to", label: string, current: string, input: string)}
+	<label
+		>{label}
+		<input
+			type="date"
+			name={input}
+			value={current}
+			data-problem={problems[field] ? "error" : undefined}
+			aria-invalid={problems[field] ? "true" : undefined}
+			aria-describedby={problems[field] ? `${uid}-${field}` : undefined}
+			oninput={(event) => onchange({ [field]: event.currentTarget.value })}>
+		{#if problems[field]}
+			<FieldProblem id={`${uid}-${field}`} level="error" text={problems[field] ?? ""} />
+		{/if}
+	</label>
+{/snippet}
 
 <fieldset class="filter-group">
 	<legend>{legend}</legend>
@@ -34,7 +73,7 @@
 				data-variant="quiet"
 				{...{ [`data-${name}`]: option.value }}
 				aria-pressed={value === option.value ? "true" : "false"}
-				onclick={() => onchange({ value: value === option.value ? "" : option.value })}>
+				onclick={() => pick(option.value)}>
 				{option.label}
 			</button>
 		{/each}
@@ -42,32 +81,18 @@
 	{#if value === "custom"}
 		<div class="filter-dates">
 			{#if before}
-				<label
-					>{labels.before}
-					<input
-						type="date"
-						name="before"
-						value={to}
-						oninput={(event) => onchange({ to: event.currentTarget.value })}></label
-				>
+				{@render date("to", labels.before, to, "before")}
 			{:else}
-				<label
-					>{labels.from}
-					<input
-						type="date"
-						name="from"
-						value={from}
-						oninput={(event) => onchange({ from: event.currentTarget.value })}></label
-				>
-				<label
-					>{labels.to}
-					<input
-						type="date"
-						name="to"
-						value={to}
-						oninput={(event) => onchange({ to: event.currentTarget.value })}></label
-				>
+				{@render date("from", labels.from, from, "from")}
+				{@render date("to", labels.to, to, "to")}
 			{/if}
 		</div>
 	{/if}
 </fieldset>
+
+<style>
+	/* A date with a problem: its border in the danger colour, as a form's field. */
+	input[data-problem="error"] {
+		border-color: var(--cc-danger);
+	}
+</style>

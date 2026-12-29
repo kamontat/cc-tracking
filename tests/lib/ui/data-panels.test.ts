@@ -10,7 +10,15 @@ import {
 	samplePurchase,
 	samplePurchaseList,
 } from "#lib/storage/contract"
-import { deleteCutoff, deleteRows, everythingRows, exportRows, periodScope } from "#lib/ui/data-panels"
+import {
+	beforeProblems,
+	deleteCutoff,
+	deleteRows,
+	everythingRows,
+	exportRows,
+	periodProblems,
+	periodScope,
+} from "#lib/ui/data-panels"
 
 afterEach(() => resetLocale())
 
@@ -60,11 +68,23 @@ describe("exportRows", () => {
 })
 
 describe("deleteCutoff", () => {
-	test("an age counts back, custom takes its day, and any date reaches today", () => {
+	test("an age counts back, custom takes its day, and all reaches today", () => {
 		expect(deleteCutoff("1y", "", "2026-12-29")).toBe("2025-12-29")
 		expect(deleteCutoff("custom", "2026-03-01", "2026-12-29")).toBe("2026-03-01")
-		expect(deleteCutoff("", "", "2026-12-29")).toBe("2026-12-30")
+		expect(deleteCutoff("all", "", "2026-12-29")).toBe("2026-12-30")
 		expect(deleteCutoff("custom", "", "2026-12-29")).toBe("2026-12-30")
+	})
+})
+
+describe("periodProblems", () => {
+	test("a custom period needs a day, and its end on or after its start", () => {
+		setLocale("en")
+		expect(periodProblems("3m", "", "")).toEqual({})
+		expect(periodProblems("custom", "", "")).toEqual({ from: "Pick a day." })
+		expect(periodProblems("custom", "2026-02-01", "2026-01-01")).toEqual({ to: "The end comes before the start." })
+		expect(periodProblems("custom", "2026-01-01", "")).toEqual({})
+		expect(beforeProblems("custom", "")).toEqual({ to: "Pick a day." })
+		expect(beforeProblems("all", "")).toEqual({})
 	})
 })
 

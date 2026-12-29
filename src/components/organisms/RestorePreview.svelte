@@ -11,7 +11,7 @@
 	 * Same that has records, with its count), then
 	 * a row per kind holding records in the tab, closed, its count before its name. A row opens
 	 * (`ActionRow`, one at a time) on its records, each marked with its action, why, and each field
-	 * that differs. For Replace, what it loses here closes it. The words come in the reader's
+	 * that differs. What it loses, and that nothing changes, the panel says in its banner. The words come in the reader's
 	 * language from `restorePreview` and `tr`; the owner rebuilds the preview on a language switch.
 	 */
 	interface Props {
@@ -50,13 +50,9 @@
 		picked = next
 		bar?.querySelector<HTMLElement>(`[role=tab][data-tab="${next}"]`)?.focus()
 	}
-	const many = (count: number, one: MessageKey, more: MessageKey) => (count === 1 ? tr(one) : tr(more, { count }))
 </script>
 
 <section class="r-preview">
-	{#if preview.nothing}
-		<p class="r-nothing">{tr("backup.preview.nothing")}</p>
-	{/if}
 	<div class="filter-tabs" role="tablist" aria-label={tr("backup.tabs")} bind:this={bar}>
 		{#each tabs as value (value)}
 			<button
@@ -94,16 +90,6 @@
 			}))}
 			moreLabel={(count) => tr("backup.preview.more", { count })} />
 	{/if}
-	{#if preview.strategy === "replace" && (preview.deletes > 0 || preview.overwrites > 0)}
-		<p class="r-loss">
-			{#if preview.deletes > 0}
-				<span>{many(preview.deletes, "backup.loss.deleted.one", "backup.loss.deleted.many")}</span>
-			{/if}
-			{#if preview.overwrites > 0}
-				<span>{many(preview.overwrites, "backup.loss.overwritten.one", "backup.loss.overwritten.many")}</span>
-			{/if}
-		</p>
-	{/if}
 </section>
 
 <style>
@@ -113,24 +99,8 @@
 		gap: var(--cc-space-2);
 	}
 
-	.r-nothing {
-		font-size: var(--cc-text-sm);
-		font-weight: 600;
-	}
-
 	.r-n {
 		font-weight: 500;
 		opacity: 0.75;
-	}
-
-	.r-loss {
-		display: flex;
-		flex-direction: column;
-		padding: var(--cc-space-2) var(--cc-space-3);
-		font-size: var(--cc-text-sm);
-		font-weight: 600;
-		color: var(--cc-danger);
-		background: var(--cc-danger-surface);
-		border-radius: var(--cc-radius-sm);
 	}
 </style>

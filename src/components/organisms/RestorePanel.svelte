@@ -36,7 +36,7 @@
 		parseAnyBackup,
 		scopeBackup,
 	} from "#lib/storage/transfer-backup"
-	import { PERIOD_PRESETS, periodScope } from "#lib/ui/data-panels"
+	import { PERIOD_PRESETS, periodProblems, periodScope } from "#lib/ui/data-panels"
 	import { FormCheck } from "#lib/ui/form-check.svelte"
 	import {
 		canReadClipboard,
@@ -128,6 +128,14 @@
 	const held = $derived(pending ? backupScope(pending.backup).kinds : DATA_KINDS)
 	/** A dated kind is picked and in the copy, so the period applies. */
 	const dated = $derived(kinds.some((kind) => kind !== "cards" && held.includes(kind)))
+	/** What is wrong with a custom period, on its date (UI-23); the preview waits until it is right. */
+	const problems = $derived.by(() => {
+		void lang
+		return dated ? periodProblems(preset, from, to) : {}
+	})
+	const blocked = $derived(Object.keys(problems).length > 0)
+	const many = (count: number, one: MessageKey, more: MessageKey) => (count === 1 ? tr(one) : tr(more, { count }))
+
 	const scope = $derived(
 		periodScope(
 			kinds.filter((kind) => held.includes(kind)),
@@ -137,7 +145,7 @@
 			today,
 		),
 	)
-	const plan = $derived(pending ? planRestore(pending.here, pending.backup, { scope, strategy }) : null)
+	const plan = $derived(pending && !blocked ? planRestore(pending.here, pending.backup, { scope, strategy }) : null)
 
 	/** What the picked filter and way would do, in the reader's language. */
 	const preview = $derived.by(() => {
@@ -329,9 +337,6 @@
 	{/if}
 {/snippet}
 
-{#if failure !== null}
-	<p role="alert" class="data-note" data-tone="bad">{failureText}</p>
-{/if}
 {#if step === "question" && pending}
 	<div class="filter-panel" data-step="question">
 		<p class="ask">
@@ -344,9 +349,6 @@
 			selected={kinds.filter((kind) => held.includes(kind))}
 			disabled={DATA_KINDS.filter((kind) => !held.includes(kind))}
 			ontoggle={toggleKind} />
-		{#if held.length < DATA_KINDS.length}
-			<p class="set-note" data-note="partial">{tr("restore.partial")}</p>
-		{/if}
 		{#if dated}
 			<PeriodChoices
 				legend={tr("data.period")}
@@ -355,6 +357,7 @@
 				value={preset}
 				{from}
 				{to}
+				{problems}
 				labels={{ from: tr("tx.filter.from"), to: tr("tx.filter.to"), before: tr("data.before") }}
 				onchange={(patch) => {
 					if (patch.value !== undefined) preset = patch.value as PeriodPreset
@@ -375,28 +378,48 @@
 		{#if preview}
 			<RestorePreview {preview} {tr} />
 		{/if}
-		{#if asking}
-			<p class="data-note" data-tone="bad" data-note="ask">{tr("restore.ask")}</p>
-		{/if}
 	</div>
-	<div class="filter-footer">
-		{#if asking}
-			<button type="button" data-variant="quiet" data-action="keep" disabled={busy} onclick={changed}>
-				{tr("restore.keep")}
+	<div class="data-foot">
+		<div class="data-banner" role="status">
+			{#if failure !== null}
+				<p role="alert" class="data-note" data-tone="bad">{failureText}</p>
+			{/if}
+			{#if preview?.nothing && !blocked}
+				<p class="data-note" data-note="nothing">{tr("backup.preview.nothing")}</p>
+			{/if}
+			{#if preview && strategy === "replace" && (preview.deletes > 0 || preview.overwrites > 0)}
+				<p class="data-note" data-tone="bad" data-note="loss">
+					{#if preview.deletes > 0}
+						<span>{many(preview.deletes, "backup.loss.deleted.one", "backup.loss.deleted.many")}</span>
+					{/if}
+					{#if preview.overwrites > 0}
+						<span>{many(preview.overwrites, "backup.loss.overwritten.one", "backup.loss.overwritten.many")}</span>
+					{/if}
+				</p>
+			{/if}
+			{#if asking}
+				<p class="data-note" data-tone="bad" data-note="ask">{tr("restore.ask")}</p>
+			{/if}
+		</div>
+		<div class="filter-footer">
+			{#if asking}
+				<button type="button" data-variant="quiet" data-action="keep" disabled={busy} onclick={changed}>
+					{tr("restore.keep")}
+				</button>
+			{:else}
+				<button type="button" data-variant="quiet" data-action="reset" disabled={busy} onclick={reset}>
+					{tr("data.reset")}
+				</button>
+			{/if}
+			<button
+				type="button"
+				data-action="apply"
+				data-variant={strategy === "replace" ? "danger" : undefined}
+				disabled={busy || writes === 0}
+				onclick={apply}>
+				{applyLabel}
 			</button>
-		{:else}
-			<button type="button" data-variant="quiet" data-action="reset" disabled={busy} onclick={reset}>
-				{tr("data.reset")}
-			</button>
-		{/if}
-		<button
-			type="button"
-			data-action="apply"
-			data-variant={strategy === "replace" ? "danger" : undefined}
-			disabled={busy || writes === 0}
-			onclick={apply}>
-			{applyLabel}
-		</button>
+		</div>
 	</div>
 {:else if step === "paste"}
 	<div class="step" data-step="paste" data-slide={slide} bind:this={stepRoot}>
@@ -508,6 +531,13 @@
 			<SvgIcon name="keyboard" />
 			{tr("backup.paste")}
 		</button>
+	</div>
+{/if}
+{#if step !== "question" && failure !== null}
+	<div class="data-foot">
+		<div class="data-banner">
+			<p role="alert" class="data-note" data-tone="bad">{failureText}</p>
+		</div>
 	</div>
 {/if}
 

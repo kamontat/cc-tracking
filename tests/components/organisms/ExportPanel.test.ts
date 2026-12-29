@@ -79,19 +79,19 @@ const rows = (root: HTMLElement) =>
 		row.querySelector(".count-badge")?.textContent?.trim(),
 	])
 
-test("opens on every kind at any date, cards held while records go, and the whole copy as a table", async () => {
+test("opens on every kind at any date, and the whole copy as a table", async () => {
 	const { root } = await show(await populated())
 	const legends = [...root.querySelectorAll(".filter-group > legend")].map((legend) => legend.textContent?.trim())
 	expect(legends).toEqual(["Kinds", "Period"])
 	expect(chips(root, "kind")).toEqual([
-		["cards", "true", true],
+		["cards", "true", false],
 		["purchases", "true", false],
 		["payments", "true", false],
 		["lists", "true", false],
 	])
-	expect(root.querySelector('[data-note="cards-go"]')?.textContent?.trim()).toBe(
-		"Cards and places always go with purchases, payments and lists.",
-	)
+	// No line under the kinds: what the panel says is in its banner.
+	expect(root.querySelector(".filter-panel [data-note]")).toBeNull()
+	expect(root.querySelector('.data-foot [data-note="file"]')).not.toBeNull()
 	expect(rows(root)).toEqual([
 		["cards", "1"],
 		["purchases", "2"],
@@ -122,6 +122,32 @@ test("cards only: untick the records, and the copy and its file say so", async (
 	expect(copy.scope).toEqual({ kinds: ["cards"] })
 	expect(copy.purchases).toEqual([])
 	expect(done).toEqual([{ file: filename }])
+})
+
+test("a record needs its card: ticking one ticks cards, and unticking cards unticks every record", async () => {
+	const { root, click } = await show(await populated())
+	await click('button[data-kind="cards"]')
+	expect(chips(root, "kind").map((chip) => chip[1])).toEqual(["false", "false", "false", "false"])
+	await click('button[data-kind="payments"]')
+	expect(chips(root, "kind").map((chip) => chip[1])).toEqual(["true", "false", "true", "false"])
+})
+
+test("a custom period with its end before its start says so on the date, and waits", async () => {
+	const { root, click } = await show(await populated())
+	await click('button[data-period="custom"]')
+	expect(root.querySelector('input[name="from"]')?.getAttribute("data-problem")).toBe("error")
+	const set = (name: string, value: string) => {
+		const input = root.querySelector<HTMLInputElement>(`input[name="${name}"]`)
+		if (!input) throw new Error(`no ${name}`)
+		input.value = value
+		input.dispatchEvent(new Event("input", { bubbles: true }))
+	}
+	set("from", "2026-12-01")
+	set("to", "2026-01-01")
+	await settle()
+	expect(root.querySelector('input[name="to"]')?.getAttribute("data-problem")).toBe("error")
+	expect(root.querySelector(".field-problem")?.textContent?.trim()).toBe("The end comes before the start.")
+	expect(root.querySelector<HTMLButtonElement>('[data-action="apply"]')?.disabled).toBe(true)
 })
 
 test("a period keeps only the records dated in it", async () => {

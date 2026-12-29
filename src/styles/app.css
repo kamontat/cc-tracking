@@ -1855,6 +1855,38 @@ a:any-link:hover {
 	background: var(--cc-bg);
 }
 
+/* A data panel's foot (DD-253): its one banner of messages over the footer's buttons, held to
+   the panel's foot as the filter sheet's footer is, so what the panel says sits by its action. */
+.detail-panel__body .data-foot {
+	position: sticky;
+	bottom: calc(-1 * var(--cc-detail-body-end));
+	display: flex;
+	flex-direction: column;
+	gap: var(--cc-space-2);
+	margin-block-start: auto;
+	padding-block: var(--cc-space-3) calc(var(--cc-space-3) + env(safe-area-inset-bottom, 0px));
+	background: var(--cc-bg);
+}
+
+.detail-panel__body .data-foot > .filter-footer {
+	position: static;
+	padding: 0;
+	margin: 0;
+}
+
+/* From 900px the panel is a column on the surface, not a sheet on the page's ground. */
+@media (min-width: 900px) {
+	.detail-panel__body .data-foot {
+		background: var(--cc-surface);
+	}
+}
+
+.data-banner {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cc-space-2);
+}
+
 @media (min-width: 900px) {
 	.detail-panel__body .filter-footer,
 	.detail-panel__body .card-form .actions,

@@ -41,10 +41,25 @@ export type PeriodPreset = "" | "3m" | "1y" | "custom"
 
 export const PERIOD_PRESETS = ["3m", "1y", "custom"] as const
 
-/** Delete's ages; none picked is any date. */
-export type OlderThan = "" | "6m" | "1y" | "3y" | "custom"
+/** Delete's ages: one is always picked, `all` reaching every date. */
+export type OlderThan = "6m" | "1y" | "3y" | "all" | "custom"
 
-export const OLDER_THAN = ["6m", "1y", "3y", "custom"] as const
+export const OLDER_THAN = ["6m", "1y", "3y", "all", "custom"] as const
+
+/**
+ * What is wrong with a custom period (UI-23), for the date it belongs on: no day at all, or a
+ * start after the end. Nothing for a preset.
+ */
+export function periodProblems(preset: string, from: PlainDate, to: PlainDate): { from?: string; to?: string } {
+	if (preset !== "custom") return {}
+	if (!from && !to) return { from: t("data.problem.pick") }
+	if (from && to && compareDates(from, to) > 0) return { to: t("data.problem.order") }
+	return {}
+}
+
+/** What is wrong with Delete's custom day: none picked. */
+export const beforeProblems = (older: OlderThan, before: PlainDate): { to?: string } =>
+	older === "custom" && !before ? { to: t("data.problem.pick") } : {}
 
 /** The kinds and period picked, as a scope: a preset counts back from `today`, custom takes its days. */
 export function periodScope(
@@ -114,10 +129,10 @@ export function exportRows(backup: Backup): KindRow[] {
 	return DATA_KINDS.filter((kind) => kinds.includes(kind)).map((kind) => rows[kind]())
 }
 
-/** The first day Delete keeps: an age counts back, custom takes its day, any date reaches today. */
+/** The first day Delete keeps: an age counts back, custom takes its day, all reaches today. */
 export function deleteCutoff(older: OlderThan, before: PlainDate, today: PlainDate): PlainDate {
 	if (older === "custom") return before || addDays(today, 1)
-	if (older === "") return addDays(today, 1)
+	if (older === "all") return addDays(today, 1)
 	return purgeCutoff(older, today)
 }
 

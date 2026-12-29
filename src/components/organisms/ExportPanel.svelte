@@ -15,7 +15,7 @@
 	import { messageOf } from "#lib/i18n/error"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { exportBackup, scopeBackup } from "#lib/storage/transfer-backup"
-	import { exportRows, PERIOD_PRESETS, periodScope } from "#lib/ui/data-panels"
+	import { exportRows, PERIOD_PRESETS, periodProblems, periodScope } from "#lib/ui/data-panels"
 	import { formatBytes } from "#lib/ui/data-summary"
 	import { backupFile } from "#lib/ui/settings"
 
@@ -71,8 +71,17 @@
 	const canCopy = typeof navigator !== "undefined" && typeof navigator.clipboard?.writeText === "function"
 
 	const records = $derived(kinds.some((kind) => kind !== "cards"))
+	/** What is wrong with a custom period, on its date (UI-23). */
+	const problems = $derived.by(() => {
+		void lang
+		return records ? periodProblems(preset, from, to) : {}
+	})
+	const blocked = $derived(Object.keys(problems).length > 0)
+	// Cards are not dated: with no record kind ticked the period does not apply.
 	const copy = $derived(
-		full && kinds.length > 0 ? scopeBackup(full, periodScope(kinds, preset, from, to, today)) : null,
+		full && kinds.length > 0 && !blocked
+			? scopeBackup(full, periodScope(kinds, records ? preset : "", from, to, today))
+			: null,
 	)
 	const file = $derived(copy ? backupFile(copy) : null)
 	const rows = $derived.by(() => {
@@ -94,12 +103,16 @@
 		return failure === null ? "" : messageOf(failure, "backup.error.export")
 	})
 
+	/**
+	 * A record needs its card: ticking a record kind ticks *Cards and places* with it, and
+	 * unticking cards unticks every record kind.
+	 */
 	const toggleKind = (value: string) => {
 		const kind = value as DataKind
-		// Cards are held while a record kind is ticked.
-		if (kind === "cards" && records) return
-		const next = kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind]
-		kinds = next.some((k) => k !== "cards") ? withCards(next) : DATA_KINDS.filter((k) => next.includes(k))
+		if (kind === "cards") kinds = kinds.includes("cards") ? [] : ["cards", ...kinds]
+		else if (kinds.includes(kind)) kinds = kinds.filter((k) => k !== kind)
+		else kinds = withCards([...kinds, kind])
+		kinds = DATA_KINDS.filter((k) => kinds.includes(k))
 		failure = null
 	}
 
@@ -147,16 +160,7 @@
 </script>
 
 <div class="filter-panel" data-panel="export">
-	<FilterChips
-		legend={tr("data.kinds")}
-		name="kind"
-		options={kindOptions}
-		selected={kinds}
-		disabled={records ? ["cards"] : []}
-		ontoggle={toggleKind} />
-	{#if records}
-		<p class="set-note" data-note="cards-go">{tr("export.cardsGo")}</p>
-	{/if}
+	<FilterChips legend={tr("data.kinds")} name="kind" options={kindOptions} selected={kinds} ontoggle={toggleKind} />
 	{#if records}
 		<PeriodChoices
 			legend={tr("data.period")}
@@ -165,6 +169,7 @@
 			value={preset}
 			{from}
 			{to}
+			{problems}
 			labels={{ from: tr("tx.filter.from"), to: tr("tx.filter.to"), before: tr("data.before") }}
 			onchange={(patch) => {
 				if (patch.value !== undefined) preset = patch.value as PeriodPreset
@@ -172,31 +177,36 @@
 				if (patch.to !== undefined) to = patch.to
 			}} />
 	{/if}
-	{#if failure !== null}
-		<p role="alert" class="data-note" data-tone="bad">{failureText}</p>
-	{/if}
-	{#if kinds.length === 0}
-		<p class="set-note" data-note="pick">{tr("export.pick")}</p>
-	{:else if copy && file}
+	{#if copy && file}
 		<KindRows name="export-rows" {rows} />
-		<p class="set-note" data-note="file">
-			{tr("export.file", { size: formatBytes(new Blob([file.text]).size), file: file.filename })}
-			{#if !records}
-				{tr("export.cardsOnly")}
-			{/if}
-		</p>
-	{:else}
-		<p class="set-note">{tr("purge.counting")}</p>
 	{/if}
 </div>
-<div class="filter-footer">
-	<button type="button" data-variant="quiet" data-action="reset" onclick={reset}>{tr("data.reset")}</button>
-	{#if canCopy}
-		<button type="button" data-variant="quiet" data-action="copy" disabled={!copy || busy} onclick={onCopy}>
-			{tr("export.copy")}
+<div class="data-foot">
+	<div class="data-banner" role="status">
+		{#if failure !== null}
+			<p role="alert" class="data-note" data-tone="bad">{failureText}</p>
+		{:else if kinds.length === 0}
+			<p class="data-note" data-note="pick">{tr("export.pick")}</p>
+		{:else if copy && file}
+			<p class="data-note" data-note="file">
+				{tr("export.file", { size: formatBytes(new Blob([file.text]).size), file: file.filename })}
+				{#if !records}
+					{tr("export.cardsOnly")}
+				{/if}
+			</p>
+		{:else if !blocked}
+			<p class="data-note">{tr("purge.counting")}</p>
+		{/if}
+	</div>
+	<div class="filter-footer">
+		<button type="button" data-variant="quiet" data-action="reset" onclick={reset}>{tr("data.reset")}</button>
+		{#if canCopy}
+			<button type="button" data-variant="quiet" data-action="copy" disabled={!copy || busy} onclick={onCopy}>
+				{tr("export.copy")}
+			</button>
+		{/if}
+		<button type="button" data-action="apply" disabled={!file || busy} onclick={onDownload}>
+			{tr("export.download")}
 		</button>
-	{/if}
-	<button type="button" data-action="apply" disabled={!file || busy} onclick={onDownload}>
-		{tr("export.download")}
-	</button>
+	</div>
 </div>

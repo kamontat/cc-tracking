@@ -118,6 +118,7 @@ test("opens on the old records, a year, Paid off only, and counts what would go"
 		["6m", "false"],
 		["1y", "true"],
 		["3y", "false"],
+		["all", "false"],
 		["custom", "false"],
 	])
 	expect(chips(root, "way")).toEqual([
@@ -163,12 +164,30 @@ test("Paid off only takes purchases and their payments together, whichever is ti
 	])
 })
 
-test("choosing 6 months recounts, and no age reaches every date", async () => {
+test("choosing 6 months recounts, a picked age stays picked, and All reaches every date", async () => {
 	const { root, click } = await show(await populated())
 	await click('[data-older="6m"]')
 	expect(rows(root)[0]).toEqual(["purchases", "2", "Paid off, from before 02 May 2026"])
 	await click('[data-older="6m"]')
+	expect(chips(root, "older")[0]).toEqual(["6m", "true"])
+	await click('[data-older="all"]')
 	expect(rows(root)[0]?.[2]).toBe("Paid off, at any date")
+})
+
+test("custom with no day says so on the date, and the delete waits", async () => {
+	const { root, click, find } = await show(await populated())
+	await click('[data-older="custom"]')
+	const input = root.querySelector<HTMLInputElement>('input[name="before"]')
+	expect(input?.getAttribute("data-problem")).toBe("error")
+	expect(input?.getAttribute("aria-invalid")).toBe("true")
+	expect(root.querySelector(".field-problem")?.textContent?.trim()).toBe("Pick a day.")
+	expect(apply(find).disabled).toBe(true)
+})
+
+test("its messages sit in one banner over the buttons", async () => {
+	const { root } = await show(await populated())
+	expect(root.querySelector('.data-foot > .data-banner [data-note="steady"]')).not.toBeNull()
+	expect(root.querySelector(".filter-panel [data-note]")).toBeNull()
 })
 
 test("custom asks for the day records are older than", async () => {
@@ -181,6 +200,7 @@ test("custom asks for the day records are older than", async () => {
 	input.dispatchEvent(new Event("input", { bubbles: true }))
 	await settle()
 	expect(rows(root)[2]).toEqual(["lists", "0", "Saved, from before 06 Jan 2025"])
+	expect(input.hasAttribute("data-problem")).toBe(false)
 })
 
 test("Everything matching, payments alone: names each card whose balance moves, and by how much", async () => {

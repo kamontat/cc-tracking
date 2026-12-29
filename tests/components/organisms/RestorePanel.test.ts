@@ -261,7 +261,10 @@ test("picking Replace shows what Replace does and asks once more before writing"
 			["delete", "4", "false"],
 			["same", "3", "false"],
 		])
-		expect(sheet.root.querySelector(".r-loss")?.textContent?.trim()).toBe("4 records here are deleted.")
+		// What Replace loses is in the panel's banner, over its buttons.
+		expect(sheet.root.querySelector('.data-foot [data-note="loss"]')?.textContent?.trim()).toBe(
+			"4 records here are deleted.",
+		)
 		expect(footer(sheet.root)).toEqual([
 			["reset", "quiet", "Reset"],
 			["apply", "danger", "Replace 10 records…"],
@@ -313,7 +316,7 @@ test("Replace over purchases only deletes the purchases only here, and keeps the
 	})
 })
 
-test("a cards-only copy offers only its kinds, and says so", async () => {
+test("a cards-only copy offers only its kinds", async () => {
 	const source = await seeded(new InMemoryRepository())
 	await source.saveLimitGroup({ id: "pool", name: "KBank account", limit: 1 })
 	await source.saveCard({ ...sampleCard, location: "bangkok", updatedAt: "2030-01-01T00:00:00.000Z" })
@@ -328,7 +331,6 @@ test("a cards-only copy offers only its kinds, and says so", async () => {
 			["payments", "false", true],
 			["lists", "false", true],
 		])
-		expect(sheet.root.querySelector('[data-note="partial"]')).not.toBeNull()
 		// Nothing in it is dated, so there is no period to pick.
 		expect(sheet.root.querySelector("[data-period]")).toBeNull()
 		await sheet.click("apply")
