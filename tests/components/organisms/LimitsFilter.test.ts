@@ -24,7 +24,7 @@ const settle = async () => {
 	flushSync()
 }
 
-const show = (view: LimitsView = DEFAULT_LIMITS_VIEW, tab: "filter" | "sort" = "filter") => {
+const show = (view: LimitsView = DEFAULT_LIMITS_VIEW, tab: "filter" | "sort" | "group" = "filter") => {
 	if (mounted) unmount(mounted)
 	document.body.innerHTML = ""
 	const applied: LimitsView[] = []
@@ -54,7 +54,7 @@ const show = (view: LimitsView = DEFAULT_LIMITS_VIEW, tab: "filter" | "sort" = "
 
 const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, " ").trim() ?? ""
 
-test("is Filter limits, with the account holders and a Sort tab, but no Group tab", () => {
+test("is Filter limits, with the account holders, a Sort tab and a Group tab", () => {
 	const { root } = show()
 	expect(text(root.querySelector(".detail-panel h2"))).toBe("Filter limits")
 	expect([...root.querySelectorAll("[data-owner]")].map((b) => text(b))).toEqual(["KC", "NT", "RI"])
@@ -63,7 +63,20 @@ test("is Filter limits, with the account holders and a Sort tab, but no Group ta
 		"room",
 		"used",
 	])
-	expect(root.querySelector("[data-by]")).toBeNull()
+})
+
+test("the Group tab offers holder, status and none, and applies the pick (DD-255)", async () => {
+	const { root, applied, click } = show(DEFAULT_LIMITS_VIEW, "group")
+	expect([...root.querySelectorAll("[data-by]")].map((b) => b.getAttribute("data-by"))).toEqual([
+		"holder",
+		"status",
+		"none",
+	])
+	expect([...root.querySelectorAll("[data-by]")].map((b) => text(b))).toEqual(["Account holder", "Status", "None"])
+	click('[data-by="status"]')
+	click(".detail-panel [data-action=apply]")
+	await settle()
+	expect(applied.at(-1)?.by).toBe("status")
 })
 
 test("counts live, and hands back the draft on apply", async () => {
@@ -85,7 +98,7 @@ test("one limit reads singular", () => {
 })
 
 test("Clear all resets the draft but keeps the search", async () => {
-	const { click, applied } = show({ q: "kb", owners: ["KC"], sort: "room", dir: "asc" })
+	const { click, applied } = show({ q: "kb", owners: ["KC"], sort: "room", dir: "asc", by: "status" })
 	click("[data-action=clear]")
 	click("[data-action=apply]")
 	await settle()

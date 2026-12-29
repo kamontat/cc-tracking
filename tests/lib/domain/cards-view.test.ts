@@ -539,6 +539,14 @@ describe("groupPanels", () => {
 		})
 		expect(p3).toMatchObject({ usedPct: 0, full: false, cardIds: [] })
 	})
+	test("each group's cards by id, with their own use (DD-255)", () => {
+		const cs = [card("b", { limitGroupId: "g1" }), card("a", { limitGroupId: "g1" })]
+		const [p] = groupPanels([group("g1")], cs, new Map(), new Map([["b", 7_000]]))
+		expect(p?.cards.map((c) => [c.card.id, c.used])).toEqual([
+			["a", 0],
+			["b", 7_000],
+		])
+	})
 	test("lists the groups A to Z by name, then by id", () => {
 		const panels = groupPanels(
 			[

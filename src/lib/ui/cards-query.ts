@@ -15,7 +15,9 @@ import {
 import {
 	DEFAULT_LIMITS_VIEW,
 	LIMITS_DIRS,
+	LIMITS_GROUPS,
 	LIMITS_SORTS,
+	type LimitsGroup,
 	type LimitsSort,
 	type LimitsView,
 } from "#lib/domain/limits-view"
@@ -106,7 +108,7 @@ export const LIMITS_ADDRESS = "/cards/limits"
 export const limitAddress = (id: string): string => `${LIMITS_ADDRESS}?${new URLSearchParams({ limit: id })}`
 
 /**
- * The Limits tab's state from `/cards/limits?q=&f.owners=&sort=&dir=` (RD-29); unknown values read
+ * The Limits tab's state from `/cards/limits?q=&f.owners=&sort=&dir=&by=` (RD-29, DD-255); unknown values read
  * as defaults, and a missing `dir` as the sort's own (`LIMITS_DIRS`). An `f.owners` is kept only
  * when it is one of `ownerIds`, the stored records' ids.
  */
@@ -119,6 +121,7 @@ export function readLimitsView(search: string, ownerIds: readonly string[] = STA
 		owners: known(ownerIds, p.getAll("f.owners")),
 		sort: field,
 		dir: readDir(p.get("dir"), field, LIMITS_DIRS),
+		by: LIMITS_GROUPS.includes(p.get("by") as LimitsGroup) ? (p.get("by") as LimitsGroup) : DEFAULT_LIMITS_VIEW.by,
 	}
 }
 
@@ -129,6 +132,7 @@ export function writeLimitsView(view: LimitsView): string {
 	for (const o of view.owners) p.append("f.owners", o)
 	if (view.sort !== DEFAULT_LIMITS_VIEW.sort) p.set("sort", view.sort)
 	if (view.dir !== LIMITS_DIRS[view.sort]) p.set("dir", view.dir)
+	if (view.by !== DEFAULT_LIMITS_VIEW.by) p.set("by", view.by)
 	const text = p.toString()
 	return text ? `?${text}` : ""
 }

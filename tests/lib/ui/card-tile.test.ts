@@ -4,7 +4,7 @@ import { expect, test } from "vitest"
 
 import { feeProgress } from "#lib/domain/annual-fee"
 import { setLocale } from "#lib/i18n/index"
-import { feeTag, lastFour, tileTone } from "#lib/ui/card-tile"
+import { feeTag, lastFour, tilePattern, tileTone } from "#lib/ui/card-tile"
 
 const card = (o: Partial<Card> = {}): Card => ({
 	id: "A",
@@ -48,4 +48,13 @@ test("the fee tag: days left on a waiver still to meet within 60 days, or charge
 	} finally {
 		setLocale("en")
 	}
+})
+
+test("the tile's pattern: its group's, left off when plain or when the tile wears no colour", () => {
+	const patterned = (pattern: unknown) => ({ ...group("teal"), pattern }) as LimitGroup
+	expect(tilePattern(card(), [patterned("dots")])).toBe("dots")
+	expect(tilePattern(card(), [patterned("plain")])).toBeUndefined()
+	expect(tilePattern(card(), [patterned("nope")])).toBeUndefined()
+	expect(tilePattern(card(), [{ ...patterned("dots"), color: "nope" } as unknown as LimitGroup])).toBeUndefined()
+	expect(tilePattern(undefined, [patterned("dots")])).toBeUndefined()
 })

@@ -181,3 +181,17 @@ test("a fee tag adds a small amber tag across the tile; left out, none is drawn"
 	expect(tile.querySelector(".facts + .tag")).not.toBeNull()
 	expect(show({}).querySelector('[data-field="fee"]')).toBeNull()
 })
+
+test("a patterned group's tile wears its pattern faintly on the ground (DD-254)", async () => {
+	const link = show({ href: "/cards?card=A", tone: "blue", pattern: "dots" })
+	expect(link.dataset["p"]).toBe("dots")
+	const button = show({ tone: "blue", pattern: "stripes" })
+	expect(button.dataset["p"]).toBe("stripes")
+	expect(show({ tone: "blue" }).hasAttribute("data-p")).toBe(false)
+	const css = (await readFile("src/components/molecules/CardTile.svelte", "utf8")).match(
+		/<style>([\s\S]*)<\/style>/,
+	)?.[1]
+	expect(css).toMatch(
+		/\.tile\[data-p\]\s*\{[^}]*--g-strength:\s*var\(--cc-pattern-ground\)[^}]*background-image:\s*var\(--g-pattern\)/,
+	)
+})

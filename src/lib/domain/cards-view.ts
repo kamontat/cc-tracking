@@ -369,23 +369,32 @@ export type GroupPanel = {
 	limit: number
 	usedPct: number
 	cardIds: string[]
+	/** Its cards by id, each with its own use of the limit (`cardUse`, DD-255). */
+	cards: { card: Card; used: number }[]
 	full: boolean
 }
 
-/** One panel per group, A to Z by name (`byGroupName`), with its cards' ids (archived included) by id. */
-export function groupPanels(groups: LimitGroup[], cards: Card[], rooms: CardsRooms): GroupPanel[] {
+/**
+ * One panel per group, A to Z by name (`byGroupName`), with its cards (archived included) by id,
+ * each with its use from `uses` (`cardUse`; none counts as 0).
+ */
+export function groupPanels(
+	groups: LimitGroup[],
+	cards: Card[],
+	rooms: CardsRooms,
+	uses: ReadonlyMap<string, number> = new Map(),
+): GroupPanel[] {
 	return [...groups].sort(byGroupName).map((group) => {
 		const r = rooms.get(group.id)
 		const pct = r ? usedPct(r) : 0
+		const members = cards.filter((c) => c.limitGroupId === group.id).sort(byId)
 		return {
 			group,
 			room: r ? r.room : group.limit,
 			limit: group.limit,
 			usedPct: pct,
-			cardIds: cards
-				.filter((c) => c.limitGroupId === group.id)
-				.map((c) => c.id)
-				.sort(),
+			cardIds: members.map((c) => c.id),
+			cards: members.map((card) => ({ card, used: uses.get(card.id) ?? 0 })),
 			full: pct >= 80,
 		}
 	})

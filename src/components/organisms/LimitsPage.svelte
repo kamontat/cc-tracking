@@ -19,12 +19,13 @@
 	import LimitsFilter from "#components/organisms/LimitsFilter.svelte"
 	import { groupPanels } from "#lib/domain/cards-view"
 	import { today } from "#lib/domain/date"
-	import { limitsResults } from "#lib/domain/limits-view"
+	import { limitsResults, limitsSections } from "#lib/domain/limits-view"
 	import { ownerName } from "#lib/domain/owner"
-	import { groupRoom } from "#lib/domain/room"
+	import { cardUse, groupRoom } from "#lib/domain/room"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { browserBar } from "#lib/ui/address-bar"
 	import { LIMITS_ADDRESS, readLimitsView, writeLimitsView } from "#lib/ui/cards-query"
+	import { groupingLabel } from "#lib/ui/group-label"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
@@ -34,8 +35,9 @@
 
 	/**
 	 * The Limits tab's island (`/cards/limits`, PRD RD-22): the search row (search, *Filter*, the
-	 * sort chip and *+ Add limit* at its end), the filter chips, and a panel per limit group. The
-	 * list's settings live in the address (`?q=&f.owners=&sort=&dir=`, RD-29), rewritten in place as
+	 * sort and group chips and *+ Add limit* at its end), the filter chips, and a tile per limit
+	 * group in sections by holder or status (DD-255). The list's settings live in the address
+	 * (`?q=&f.owners=&sort=&dir=&by=`, RD-29), rewritten in place as
 	 * they change. A group opens in its limit panel (`?limit=<id>`, `LimitPanel`), beside the list
 	 * from 900px and over it below; a group's card opens the card's panel a step deeper
 	 * (`?card=<id>`, `CardPanel`, which wins when both keys are there). *+ Add limit* opens a blank
@@ -99,7 +101,8 @@
 				money.groups.map((group) => [group.id, groupRoom(group, money.cards, money.ledgers, money.lists, "")]),
 			)
 			view = readLimitsView(address.search(), ownerIds(money))
-			data = { money, panels: groupPanels(money.groups, money.cards, rooms) }
+			const uses = new Map(money.cards.map((card) => [card.id, cardUse(card.id, money.ledgers, money.lists)]))
+			data = { money, panels: groupPanels(money.groups, money.cards, rooms, uses) }
 		},
 		fallbackKey: "cards.error.read",
 		paint: () => {
@@ -127,6 +130,13 @@
 	)
 
 	const results = $derived(data ? limitsResults(data.panels, data.money.cards, view) : [])
+
+	const sections = $derived(data ? limitsSections(results, view.by, data.money.owners) : [])
+
+	const groupLabel = $derived.by(() => {
+		void lang
+		return groupingLabel(view.by)
+	})
 
 	const countFor = (draft: LimitsView) => (data ? limitsResults(data.panels, data.money.cards, draft).length : 0)
 
@@ -186,6 +196,7 @@
 				}}
 				count={chips.length}
 				sort={sortLabel}
+				group={groupLabel}
 				{chips}>
 				{#snippet end()}
 					<button
@@ -199,7 +210,7 @@
 				{/snippet}
 			</FilterControls>
 			<GroupPanels
-				panels={results}
+				{sections}
 				owners={data.money.owners}
 				empty={emptyText}
 				current={panel.record?.kind === "limit" ? panel.record.id : null}

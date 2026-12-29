@@ -1,9 +1,9 @@
 import type { FeeProgress } from "#lib/domain/annual-fee"
-import type { GroupColor } from "#lib/domain/group-color"
+import type { GroupColor, GroupPattern } from "#lib/domain/group-color"
 import type { Card, LimitGroup } from "#lib/domain/types"
 
 import { feeNeedsAttention } from "#lib/domain/annual-fee"
-import { toGroupColor } from "#lib/domain/group-color"
+import { patternOf, toGroupColor } from "#lib/domain/group-color"
 import { t } from "#lib/i18n/index"
 
 /**
@@ -13,6 +13,17 @@ import { t } from "#lib/i18n/index"
 export function tileTone(card: Card | undefined, groups: LimitGroup[]): GroupColor | undefined {
 	const group = groups.find(({ id }) => id === card?.limitGroupId)
 	return (group ? toGroupColor(group.color) : null) ?? undefined
+}
+
+/**
+ * The tile's pattern (DD-254): its limit group's, or undefined when plain or when the tile wears
+ * no colour (`tileTone`), so `data-p` is left off.
+ */
+export function tilePattern(card: Card | undefined, groups: LimitGroup[]): GroupPattern | undefined {
+	const group = groups.find(({ id }) => id === card?.limitGroupId)
+	if (!group || !toGroupColor(group.color)) return undefined
+	const pattern = patternOf(group)
+	return pattern === "plain" ? undefined : pattern
 }
 
 /** Line 1's corner on Home and Cards: `•••• 4821`, or nothing when no last 4 is stored. */

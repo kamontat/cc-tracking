@@ -6,7 +6,7 @@ import { SvelteMap } from "svelte/reactivity"
 import { afterEach, expect, test, vi } from "vitest"
 
 import GroupForm from "#components/organisms/GroupForm.svelte"
-import { GROUP_COLORS, type GroupColor } from "#lib/domain/group-color"
+import { GROUP_COLORS, GROUP_PATTERNS, type GroupColor } from "#lib/domain/group-color"
 import { DEFAULT_OWNERS } from "#lib/domain/owner"
 import { setLocale, t } from "#lib/i18n/index"
 
@@ -271,7 +271,7 @@ test("an existing group fills the fields and keeps its id", async () => {
 	expect(root.querySelector("[data-owner=KC]")?.getAttribute("aria-checked")).toBe("true")
 	await type("name", "SCB Biz")
 	await submit()
-	expect(saved).toEqual([{ ...scb, name: "SCB Biz", color: expect.any(String) }])
+	expect(saved).toEqual([{ ...scb, name: "SCB Biz", color: expect.any(String), pattern: "plain" }])
 })
 
 test("Delete group asks twice, focus following the swap", async () => {
@@ -604,4 +604,68 @@ test("with no holder chosen, ArrowRight on the focused first holder chooses the 
 	await key(".seg", "ArrowRight")
 	expect(root.querySelector("[data-owner=NT]")?.getAttribute("aria-checked")).toBe("true")
 	expect(focused("data-owner")).toBe("NT")
+})
+
+const patternPressed = (root: Element) =>
+	[...root.querySelectorAll('.patterns [aria-checked="true"]')].map((b) => b.getAttribute("data-pattern"))
+
+test("a Pattern row offers the six patterns, each named, drawn in the chosen colour (DD-254)", async () => {
+	const { root } = await show({ group: { ...scb, color: "teal" } })
+	const options = [...root.querySelectorAll(".patterns [data-pattern]")]
+	expect(options.map((o) => o.getAttribute("data-pattern"))).toEqual([...GROUP_PATTERNS])
+	expect(options.map((o) => o.getAttribute("aria-label"))).toEqual([
+		"Plain",
+		"Stripes",
+		"Dots",
+		"Grid",
+		"Cross",
+		"Checks",
+	])
+	expect(options.every((o) => o.getAttribute("data-g") === "teal")).toBe(true)
+	expect(options[2]?.getAttribute("data-p")).toBe("dots")
+	expect(root.querySelector(".patterns")?.getAttribute("role")).toBe("radiogroup")
+	expect(patternPressed(root)).toEqual(["plain"])
+	await click('.swatches [data-color="rose"]')
+	expect(root.querySelector('.patterns [data-pattern="grid"]')?.getAttribute("data-g")).toBe("rose")
+})
+
+test("a new group opens on the least used colour and pattern", async () => {
+	const others = GROUP_COLORS.map((c) => withColor(c, c))
+	const { root } = await show({ groups: others, random: () => 0 })
+	expect(pressed(root)).toEqual(["blue"])
+	expect(patternPressed(root)).toEqual(["stripes"])
+})
+
+test("pressing a pattern chooses it and saving emits it", async () => {
+	const { root, saved } = await show({ group: { ...scb, color: "rose" } })
+	await click('.patterns [data-pattern="checks"]')
+	expect(patternPressed(root)).toEqual(["checks"])
+	await submit()
+	expect(saved[0]).toMatchObject({ color: "rose", pattern: "checks" })
+})
+
+test("a pattern another group wears in this colour is marked, its name saying so", async () => {
+	const { root } = await show({
+		group: { ...scb, color: "blue" },
+		groups: [
+			{ ...scb, color: "blue" },
+			{ ...withColor("g2", "blue"), pattern: "dots" },
+		],
+	})
+	const dots = root.querySelector('.patterns [data-pattern="dots"]')
+	expect(dots?.hasAttribute("data-used")).toBe(true)
+	expect(dots?.getAttribute("aria-label")).toBe("Dots, in use")
+	expect(root.querySelector('.patterns [data-pattern="plain"]')?.hasAttribute("data-used")).toBe(false)
+})
+
+test("Random draws the colour and the pattern together, never the pair already chosen", async () => {
+	const others = GROUP_COLORS.filter((c) => c !== "green").map((c) => withColor(`g-${c}`, c))
+	const { root } = await show({
+		group: { ...scb, color: "green" },
+		groups: [{ ...scb, color: "green" }, ...others],
+		random: () => 0,
+	})
+	await click('[data-action="random-color"]')
+	expect(pressed(root)).toEqual(["green"])
+	expect(patternPressed(root)).toEqual(["stripes"])
 })

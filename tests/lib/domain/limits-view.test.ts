@@ -3,7 +3,15 @@ import type { Card, LimitGroup } from "#lib/domain/types"
 
 import { describe, expect, test } from "vitest"
 
-import { DEFAULT_LIMITS_VIEW, LIMITS_DIRS, LIMITS_SORTS, limitsResults } from "#lib/domain/limits-view"
+import {
+	DEFAULT_LIMITS_VIEW,
+	LIMITS_DIRS,
+	LIMITS_GROUPS,
+	LIMITS_SORTS,
+	limitLevel,
+	limitsResults,
+	limitsSections,
+} from "#lib/domain/limits-view"
 
 const group = (id: string, o: Partial<LimitGroup> = {}): LimitGroup => ({
 	id,
@@ -29,6 +37,7 @@ const panel = (g: LimitGroup, room: number, usedPct: number, cardIds: string[] =
 	limit: g.limit,
 	usedPct,
 	cardIds,
+	cards: [],
 	full: usedPct >= 80,
 })
 
@@ -45,7 +54,7 @@ describe("the Limits tab's view", () => {
 	test("sorts by name, room or used; room and used run most first", () => {
 		expect(LIMITS_SORTS).toEqual(["name", "room", "used"])
 		expect(LIMITS_DIRS).toEqual({ name: "asc", room: "desc", used: "desc" })
-		expect(DEFAULT_LIMITS_VIEW).toEqual({ q: "", owners: [], sort: "name", dir: "asc" })
+		expect(DEFAULT_LIMITS_VIEW).toEqual({ q: "", owners: [], sort: "name", dir: "asc", by: "holder" })
 	})
 })
 
@@ -85,5 +94,49 @@ describe("limitsResults", () => {
 			"KBank",
 			"Amex",
 		])
+	})
+})
+
+describe("limitsSections (DD-255)", () => {
+	const OVER = panel(group("g4", { name: "KTC", owner: "KC" }), -5_000, 105, ["2"])
+	const all = [...PANELS, OVER]
+	const owners = [
+		{ id: "RI", name: "Rin" },
+		{ id: "KC", name: "Kamontat" },
+		{ id: "NT", name: "Nat" },
+	]
+
+	test("the ways to group: holder (the default), status, none", () => {
+		expect(LIMITS_GROUPS).toEqual(["holder", "status", "none"])
+	})
+
+	test("a panel's level: over below zero room, high from 80%, else within", () => {
+		expect(limitLevel(OVER)).toBe("over")
+		expect(limitLevel(panel(KBANK, 20_000, 80))).toBe("high")
+		expect(limitLevel(panel(SCB, 50_000, 50))).toBe("within")
+	})
+
+	test("by holder: a section per holder, A to Z by the owner's name, keeping the panels' order", () => {
+		const sections = limitsSections(all, "holder", owners)
+		expect(sections.map((s) => s.key)).toEqual(["KC", "NT", "RI"])
+		expect(sections[0]?.panels.map((p) => p.group.id)).toEqual(["g1", "g4"])
+		expect(sections.every((s) => s.kind === "holder")).toBe(true)
+	})
+
+	test("by status: over limit, getting full, then room to spend, empty ones left out", () => {
+		const sections = limitsSections(all, "status", owners)
+		expect(sections.map((s) => s.key)).toEqual(["over", "high", "within"])
+		expect(sections[0]?.panels.map((p) => p.group.id)).toEqual(["g4"])
+		expect(limitsSections([PANELS[0] as GroupPanel], "status", owners).map((s) => s.key)).toEqual(["within"])
+	})
+
+	test("by none: one section with no head; no panels, no sections", () => {
+		expect(limitsSections(all, "none", owners)).toEqual([{ kind: "none", key: "none", panels: all }])
+		expect(limitsSections([], "holder", owners)).toEqual([])
+	})
+
+	test("each section's totals: limits, cards, room, limit and use", () => {
+		const [kc] = limitsSections(all, "holder", owners)
+		expect(kc).toMatchObject({ limit: 200_000, room: 15_000, cardCount: 3 })
 	})
 })

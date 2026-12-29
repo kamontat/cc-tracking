@@ -149,9 +149,9 @@ test("the Limits view: the defaults read from nothing and write as nothing", () 
 })
 
 test("the Limits view round trips q, repeated f.owners, sort and dir", () => {
-	const view: LimitsView = { q: "kb x", owners: ["KC", "RI"], sort: "used", dir: "asc" }
+	const view: LimitsView = { q: "kb x", owners: ["KC", "RI"], sort: "used", dir: "asc", by: "status" }
 	const text = writeLimitsView(view)
-	expect(text).toBe("?q=kb+x&f.owners=KC&f.owners=RI&sort=used&dir=asc")
+	expect(text).toBe("?q=kb+x&f.owners=KC&f.owners=RI&sort=used&dir=asc&by=status")
 	expect(readLimitsView(text)).toEqual(view)
 })
 
@@ -163,7 +163,15 @@ test("the Limits view writes dir only off the sort's own, room and used running 
 })
 
 test("the Limits view ignores unknown values and the Cards tab's keys", () => {
-	expect(readLimitsView("?sort=card&dir=up&f.owners=XX&f.locations=krabi&by=none&limit=g1")).toEqual(
+	expect(readLimitsView("?sort=card&dir=up&f.owners=XX&f.locations=krabi&by=place&limit=g1")).toEqual(
 		DEFAULT_LIMITS_VIEW,
 	)
+})
+
+test("the Limits view groups by holder unless the address says by=status or by=none (DD-255)", () => {
+	expect(DEFAULT_LIMITS_VIEW.by).toBe("holder")
+	expect(readLimitsView("?by=none").by).toBe("none")
+	expect(readLimitsView("?by=status").by).toBe("status")
+	expect(writeLimitsView({ ...DEFAULT_LIMITS_VIEW, by: "none" })).toBe("?by=none")
+	expect(writeLimitsView({ ...DEFAULT_LIMITS_VIEW, by: "holder" })).toBe("")
 })
