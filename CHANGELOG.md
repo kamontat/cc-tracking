@@ -88,6 +88,14 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - Experiments are on unless you turn them off, so a new one shows up for you to try straight
   away.
 
+### Bug fixes
+
+- In _Delete data…_, a long list of cards whose balance changes no longer pushes the buttons off
+  the screen: the list scrolls in place. Each line now shows the amount before and after
+  (_Owed ฿116,105.00 → ฿5,000.00_) instead of only the difference.
+- Deleting every purchase and payment of a card no longer warns that its balance changes: a card
+  with nothing left simply starts again from zero.
+
 ### Decisions
 
 - Cards only, because purchases and payments are kept in one browser while card details are
@@ -105,6 +113,8 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   `RestorePanel` and `DeletePanel` replace `RestoreSheet` and `PurgeSheet`; `KindRows`,
   `PeriodChoices` and `.data-foot` are shared, and `resetAll` replaces the page's reset.
 - Delete's ways (`DeleteWay`: `paid`, `all`) take a cutoff day (`previewClean`, DD-252).
+- `balanceShifts` skips a card the plan leaves with no purchase and no paid payment; the Delete
+  panel's list of changes is capped at `--cc-data-shifts-max` and scrolls (DD-135, DD-252).
 - The built-in location is `unknown` (`UNKNOWN_LOCATION`, `ensureUnknownLocation`); storage
   refuses a non-raw write to it (`guard.locationBuiltIn`, DD-251).
 - Experiment switches are saved as the names switched off, `cc:experiments-off` (space-separated);
