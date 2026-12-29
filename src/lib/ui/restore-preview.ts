@@ -16,14 +16,15 @@ export const PREVIEW_ITEM_LIMIT = 50
 export type RestoreStrategy = "merge" | "replace"
 
 /**
- * What restoring does to one record, the same five words for Merge and Replace (DD-250): the
- * copy's record is added, it updates the one here, the one here is deleted, the one here is
- * kept as it is (Merge only), or both sides are the same.
+ * What restoring does to one record, the same words for Merge and Replace (DD-250): the copy's
+ * record is added, it updates the one here, a card here is archived rather than deleted because
+ * records here still use it (DD-253), the one here is deleted, the one here is kept as it is,
+ * or both sides are the same.
  */
-export type RestoreAction = "add" | "update" | "delete" | "keep" | "same"
+export type RestoreAction = "add" | "update" | "archive" | "delete" | "keep" | "same"
 
 /** The actions in the order the tabs and a kind's records show them. */
-export const RESTORE_ACTIONS: readonly RestoreAction[] = ["add", "update", "delete", "keep", "same"]
+export const RESTORE_ACTIONS: readonly RestoreAction[] = ["add", "update", "archive", "delete", "keep", "same"]
 
 /** One record: what it is, what happens to it and why, and for one on both sides what differs. */
 export type PreviewItem = {
@@ -286,6 +287,8 @@ function mergeAction(change: MergeChange): Sorted {
 			}
 		case "inUse":
 			return { action: "keep", reason: "backup.reason.inUse" }
+		case "archived":
+			return { action: "archive", reason: "backup.reason.archivedDeleted" }
 		case "keptDeleted":
 			return { action: "keep", reason: "backup.reason.deletedHere" }
 		case "onlyHere":
@@ -297,6 +300,8 @@ function mergeAction(change: MergeChange): Sorted {
 
 /** What Replace does with a record: the copy's side always wins. */
 function replaceAction(change: MergeChange): Sorted {
+	if (change.outcome === "archived") return { action: "archive", reason: "backup.reason.archivedMissing" }
+	if (change.outcome === "inUse") return { action: "keep", reason: "backup.reason.inUse" }
 	if (change.here && change.file) {
 		if (change.fields.length === 0) return { action: "same" }
 		return newerHere(change) ? { action: "update", warning: "backup.warn.overwritesNewer" } : { action: "update" }
@@ -306,11 +311,18 @@ function replaceAction(change: MergeChange): Sorted {
 	}
 	return {
 		action: "delete",
-		reason: change.outcome === "onlyHere" ? "backup.reason.onlyHere" : "backup.reason.deletedInCopy",
+		reason: change.outcome === "onlyHere" || change.onlyHere ? "backup.reason.onlyHere" : "backup.reason.deletedInCopy",
 	}
 }
 
-const emptyCounts = (): Record<RestoreAction, number> => ({ add: 0, update: 0, delete: 0, keep: 0, same: 0 })
+const emptyCounts = (): Record<RestoreAction, number> => ({
+	add: 0,
+	update: 0,
+	archive: 0,
+	delete: 0,
+	keep: 0,
+	same: 0,
+})
 
 /**
  * What restoring the copy does with every record (FR-30, DD-241, DD-250): for Merge or Replace,
@@ -347,7 +359,7 @@ export function restorePreview(plan: MergePlan, strategy: RestoreStrategy): Rest
 		strategy,
 		kinds,
 		counts,
-		nothing: counts.add + counts.update + counts.delete === 0,
+		nothing: counts.add + counts.update + counts.archive + counts.delete === 0,
 		deletes: counts.delete,
 		overwrites,
 	}
@@ -359,7 +371,7 @@ export type PreviewTab = RestoreAction | "all"
 /** How many records a tab holds. */
 export const tabCount = (preview: RestorePreview, tab: PreviewTab): number =>
 	tab === "all"
-		? preview.counts.add + preview.counts.update + preview.counts.delete + preview.counts.keep
+		? preview.counts.add + preview.counts.update + preview.counts.archive + preview.counts.delete + preview.counts.keep
 		: preview.counts[tab]
 
 /** The kinds a tab shows, each with its records in it (at most the limit) and how many. */

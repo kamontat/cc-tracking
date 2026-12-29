@@ -4,7 +4,7 @@ import type { RestoredDetail } from "#lib/ui/restore"
 import { flushSync, mount, unmount } from "svelte"
 import { afterEach, expect, test, vi } from "vitest"
 
-import RestoreSheet from "#components/organisms/RestoreSheet.svelte"
+import RestorePanel from "#components/organisms/RestorePanel.svelte"
 import { defaultLocations } from "#lib/domain/locations"
 import { DEFAULT_SETTINGS } from "#lib/domain/settings"
 import { setLocale } from "#lib/i18n/index"
@@ -15,8 +15,9 @@ import { seedOwners } from "#lib/storage/seed-owners"
 import { type BackupCounts, exportBackup } from "#lib/storage/transfer-backup"
 
 /**
- * *Restore a copy*, clipboard first, in a sheet: an empty browser takes the copy at once, one
- * with records asks Merge or Replace on a switch, showing what the picked one does.
+ * *Restore a copy*, clipboard first, in the detail panel: an empty browser takes the copy at
+ * once, one with records asks as a filter sheet (kinds, period, Merge or Replace), showing what
+ * the pick does (DD-253).
  */
 let mounted: ReturnType<typeof mount> | undefined
 
@@ -86,17 +87,14 @@ const withClipboard = async (clipboard: Partial<Pick<Clipboard, "readText">> | u
 const show = async (repo: Repository, storage: Storage = memoryStorage()) => {
 	document.body.innerHTML = ""
 	const restored: RestoredDetail[] = []
-	let closed = 0
-	mounted = mount(RestoreSheet, {
+	mounted = mount(RestorePanel, {
 		target: document.body,
 		props: {
 			repo,
-			// A private store, so no marker the sheet writes leaks into another test.
+			// A private store, so no marker the panel writes leaks into another test.
 			storage,
+			today: "2026-12-29",
 			onrestored: (detail: RestoredDetail) => restored.push(detail),
-			onclose: () => {
-				closed += 1
-			},
 		},
 	})
 	await settle()
@@ -105,7 +103,6 @@ const show = async (repo: Repository, storage: Storage = memoryStorage()) => {
 		root,
 		storage,
 		restored,
-		closed: () => closed,
 		action: (name: string) => root.querySelector<HTMLElement>(`[data-action="${name}"]`),
 		click: async (name: string) => {
 			const button = root.querySelector<HTMLElement>(`[data-action="${name}"]`)
@@ -115,6 +112,13 @@ const show = async (repo: Repository, storage: Storage = memoryStorage()) => {
 		},
 		text: () => root.textContent?.replace(/\s+/g, " ") ?? "",
 		step: () => root.querySelector("[data-step]")?.getAttribute("data-step"),
+		/** Taps a filter chip: `strategy`, `kind` or `period`, by its value. */
+		chip: async (name: string, value: string) => {
+			const chip = root.querySelector<HTMLElement>(`[data-${name}="${value}"]`)
+			if (!chip) throw new Error(`no ${name} ${value} chip`)
+			chip.click()
+			await settle()
+		},
 	}
 }
 
@@ -135,11 +139,9 @@ const chooseFile = async (root: HTMLElement, file: File) => {
 
 const oneCardCounts: BackupCounts = { cards: 1, purchases: 1, payments: 0, limitGroups: 1, lists: 0 }
 
-test("sits in a sheet headed Restore a copy, opening on the clipboard, a file and paste by hand", async () => {
+test("opens on the clipboard, a file, a link and paste by hand", async () => {
 	await withClipboard({ readText: async () => "" }, async () => {
-		const { root, step, action } = await show(new InMemoryRepository())
-		expect(root.querySelector("dialog")?.open).toBe(true)
-		expect(root.querySelector("dialog h2")?.textContent?.trim()).toBe("Restore a copy")
+		const { step, action } = await show(new InMemoryRepository())
 		expect(step()).toBe("start")
 		expect(action("paste-clipboard")).not.toBeNull()
 		expect(action("choose-file")).not.toBeNull()
@@ -203,81 +205,150 @@ test("without a readable clipboard, From a link under the text area is a quiet b
 	})
 })
 
-/** The strategy switch's choices, each with whether it is pressed. */
-const strategies = (root: HTMLElement) =>
-	[...root.querySelectorAll<HTMLElement>(".strategy button")].map((button) => [
-		button.getAttribute("data-action"),
-		button.getAttribute("aria-pressed"),
+/** The filter's chips in a section, each with whether it is picked and on offer. */
+const chips = (root: HTMLElement, name: string) =>
+	[...root.querySelectorAll<HTMLButtonElement>(`[data-${name}]`)].map((chip) => [
+		chip.getAttribute(`data-${name}`),
+		chip.getAttribute("aria-pressed"),
+		chip.disabled,
 	])
 
-test("the question opens on a Merge or Replace switch, Merge picked, then Cancel and Merge at the foot", async () => {
+/** The footer's buttons: action, variant and words. */
+const footer = (root: HTMLElement) =>
+	[...root.querySelectorAll<HTMLElement>(".filter-footer > button")].map((button) => [
+		button.getAttribute("data-action"),
+		button.getAttribute("data-variant"),
+		button.textContent?.trim(),
+	])
+
+test("the question is a filter: kinds, period and strategy, Merge picked, then Clear all and Merge", async () => {
 	const text = await oneCardBackup()
 	await withClipboard({ readText: async () => text }, async () => {
 		const sheet = await show(await populated())
 		await sheet.click("paste-clipboard")
 		expect(sheet.step()).toBe("question")
-		const step = sheet.root.querySelector<HTMLElement>('[data-step="question"]')
-		// The switch comes first, a named group.
-		expect(step?.querySelector(".strategy")?.matches("fieldset[aria-label]")).toBe(true)
-		expect(strategies(sheet.root)).toEqual([
-			["pick-merge", "true"],
-			["pick-replace", "false"],
+		const legends = [...sheet.root.querySelectorAll(".filter-group > legend")].map((l) => l.textContent?.trim())
+		expect(legends).toEqual(["Kinds", "Period", "Strategy"])
+		expect(chips(sheet.root, "kind")).toEqual([
+			["cards", "true", false],
+			["purchases", "true", false],
+			["payments", "true", false],
+			["lists", "true", false],
 		])
-		expect(step?.querySelector("[data-strategy-info]")?.getAttribute("data-strategy-info")).toBe("merge")
-		const foot = [...(step?.querySelectorAll<HTMLElement>(".foot > button") ?? [])].map((button) => [
-			button.getAttribute("data-action"),
-			button.getAttribute("data-variant"),
-			button.textContent?.trim(),
+		expect(chips(sheet.root, "period").map((chip) => chip[1])).toEqual(["false", "false", "false"])
+		expect(chips(sheet.root, "strategy")).toEqual([
+			["merge", "true", false],
+			["replace", "false", false],
 		])
-		expect(foot).toEqual([
-			["cancel", "quiet", "Cancel"],
-			["apply", null, "Merge"],
+		expect(footer(sheet.root)).toEqual([
+			["clear", "quiet", "Clear all"],
+			["apply", null, "Merge 6 changes"],
 		])
-		// The answers carry no icons; the preview's rows keep their chevrons.
-		expect(step?.querySelector(".foot svg.icon")).toBeNull()
 	})
 })
 
-test("picking Replace shows what Replace does in the same tabs and makes the foot's button Replace, in danger", async () => {
+test("picking Replace shows what Replace does and asks once more before writing", async () => {
 	const text = await oneCardBackup()
 	await withClipboard({ readText: async () => text }, async () => {
 		const repo = await populated()
 		const sheet = await show(repo)
 		await sheet.click("paste-clipboard")
-		await sheet.click("pick-replace")
+		await sheet.chip("strategy", "replace")
 
-		expect(strategies(sheet.root)).toEqual([
-			["pick-merge", "false"],
-			["pick-replace", "true"],
-		])
-		const info = sheet.root.querySelector<HTMLElement>("[data-strategy-info]")
-		expect(info?.getAttribute("data-strategy-info")).toBe("replace")
-		// The same tabs: Replace keeps nothing, so Keep is off.
 		expect(tabs(sheet.root)).toEqual([
-			["all", "10", "true", false],
-			["add", "6", "false", false],
-			["update", "0", "false", true],
-			["delete", "4", "false", false],
-			["keep", "0", "false", true],
-			["same", "3", "false", false],
+			["all", "10", "true"],
+			["add", "6", "false"],
+			["delete", "4", "false"],
+			["same", "3", "false"],
 		])
-		expect(kindRows(sheet.root).map((row) => [row[0], row[1]])).toEqual([
-			["card", "2"],
-			["purchase", "3"],
-			["limitGroup", "2"],
-			["owner", "3"],
+		expect(sheet.root.querySelector(".r-loss")?.textContent?.trim()).toBe("4 records here are deleted.")
+		expect(footer(sheet.root)).toEqual([
+			["clear", "quiet", "Clear all"],
+			["apply", "danger", "Replace 10 records…"],
 		])
-		expect(info?.querySelector(".r-loss")?.textContent?.trim()).toBe("4 records here are deleted.")
-		const apply = sheet.action("apply")
-		expect(apply?.getAttribute("data-variant")).toBe("danger")
-		expect(apply?.textContent?.trim()).toBe("Replace")
-		// Nothing is written by the switch.
+		await sheet.click("apply")
+		// The first press only asks.
+		expect(sheet.root.querySelector('[data-note="ask"]')).not.toBeNull()
+		expect(footer(sheet.root)).toEqual([
+			["keep", "quiet", "Keep my data"],
+			["apply", "danger", "Replace 10 records"],
+		])
 		expect(sheet.restored).toEqual([])
 		expect(await repo.listPurchases("k1")).toHaveLength(2)
 
-		await sheet.click("pick-merge")
-		expect(sheet.root.querySelector("[data-strategy-info]")?.getAttribute("data-strategy-info")).toBe("merge")
+		await sheet.click("keep")
+		expect(sheet.root.querySelector('[data-note="ask"]')).toBeNull()
+		await sheet.chip("strategy", "merge")
 		expect(sheet.action("apply")?.hasAttribute("data-variant")).toBe(false)
+	})
+})
+
+test("unticking a kind leaves it alone: Merge over cards only adds no purchase", async () => {
+	const text = await oneCardBackup()
+	await withClipboard({ readText: async () => text }, async () => {
+		const repo = await populated()
+		const sheet = await show(repo)
+		await sheet.click("paste-clipboard")
+		for (const kind of ["purchases", "payments", "lists"]) await sheet.chip("kind", kind)
+		expect(kindRows(sheet.root).map((row) => row[0])).not.toContain("purchase")
+		await sheet.click("apply")
+		expect((await repo.listCards()).map((card) => card.id).sort()).toEqual(["k1", "s1"])
+		expect(await repo.listPurchases("s1")).toEqual([])
+		expect(sheet.restored).toEqual([{ cards: 1, purchases: 0, payments: 0, limitGroups: 1, lists: 0 }])
+	})
+})
+
+test("Replace over purchases only deletes the purchases only here, and keeps the cards", async () => {
+	const text = await oneCardBackup()
+	await withClipboard({ readText: async () => text }, async () => {
+		const repo = await populated()
+		const sheet = await show(repo)
+		await sheet.click("paste-clipboard")
+		for (const kind of ["cards", "payments", "lists"]) await sheet.chip("kind", kind)
+		await sheet.chip("strategy", "replace")
+		await sheet.click("apply")
+		await sheet.click("apply")
+		expect(await repo.listPurchases("k1")).toEqual([])
+		expect((await repo.listCards()).map((card) => card.id).sort()).toEqual(["k1", "s1"])
+	})
+})
+
+test("a cards-only copy offers only its kinds, and says so", async () => {
+	const source = await seeded(new InMemoryRepository())
+	await source.saveLimitGroup({ id: "pool", name: "KBank account", limit: 1 })
+	await source.saveCard({ ...sampleCard, location: "bangkok", updatedAt: "2030-01-01T00:00:00.000Z" })
+	const text = JSON.stringify(await exportBackup(source, new Date(), { kinds: ["cards"] }))
+	await withClipboard({ readText: async () => text }, async () => {
+		const repo = await populated()
+		const sheet = await show(repo)
+		await sheet.click("paste-clipboard")
+		expect(chips(sheet.root, "kind")).toEqual([
+			["cards", "true", false],
+			["purchases", "false", true],
+			["payments", "false", true],
+			["lists", "false", true],
+		])
+		expect(sheet.root.querySelector('[data-note="partial"]')).not.toBeNull()
+		// Nothing in it is dated, so there is no period to pick.
+		expect(sheet.root.querySelector("[data-period]")).toBeNull()
+		await sheet.click("apply")
+		expect((await repo.listCards())[0]?.location).toBe("bangkok")
+		expect(await repo.listPurchases("k1")).toHaveLength(2)
+	})
+})
+
+test("Clear all puts every kind, any date and Merge back", async () => {
+	const text = await oneCardBackup()
+	await withClipboard({ readText: async () => text }, async () => {
+		const sheet = await show(await populated())
+		await sheet.click("paste-clipboard")
+		await sheet.chip("kind", "purchases")
+		await sheet.chip("period", "1y")
+		await sheet.chip("strategy", "replace")
+		await sheet.click("clear")
+		expect(chips(sheet.root, "kind").every((chip) => chip[1] === "true")).toBe(true)
+		expect(chips(sheet.root, "period").every((chip) => chip[1] === "false")).toBe(true)
+		expect(chips(sheet.root, "strategy")[0]?.[1]).toBe("true")
 	})
 })
 
@@ -340,20 +411,19 @@ test("with no cards but a renamed location here, the sheet asks merge or replace
 	})
 })
 
-/** The preview's action tabs, each with its count and whether it is picked or off. */
+/** The preview's action tabs, each with its count and whether it is picked. */
 const tabs = (root: HTMLElement) =>
-	[...root.querySelectorAll<HTMLButtonElement>("[data-tab]")].map((tab) => [
+	[...root.querySelectorAll<HTMLButtonElement>("[role=tab][data-tab]")].map((tab) => [
 		tab.getAttribute("data-tab"),
 		tab.querySelector(".r-n")?.textContent?.trim(),
-		tab.getAttribute("aria-pressed"),
-		tab.disabled,
+		tab.getAttribute("aria-selected"),
 	])
 
 /** Each kind's row in the preview: its kind, count, title, and whether it is open. */
 const kindRows = (root: HTMLElement) =>
 	[...root.querySelectorAll<HTMLElement>("[data-preview-kind]")].map((row) => [
 		row.getAttribute("data-preview-kind"),
-		row.querySelector(".r-count")?.textContent?.trim(),
+		row.querySelector(".count-badge")?.textContent?.trim(),
 		row.querySelector(".a-title")?.textContent?.trim(),
 		row.querySelector("button.a-hit")?.getAttribute("aria-expanded"),
 	])
@@ -367,12 +437,10 @@ test("with data here, the clipboard asks first: action tabs over every kind, eac
 
 		expect(sheet.step()).toBe("question")
 		expect(tabs(sheet.root)).toEqual([
-			["all", "10", "true", false],
-			["add", "6", "false", false],
-			["update", "0", "false", true],
-			["delete", "0", "false", true],
-			["keep", "4", "false", false],
-			["same", "3", "false", false],
+			["all", "10", "true"],
+			["add", "6", "false"],
+			["keep", "4", "false"],
+			["same", "3", "false"],
 		])
 		expect(kindRows(sheet.root)).toEqual([
 			["card", "2", "Cards", "false"],
@@ -382,7 +450,6 @@ test("with data here, the clipboard asks first: action tabs over every kind, eac
 			["owner", "3", "Owners", "false"],
 		])
 		// Compact: no line explaining the way under the switch, and no counts line under a kind.
-		expect(sheet.root.querySelector("[data-strategy-info] .hint")).toBeNull()
 		expect(sheet.root.querySelector("[data-preview-kind] .a-sub")?.textContent?.trim()).toBe("")
 		expect(sheet.action("apply")?.hasAttribute("data-variant")).toBe(false)
 		expect(sheet.restored).toEqual([])
@@ -444,26 +511,13 @@ test("replace leaves only what the copy carries", async () => {
 		const repo = await populated()
 		const sheet = await show(repo)
 		await sheet.click("paste-clipboard")
-		await sheet.click("pick-replace")
+		await sheet.chip("strategy", "replace")
+		await sheet.click("apply")
 		await sheet.click("apply")
 
 		expect((await repo.listCards()).map((card) => card.id)).toEqual(["s1"])
 		expect((await repo.listLimitGroups()).map((group) => group.id)).toEqual(["scb"])
 		expect(sheet.restored).toEqual([oneCardCounts])
-	})
-})
-
-test("cancel on the question writes nothing and closes the sheet", async () => {
-	const text = await oneCardBackup()
-	await withClipboard({ readText: async () => text }, async () => {
-		const repo = await populated()
-		const sheet = await show(repo)
-		await sheet.click("paste-clipboard")
-		await sheet.click("cancel")
-
-		expect(sheet.closed()).toBe(1)
-		expect(sheet.restored).toEqual([])
-		expect(await repo.listPurchases("s1")).toEqual([])
 	})
 })
 
@@ -639,15 +693,7 @@ test("after a restore, the starting owners are stored and every group names one"
 	})
 })
 
-test("Close asks the page to close it", async () => {
-	await withClipboard({ readText: async () => "" }, async () => {
-		const sheet = await show(new InMemoryRepository())
-		await sheet.click("close")
-		expect(sheet.closed()).toBe(1)
-	})
-})
-
-test("after a restore, the sheet stays busy while it slides away, so nothing writes twice", async () => {
+test("after a restore, the panel stays busy until the page takes it away, so nothing writes twice", async () => {
 	const text = await oneCardBackup()
 	await withClipboard({ readText: async () => text }, async () => {
 		const { repo, storage } = await freshBrowser()
@@ -658,21 +704,14 @@ test("after a restore, the sheet stays busy while it slides away, so nothing wri
 			await saveCard(card)
 		}
 		const sheet = await show(repo, storage)
-		// Hold the exit animation open: the sheet is leaving but not yet gone.
-		const dialog = sheet.root.querySelector("dialog")
-		if (!dialog) throw new Error("no dialog")
-		dialog.getAnimations = () => [{ finished: new Promise<void>(() => {}) } as unknown as Animation]
 		await sheet.click("paste-clipboard")
 
 		expect(writes).toBe(1)
-		expect(sheet.restored).toEqual([])
+		expect(sheet.restored).toHaveLength(1)
 		expect(sheet.action("paste-clipboard")?.hasAttribute("disabled")).toBe(true)
 		expect(sheet.action("paste-by-hand")?.hasAttribute("disabled")).toBe(true)
 		await sheet.click("paste-clipboard")
 		expect(writes).toBe(1)
-		// The held sheet ignores Close while it leaves.
-		await sheet.click("close")
-		expect(sheet.closed()).toBe(0)
 	})
 })
 

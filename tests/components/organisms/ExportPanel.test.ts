@@ -1,0 +1,160 @@
+import { flushSync, mount, unmount } from "svelte"
+import { afterEach, expect, test } from "vitest"
+
+import ExportPanel from "#components/organisms/ExportPanel.svelte"
+import { defaultLocations } from "#lib/domain/locations"
+import { DEFAULT_SETTINGS } from "#lib/domain/settings"
+import { setLocale } from "#lib/i18n/index"
+import { sampleCard, sampleCardPayment, sampleLimitGroup, samplePurchase } from "#lib/storage/contract"
+import { InMemoryRepository } from "#lib/storage/repository"
+
+/**
+ * *Export a copy* (DD-253) in the detail panel: kinds and period chips, the copy as a table, and
+ * Copy and Download at the foot.
+ */
+let mounted: ReturnType<typeof mount> | undefined
+
+afterEach(() => {
+	if (mounted) unmount(mounted)
+	mounted = undefined
+	document.body.innerHTML = ""
+	setLocale("en")
+})
+
+const settle = async () => {
+	for (let i = 0; i < 8; i++) {
+		await new Promise<void>((resolve) => setTimeout(resolve, 0))
+		flushSync()
+	}
+}
+
+const populated = async () => {
+	const repo = new InMemoryRepository()
+	for (const record of defaultLocations(DEFAULT_SETTINGS)) await repo.saveLocation(record)
+	await repo.saveLimitGroup(sampleLimitGroup())
+	await repo.saveCard(sampleCard())
+	await repo.savePurchase(samplePurchase({ id: "old", date: "2025-01-03" }))
+	await repo.savePurchase(samplePurchase({ id: "new", date: "2026-12-01" }))
+	await repo.saveCardPayment(sampleCardPayment())
+	return repo
+}
+
+const show = async (repo: InMemoryRepository) => {
+	const saved: [string, string][] = []
+	const done: unknown[] = []
+	mounted = mount(ExportPanel, {
+		target: document.body,
+		props: {
+			repo,
+			today: "2026-12-29",
+			ondone: (detail) => done.push(detail),
+			save: (filename: string, text: string) => saved.push([filename, text]),
+		},
+	})
+	await settle()
+	const root = document.body
+	return {
+		root,
+		saved,
+		done,
+		click: async (selector: string) => {
+			const target = root.querySelector<HTMLElement>(selector)
+			if (!target) throw new Error(`no ${selector}`)
+			target.click()
+			await settle()
+		},
+	}
+}
+
+const chips = (root: HTMLElement, name: string) =>
+	[...root.querySelectorAll<HTMLButtonElement>(`button[data-${name}]`)].map((chip) => [
+		chip.getAttribute(`data-${name}`),
+		chip.getAttribute("aria-pressed"),
+		chip.disabled,
+	])
+
+const rows = (root: HTMLElement) =>
+	[...root.querySelectorAll<HTMLElement>(".kind-row")].map((row) => [
+		row.getAttribute("data-kind-row"),
+		row.querySelector(".count-badge")?.textContent?.trim(),
+	])
+
+test("opens on every kind at any date, cards held while records go, and the whole copy as a table", async () => {
+	const { root } = await show(await populated())
+	const legends = [...root.querySelectorAll(".filter-group > legend")].map((legend) => legend.textContent?.trim())
+	expect(legends).toEqual(["Kinds", "Period"])
+	expect(chips(root, "kind")).toEqual([
+		["cards", "true", true],
+		["purchases", "true", false],
+		["payments", "true", false],
+		["lists", "true", false],
+	])
+	expect(root.querySelector('[data-note="cards-go"]')?.textContent?.trim()).toBe(
+		"Cards and places always go with purchases, payments and lists.",
+	)
+	expect(rows(root)).toEqual([
+		["cards", "1"],
+		["purchases", "2"],
+		["payments", "1"],
+		["lists", "0"],
+	])
+	const buttons = [...root.querySelectorAll<HTMLElement>(".filter-footer > button")].map((b) =>
+		b.getAttribute("data-action"),
+	)
+	expect(buttons).toEqual(["clear", "copy", "apply"])
+})
+
+test("cards only: untick the records, and the copy and its file say so", async () => {
+	const { root, click, saved, done } = await show(await populated())
+	for (const kind of ["purchases", "payments", "lists"]) await click(`button[data-kind="${kind}"]`)
+	expect(chips(root, "kind")[0]).toEqual(["cards", "true", false])
+	expect(rows(root)).toEqual([["cards", "1"]])
+	// Cards are not dated, so the period goes.
+	expect(root.querySelector("button[data-period]")).toBeNull()
+	expect(root.querySelector('[data-note="file"]')?.textContent).toContain("cc-tracking-cards-")
+	expect(root.querySelector('[data-note="file"]')?.textContent).toContain(
+		"Restoring it changes only cards, limit groups, locations and owners.",
+	)
+	await click('[data-action="apply"]')
+	const [[filename, text] = ["", ""]] = saved
+	expect(filename).toMatch(/^cc-tracking-cards-\d{4}-\d{2}-\d{2}\.json$/)
+	const copy = JSON.parse(text)
+	expect(copy.scope).toEqual({ kinds: ["cards"] })
+	expect(copy.purchases).toEqual([])
+	expect(done).toEqual([{ file: filename }])
+})
+
+test("a period keeps only the records dated in it", async () => {
+	const { root, click } = await show(await populated())
+	await click('button[data-period="3m"]')
+	expect(rows(root).find((row) => row[0] === "purchases")).toEqual(["purchases", "1"])
+})
+
+test("unticking every kind leaves nothing to export", async () => {
+	const { root, click } = await show(await populated())
+	for (const kind of ["purchases", "payments", "lists", "cards"]) await click(`button[data-kind="${kind}"]`)
+	expect(root.querySelector('[data-note="pick"]')).not.toBeNull()
+	expect(root.querySelector<HTMLButtonElement>('[data-action="apply"]')?.disabled).toBe(true)
+	await click('[data-action="clear"]')
+	expect(chips(root, "kind").every((chip) => chip[1] === "true")).toBe(true)
+})
+
+test("Copy writes the copy as compact JSON, where the browser can", async () => {
+	const written: string[] = []
+	const original = Object.getOwnPropertyDescriptor(navigator, "clipboard")
+	Object.defineProperty(navigator, "clipboard", {
+		configurable: true,
+		value: { writeText: async (text: string) => void written.push(text) },
+	})
+	try {
+		const { click, done } = await show(await populated())
+		await click('[data-action="copy"]')
+		expect(written).toHaveLength(1)
+		expect(written[0]).not.toContain("\n")
+		expect(JSON.parse(written[0] ?? "{}").version).toBe(9)
+		expect(done).toEqual([{ copied: true }])
+	} finally {
+		if (original) Object.defineProperty(navigator, "clipboard", original)
+		else delete (navigator as { clipboard?: unknown }).clipboard
+	}
+})

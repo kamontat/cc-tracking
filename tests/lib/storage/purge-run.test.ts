@@ -3,7 +3,7 @@ import type { Card, PurchaseList } from "#lib/domain/types"
 import { describe, expect, test } from "vitest"
 
 import { cardLedger } from "#lib/domain/ledger"
-import { applyPurge, previewPurge } from "#lib/storage/purge-run"
+import { applyPurge, previewClean, previewPurge, readPurgeData } from "#lib/storage/purge-run"
 import { InMemoryRepository, type Repository } from "#lib/storage/repository"
 
 const TODAY = "2026-10-30"
@@ -78,9 +78,8 @@ async function balances(repo: Repository) {
 describe("previewPurge", () => {
 	test("counts only the paid card's old purchases; older counts both", async () => {
 		const repo = await seed()
-		const { plan, older, cutoff } = await previewPurge(repo, "1y", TODAY)
+		const { plan, cutoff } = await previewPurge(repo, "1y", TODAY)
 		expect(plan.purchaseIds).toEqual(["p1"])
-		expect(older).toBe(2)
 		expect(cutoff).toBe("2025-10-30")
 	})
 
@@ -94,9 +93,8 @@ describe("previewPurge", () => {
 			amount: 7000,
 			note: "",
 		})
-		const { plan, older } = await previewPurge(repo, "all", TODAY)
+		const { plan } = await previewPurge(repo, "all", TODAY)
 		expect(plan.purchaseIds).toEqual([])
-		expect(older).toBe(1)
 		await applyPurge(repo, plan)
 		expect(await repo.listPurchases("unpaid")).toHaveLength(1)
 	})
@@ -175,5 +173,39 @@ describe("applyPurge and tombstones", () => {
 		await repo.saveDeleted({ kind: "card", key: "new", deletedAt: "2026-06-01T00:00:00.000Z" })
 		await applyPurge(repo, EMPTY, "2026-03-01")
 		expect((await repo.listDeleted()).map((t) => t.key)).toEqual(["new"])
+	})
+})
+
+describe("previewClean (DD-252, DD-253)", () => {
+	const kinds = (...names: ("purchases" | "payments" | "lists")[]) => new Set(names)
+
+	test("Paid off only takes the paid purchases with what paid them, whichever of the two is ticked", async () => {
+		const data = await readPurgeData(await seed())
+		for (const ticked of [kinds("purchases"), kinds("payments"), kinds("purchases", "payments")]) {
+			const { plan, shifts } = previewClean(data, { cutoff: "2025-10-30", way: "paid", kinds: ticked }, TODAY)
+			expect(plan.purchaseIds).toEqual(["p1"])
+			expect(plan.paymentIds).toEqual([{ cardId: "paid", id: "pay1" }])
+			expect(plan.listIds).toEqual([])
+			expect(shifts).toEqual([])
+		}
+	})
+
+	test("Paid off only with only lists ticked takes the old saved lists alone", async () => {
+		const data = await readPurgeData(await seed())
+		const { plan } = previewClean(data, { cutoff: "2025-10-30", way: "paid", kinds: kinds("lists") }, TODAY)
+		expect(plan).toMatchObject({ purchaseIds: [], paymentIds: [], listIds: ["saved-old"] })
+	})
+
+	test("Everything matching takes every ticked record before the cutoff, and says whose balance moves", async () => {
+		const data = await readPurgeData(await seed())
+		const { plan, shifts } = previewClean(data, { cutoff: "2025-10-30", way: "all", kinds: kinds("purchases") }, TODAY)
+		expect(plan.purchaseIds.toSorted()).toEqual(["p1", "u1"])
+		expect(shifts.map((shift) => shift.cardId)).toEqual(["paid", "unpaid"])
+	})
+
+	test("a cutoff of tomorrow reaches every date", async () => {
+		const data = await readPurgeData(await seed())
+		const { plan } = previewClean(data, { cutoff: "2026-10-31", way: "all", kinds: kinds("purchases") }, TODAY)
+		expect(plan.purchaseIds.toSorted()).toEqual(["p1", "p2", "u1"])
 	})
 })

@@ -224,14 +224,17 @@ the panel. Example: `/cards/limits?f.owners=KC&sort=room&limit=<id>`.
 
 ### `/settings`
 
-| Key     | Values                        | Default | Notes                                                                 |
-| ------- | ----------------------------- | ------- | --------------------------------------------------------------------- |
-| `panel` | `locations`, `owners`, `data` | none    | The panel open beside Settings (RD-17, RD-30, RD-31, DD-203, DD-204). |
+| Key     | Values                                                       | Default | Notes                                                                         |
+| ------- | ------------------------------------------------------------ | ------- | ----------------------------------------------------------------------------- |
+| `panel` | `locations`, `owners`, `data`, `export`, `restore`, `delete` | none    | The panel open beside Settings (RD-17, RD-30, RD-31, DD-203, DD-204, DD-253). |
 
-_Manage locations_, _Manage owners_ and _Data summary_ each open their panel the way a card's tile opens its
-panel on `/cards`: push from nothing, rewrite when another is open; × steps back over it, and
-Back closes it. `locations` adds, renames and deletes the stored locations (only one no card is
-kept at) and ticks _Takes purchases_; `owners` adds, renames and deletes the stored owners (only
-one no limit group or supplementary card names); `data` sums up what this browser holds, kind by
-kind, and the space it takes (read only). Any other value opens nothing and the key is
+_Manage locations_, _Manage owners_, _Data summary_, _Export a copy…_, _Restore a copy…_ and _Delete data…_
+each open their panel the way a card's tile opens its panel on `/cards`: push from nothing, rewrite
+when another is open; × steps back over it, and Back closes it. `locations` adds, renames and
+deletes the stored locations (only one no card is kept at) and ticks _Takes purchases_; `owners`
+adds, renames and deletes the stored owners (only one no limit group or supplementary card names);
+`data` sums up what this browser holds, kind by kind, and the space it takes (read only);
+`export`, `restore` and `delete` pick kinds and a period and download or copy a copy, restore one
+(Merge or Replace) or delete records, then close. A restore's or delete's choices are not in the
+address: reopening one starts fresh. Any other value opens nothing and the key is
 rewritten away. Every note that says where to tick a place links to `/settings?panel=locations`.

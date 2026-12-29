@@ -1,3 +1,4 @@
+import type { DataKind, DataScope } from "#lib/domain/data-scope"
 import type {
 	Card,
 	CardPayment,
@@ -14,13 +15,14 @@ import type { MessageKey } from "#lib/i18n/catalog"
 import type { Repository } from "#lib/storage/repository"
 
 import { isCardId } from "#lib/domain/card"
+import { DATA_KINDS, dataKindOf, inScope, isEverything, scopeOf } from "#lib/domain/data-scope"
 import { defaultLocations, isBuiltInLocation } from "#lib/domain/locations"
 import { canDeleteOwner, DEFAULT_OWNERS } from "#lib/domain/owner"
-import { RECORD_KINDS } from "#lib/domain/record-key"
+import { RECORD_KINDS, type RecordOf } from "#lib/domain/record-key"
 import { adoptShopNames } from "#lib/domain/shop-ids"
 import { MessageError } from "#lib/i18n/error"
 import { assignGroupColors } from "#lib/storage/assign-group-colors"
-import { applyMergePlan, planMerge, snapshotOf } from "#lib/storage/merge-plan"
+import { applyMergePlan, type MergePlan, planMerge, snapshotOf } from "#lib/storage/merge-plan"
 import {
 	cardProblem,
 	isInteger,
@@ -38,9 +40,12 @@ import {
  * (DD-225); 6 added a card's `annualFee` and a purchase's and line's `merchant` (DD-237,
  * DD-238); 7 added each record's `updatedAt` and the tombstones (DD-239, DD-240); 8 gives
  * shops ids: a card's `shops`, a rule's, purchase's and line's `shopId`, and a purchase's
- * `annualFee` mark (DD-238, DD-243).
+ * `annualFee` mark (DD-238, DD-243); 9 may carry a `scope`, the kinds and period a partial
+ * copy holds (DD-253).
  */
-export const BACKUP_VERSION = 8
+export const BACKUP_VERSION = 9
+/** The version before a copy could hold only some kinds or a period. */
+const BACKUP_SHOPS = 8
 /** The version before shop ids, read with its shop names moved onto ids (`adoptShopNames`). */
 const BACKUP_STAMPS = 7
 /** The version before the stamps and tombstones, still read as it is. */
@@ -56,7 +61,7 @@ const BACKUP_OLDEST = 3
 const startingOwners = (): OwnerRecord[] => DEFAULT_OWNERS.map((owner) => ({ ...owner }))
 
 export type Backup = {
-	version: 8
+	version: 9
 	exportedAt: string
 	limitGroups: LimitGroup[]
 	cards: Card[]
@@ -69,9 +74,49 @@ export type Backup = {
 	owners: OwnerRecord[]
 	/** Version 7 on (DD-240): what was deleted, and when. An older file has none. */
 	deleted: Tombstone[]
+	/**
+	 * Version 9 on (DD-253): what a partial copy holds, its kinds and period. Absent on a full copy,
+	 * and on every older file.
+	 */
+	scope?: DataScope
 }
 
-export async function exportBackup(repo: Repository, now: Date): Promise<Backup> {
+/** The kinds and period a copy holds: everything for a file with no scope. */
+export const backupScope = (backup: Pick<Backup, "scope">): DataScope => backup.scope ?? scopeOf(DATA_KINDS)
+
+/**
+ * What is stored now, as a backup. With a `scope` short of everything (DD-253), only the
+ * records it keeps, the tombstones of its kinds, and the scope itself so restore knows what the
+ * copy holds; a record a card owns needs its card, so pass cards along with them.
+ */
+export async function exportBackup(repo: Repository, now: Date, scope?: DataScope): Promise<Backup> {
+	return scopeBackup(await exportEverything(repo, now), scope)
+}
+
+/**
+ * A full backup cut down to `scope` (DD-253): its records in the scope, the tombstones of its
+ * kinds, and the scope itself. A full backup comes back as it is for no scope or everything.
+ */
+export function scopeBackup(full: Backup, scope?: DataScope): Backup {
+	if (!scope || isEverything(scope)) return full
+	const keep = <K extends RecordKind>(kind: K, records: RecordOf[K][]): RecordOf[K][] =>
+		records.filter((record) => inScope(kind, record, scope))
+	return {
+		...full,
+		limitGroups: keep("limitGroup", full.limitGroups),
+		cards: keep("card", full.cards),
+		purchases: keep("purchase", full.purchases),
+		payments: keep("payment", full.payments),
+		statementDates: keep("statementDates", full.statementDates),
+		lists: keep("list", full.lists),
+		locations: keep("location", full.locations),
+		owners: keep("owner", full.owners),
+		deleted: full.deleted.filter((tombstone) => scope.kinds.includes(dataKindOf(tombstone.kind))),
+		scope: scopeOf(scope.kinds, scope),
+	}
+}
+
+async function exportEverything(repo: Repository, now: Date): Promise<Backup> {
 	const limitGroups = await repo.listLimitGroups()
 	const cards = await repo.listCards()
 	// Never a file its own parser refuses: with no records stored yet (before the seed ran),
@@ -343,10 +388,10 @@ function trimmedNote<T extends { note?: string }>(record: T): T {
 }
 
 /**
- * Reads a version 3 to 8 file as version 8, rejecting the whole file before anything is
+ * Reads a version 3 to 9 file as version 9, rejecting the whole file before anything is
  * written when any record breaks a shape or range rule (RD-06). Any other version, the
  * retired versions 1 and 2 included, is rejected as one this app does not read. A file's cards
- * must each name one of its own locations. A version 4 to 8 file's groups and supplementary cards
+ * must each name one of its own locations. A version 4 to 9 file's groups and supplementary cards
  * must each name one of its own owners; a version 3 file keeps the closed set of owners and
  * carries the starting three (DC-06).
  */
@@ -370,6 +415,7 @@ export function parseAnyBackup(text: string): Backup {
 		version !== BACKUP_LINKS &&
 		version !== BACKUP_FEES &&
 		version !== BACKUP_STAMPS &&
+		version !== BACKUP_SHOPS &&
 		version !== BACKUP_VERSION
 	) {
 		throw new MessageError("backup.version", {
@@ -418,7 +464,7 @@ export function parseAnyBackup(text: string): Backup {
 	check(statementDates, "backup.statementDates", statementDatesProblem)
 	check(lists, "backup.list", listProblem)
 	let deleted: Tombstone[] = []
-	if (version === BACKUP_STAMPS || version === BACKUP_VERSION) {
+	if (version === BACKUP_STAMPS || version === BACKUP_SHOPS || version === BACKUP_VERSION) {
 		const listed = prop(value, "deleted")
 		if (!isList(listed)) throw new MessageError("backup.unreadable")
 		for (const [index, tombstone] of listed.entries()) {
@@ -431,7 +477,9 @@ export function parseAnyBackup(text: string): Backup {
 	// Versions 6 and 7 name shops; this moves them onto the cards' shop ids (DD-238).
 	const shopped = adoptShopNames(cards as Card[], purchases as Purchase[], lists as PurchaseList[])
 
-	return {
+	const scope = version === BACKUP_VERSION ? readScope(prop(value, "scope")) : undefined
+
+	const backup: Backup = {
 		version: BACKUP_VERSION,
 		exportedAt,
 		limitGroups: limitGroups as LimitGroup[],
@@ -447,6 +495,27 @@ export function parseAnyBackup(text: string): Backup {
 		owners,
 		deleted,
 	}
+	if (scope) backup.scope = scope
+	return backup
+}
+
+/**
+ * A version 9 file's `scope` (DD-253): absent for a full copy; else at least one known kind, and a
+ * start and end that are dates when given. Anything else is not a copy this app wrote.
+ */
+function readScope(value: unknown): DataScope | undefined {
+	if (value === undefined) return undefined
+	if (!isPlainObject(value)) throw new MessageError("backup.unreadable")
+	const kinds = prop(value, "kinds")
+	if (!isList(kinds) || kinds.length === 0 || !kinds.every((kind) => DATA_KINDS.includes(kind as DataKind))) {
+		throw new MessageError("backup.unreadable")
+	}
+	const from = prop(value, "from")
+	const to = prop(value, "to")
+	if ((from !== undefined && !isPlainDate(from)) || (to !== undefined && !isPlainDate(to))) {
+		throw new MessageError("backup.unreadable")
+	}
+	return scopeOf(kinds as DataKind[], { from: from as string | undefined, to: to as string | undefined })
 }
 
 /**
@@ -537,4 +606,17 @@ export async function importBackup(repo: Repository, backup: Backup, options: Im
 export async function replaceWithBackup(repo: Repository, backup: Backup): Promise<void> {
 	await repo.clearAll()
 	await importBackup(repo, backup)
+}
+
+/**
+ * Writes a restore's plan (`planRestore`, DD-253), then gives any group without a colour one.
+ * A colour that cannot be stored does not report the restore as failed.
+ */
+export async function applyRestore(repo: Repository, plan: MergePlan): Promise<void> {
+	await applyMergePlan(repo, plan)
+	try {
+		await assignGroupColors(repo)
+	} catch (failure) {
+		console.error(failure)
+	}
 }

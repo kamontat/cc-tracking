@@ -7,8 +7,9 @@
 	import { previewTab, RESTORE_ACTIONS, tabCount } from "#lib/ui/restore-preview"
 
 	/**
-	 * What restoring a copy does, the same for Merge and Replace (FR-30, DD-250): a row of action
-	 * tabs (All, Add, Update, Delete, Keep, Same, each with its count; one with none is off), then
+	 * What restoring a copy does, the same for Merge and Replace (FR-30, DD-250, DD-253): the action
+	 * tabs in the filter sheet's tab bar (All, then each of Add, Update, Archive, Delete, Keep and
+	 * Same that has records, with its count), then
 	 * a row per kind holding records in the tab, closed, its count before its name. A row opens
 	 * (`ActionRow`, one at a time) on its records, each marked with its action, why, and each field
 	 * that differs. For Replace, what it loses here closes it. The words come in the reader's
@@ -25,14 +26,34 @@
 	let root = $state<HTMLElement | undefined>()
 	const rows = new OpenRows("cc-restore-preview", () => root)
 
-	const TABS: readonly PreviewTab[] = ["all", ...RESTORE_ACTIONS]
-
 	let picked = $state<PreviewTab>("all")
+	/** All, then each action with records in it. */
+	const tabs = $derived<PreviewTab[]>(["all", ...RESTORE_ACTIONS.filter((value) => tabCount(preview, value) > 0)])
 	/** The picked tab, or All when the picked one is empty (after flipping Merge and Replace). */
 	const tab = $derived(picked === "all" || tabCount(preview, picked) > 0 ? picked : "all")
 	const kinds = $derived(previewTab(preview, tab))
 
 	const tabLabel = (value: PreviewTab) => tr(value === "all" ? "backup.tab.all" : `backup.action.${value}`)
+
+	let bar = $state<HTMLElement | undefined>()
+	/** The tabs are the WAI-ARIA pattern, as the filter sheet's: the arrows, Home and End move and pick. */
+	const onkeydown = (event: KeyboardEvent) => {
+		const at = tabs.indexOf(tab)
+		const next =
+			event.key === "ArrowRight"
+				? tabs[(at + 1) % tabs.length]
+				: event.key === "ArrowLeft"
+					? tabs[(at - 1 + tabs.length) % tabs.length]
+					: event.key === "Home"
+						? tabs[0]
+						: event.key === "End"
+							? tabs.at(-1)
+							: undefined
+		if (!next) return
+		event.preventDefault()
+		picked = next
+		bar?.querySelector<HTMLElement>(`[role=tab][data-tab="${next}"]`)?.focus()
+	}
 	const many = (count: number, one: MessageKey, more: MessageKey) => (count === 1 ? tr(one) : tr(more, { count }))
 </script>
 
@@ -40,26 +61,23 @@
 	{#if preview.nothing}
 		<p class="r-nothing">{tr("backup.preview.nothing")}</p>
 	{/if}
-	<fieldset class="r-tabs" aria-label={tr("backup.tabs")}>
-		{#each TABS as value (value)}
-			{@const count = tabCount(preview, value)}
+	<div class="filter-tabs" role="tablist" aria-label={tr("backup.tabs")} bind:this={bar}>
+		{#each tabs as value (value)}
 			<button
 				type="button"
-				data-variant="quiet"
+				role="tab"
 				data-tab={value}
-				aria-pressed={tab === value ? "true" : "false"}
-				disabled={value !== "all" && count === 0}
+				aria-selected={tab === value ? "true" : "false"}
+				tabindex={tab === value ? 0 : -1}
 				onclick={() => {
 					picked = value
-				}}>
-				{#if value !== "all"}
-					<span class="r-dot" data-act={value}></span>
-				{/if}
+				}}
+				{onkeydown}>
 				{tabLabel(value)}
-				<span class="r-n" data-numeric>{count}</span>
+				<span class="r-n" data-numeric>{tabCount(preview, value)}</span>
 			</button>
 		{/each}
-	</fieldset>
+	</div>
 	{#if kinds.length > 0}
 		<div class="row-panel r-panel">
 			{#each kinds as kind (kind.kind)}
@@ -74,7 +92,7 @@
 						expanded={rows.isOpen(rowId)}
 						ontoggle={() => rows.toggle(rowId)}>
 						{#snippet lead()}
-							<span class="r-count" data-numeric>{kind.count}</span>
+							<span class="count-badge" data-numeric>{kind.count}</span>
 						{/snippet}
 						{#snippet body()}
 							<ul class="r-items">
@@ -130,47 +148,9 @@
 		font-weight: 600;
 	}
 
-	/* The action tabs: small pills, one line from 900px, wrapping onto a second on a phone so none
-	   hides off the edge. A fieldset, so they are named as a group; it keeps none of a fieldset's
-	   own frame. */
-	.r-tabs {
-		min-inline-size: 0;
-		margin: 0;
-		border: 0;
-		display: flex;
-		flex-direction: row;
-		gap: var(--cc-space-1);
-		flex-wrap: wrap;
-		padding: 0;
-	}
-
-	.r-tabs button {
-		display: flex;
-		flex: none;
-		flex-direction: row;
-		gap: var(--cc-space-1);
-		align-items: center;
-		padding: calc(var(--cc-space-1) / 2) var(--cc-space-2);
-		font-size: var(--cc-text-xs);
-		font-weight: 600;
-		white-space: nowrap;
-		background: var(--cc-surface);
-		border-radius: var(--cc-radius-pill);
-	}
-
-	.r-tabs button[aria-pressed="true"] {
-		color: var(--cc-surface);
-		background: var(--cc-text);
-		border-color: var(--cc-text);
-	}
-
-	.r-tabs button:disabled {
-		opacity: 0.45;
-	}
-
 	.r-n {
 		font-weight: 500;
-		opacity: 0.8;
+		opacity: 0.75;
 	}
 
 	/* Each action's colour: its dot on the tab, its bar on a record and its badge. */
@@ -182,6 +162,11 @@
 	[data-act="update"] {
 		--r-ink: var(--cc-warning);
 		--r-ground: var(--cc-warning-surface);
+	}
+
+	[data-act="archive"] {
+		--r-ink: var(--cc-text-muted);
+		--r-ground: var(--cc-surface-sunken);
 	}
 
 	[data-act="delete"] {
@@ -197,13 +182,6 @@
 	[data-act="same"] {
 		--r-ink: var(--cc-border);
 		--r-ground: transparent;
-	}
-
-	.r-dot {
-		inline-size: var(--cc-space-2);
-		block-size: var(--cc-space-2);
-		background: var(--r-ink);
-		border-radius: 50%;
 	}
 
 	/* Compact: the kind heads tighter, and a kind's records the panel's full width, not lined up
@@ -226,20 +204,6 @@
 	   the last before the next kind. */
 	.r-panel :global(.a-details) {
 		padding-block: var(--cc-space-1) var(--cc-space-3);
-	}
-
-	/* In front of each row, how many records it holds in the tab, where an icon would sit. */
-	.r-count {
-		display: grid;
-		place-items: center;
-		min-inline-size: var(--cc-space-5);
-		block-size: var(--cc-space-5);
-		padding-inline: var(--cc-space-1);
-		font-size: var(--cc-text-xs);
-		font-weight: 650;
-		color: var(--cc-text);
-		background: var(--cc-surface-sunken);
-		border-radius: var(--cc-radius-sm);
 	}
 
 	/* The drawer's own padding spaces the list from the head and the next row; the first and
@@ -318,7 +282,8 @@
 		border-radius: var(--cc-radius-pill);
 	}
 
-	[data-act="keep"] .r-badge {
+	[data-act="keep"] .r-badge,
+	[data-act="archive"] .r-badge {
 		color: var(--cc-text);
 	}
 

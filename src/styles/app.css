@@ -357,11 +357,10 @@ a:any-link:hover {
 	font-weight: 600;
 }
 
-/* The settings page's confirmations after an import or a reset. Each element stays in the DOM
+/* The Data section's line after an export, a restore or a delete (DD-253). It stays in the DOM
    so its live region is in place before the message arrives; it is only hidden while empty, so
    it takes no gap in its section's column. */
-.import-status,
-.reset-status {
+.import-status {
 	padding: var(--cc-space-2) var(--cc-space-3);
 	font-size: var(--cc-text-sm);
 	color: var(--cc-success);
@@ -369,8 +368,7 @@ a:any-link:hover {
 	border-radius: var(--cc-radius-sm);
 }
 
-.import-status:empty,
-.reset-status:empty {
+.import-status:empty {
 	display: none;
 }
 
@@ -628,34 +626,7 @@ a:any-link:hover {
 	font-variant-numeric: tabular-nums;
 }
 
-/* *Delete all data*, asked: the warning over *Keep my data* and *Delete everything*, side by
-   side, in the row's place. */
-.set-ask {
-	display: flex;
-	flex-direction: column;
-	gap: var(--cc-space-3);
-	padding-block: var(--cc-space-3);
-}
-
-.set-ask__note {
-	padding: var(--cc-space-2) var(--cc-space-3);
-	font-size: var(--cc-text-sm);
-	color: var(--cc-danger);
-	background: var(--cc-danger-surface);
-	border-radius: var(--cc-radius-sm);
-}
-
-.set-ask__actions {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: var(--cc-space-2);
-}
-
-.page .set-ask__actions > * {
-	align-self: stretch;
-}
-
-/* A muted line under a section's panel, as the Backup section's reminder to keep a copy. */
+/* A muted line under a section's panel (the Data section's reminder to keep a copy), or in a data panel. */
 .page .set-note {
 	font-size: var(--cc-text-sm);
 	color: var(--cc-text-muted);
@@ -1240,6 +1211,49 @@ a:any-link:hover {
 	flex: 1 1 0;
 	flex-direction: column;
 	gap: var(--cc-space-1);
+}
+
+/* A count in front of a kind's row (Restore's preview, the Export and Delete panels, DD-253),
+   where an icon would sit: wide enough that counts of any size line the names up. */
+.count-badge {
+	display: grid;
+	flex: none;
+	place-items: center;
+	box-sizing: border-box;
+	min-inline-size: calc(var(--cc-space-5) * 1.75);
+	block-size: var(--cc-space-5);
+	padding-inline: var(--cc-space-1);
+	font-size: var(--cc-text-xs);
+	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+	color: var(--cc-text);
+	background: var(--cc-surface-sunken);
+	border-radius: var(--cc-radius-sm);
+}
+
+/* A data panel's note (DD-253): a sunken line, amber where balances move, green where none do,
+   red where a delete or a write-over is being asked about. */
+.data-note {
+	margin: 0;
+	padding: var(--cc-space-2) var(--cc-space-3);
+	font-size: var(--cc-text-sm);
+	background: var(--cc-surface-sunken);
+	border-radius: var(--cc-radius-sm);
+}
+
+.data-note[data-tone="warn"] {
+	color: var(--cc-warning);
+	background: var(--cc-warning-surface);
+}
+
+.data-note[data-tone="good"] {
+	color: var(--cc-success);
+	background: var(--cc-accent-surface);
+}
+
+.data-note[data-tone="bad"] {
+	color: var(--cc-danger);
+	background: var(--cc-danger-surface);
 }
 
 .filter-footer {

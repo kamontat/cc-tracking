@@ -47,10 +47,7 @@ export const EMPTY_PLAN: PurgePlan = Object.freeze({
 	frozenPeriods: [],
 }) as PurgePlan
 
-/** The two ways to clean (DD-252): keep every balance, or delete exactly the ticked kinds. */
-export type PurgeMode = "balanced" | "byType"
-
-/** What a *By type* clean can delete. */
+/** What a clean can delete (DD-252, DD-253). */
 export type PurgeKind = "purchases" | "payments" | "lists"
 
 /**
@@ -65,7 +62,7 @@ export function pickPlan(plan: PurgePlan, ticks: { pairs: boolean; lists: boolea
 }
 
 /**
- * Plan a *By type* clean (DD-252): of each ticked kind, everything dated before `cutoff`. Every
+ * Plan an *Everything matching* delete (DD-252, DD-253): of each ticked kind, everything dated before `cutoff`. Every
  * purchase, whatever its statement; only paid payments (a planned one has moved no money); only
  * saved lists, as the balanced clean takes. Nothing is trimmed and no frozen date goes, so owed
  * and credit may move: `balanceShifts` says by how much.

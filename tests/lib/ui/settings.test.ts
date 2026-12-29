@@ -27,6 +27,13 @@ const seeded = async () => {
 
 test("a backup file is named for the UTC day it was exported", () => {
 	expect(backupFilename(new Date("2026-09-21T23:30:00Z"))).toBe("cc-tracking-2026-09-21.json")
+	// A partial copy says so in its name (DD-253).
+	expect(backupFilename(new Date("2026-09-21T03:00:00Z"), { kinds: ["cards"] })).toBe(
+		"cc-tracking-cards-2026-09-21.json",
+	)
+	expect(backupFilename(new Date("2026-09-21T03:00:00Z"), { kinds: ["cards", "purchases"] })).toBe(
+		"cc-tracking-part-2026-09-21.json",
+	)
 })
 
 test("prepareBackupFile produces text that parseAnyBackup accepts and that round-trips every card, purchase, and payment", async () => {
@@ -46,7 +53,15 @@ test("prepareBackupFile produces text that parseAnyBackup accepts and that round
 	expect(backup.payments).toEqual(await repo.listCardPayments("k1"))
 })
 
-test("the downloaded file is version 8 and carries lists, owners and tombstones", async () => {
+test("a scoped file holds only its scope, and is named for it", async () => {
+	const repo = await seeded()
+	await repo.saveCard(sampleCard)
+	const { filename, text } = await prepareBackupFile(repo, new Date("2026-09-21T03:00:00Z"), { kinds: ["cards"] })
+	expect(filename).toBe("cc-tracking-cards-2026-09-21.json")
+	expect(JSON.parse(text).scope).toEqual({ kinds: ["cards"] })
+})
+
+test("the downloaded file is version 9 and carries lists, owners and tombstones", async () => {
 	const repo = await seeded()
 	await repo.saveCard(sampleCard)
 	await repo.savePurchaseList({
@@ -56,7 +71,7 @@ test("the downloaded file is version 8 and carries lists, owners and tombstones"
 		lines: [{ cardId: "k1", amount: 1_000 }],
 	})
 	const parsed = JSON.parse((await prepareBackupFile(repo, new Date("2026-09-21T03:00:00Z"))).text)
-	expect(parsed.version).toBe(8)
+	expect(parsed.version).toBe(9)
 	expect(parsed.owners.length).toBeGreaterThan(0)
 	expect(parsed.lists).toHaveLength(1)
 	expect(parsed.locations.length).toBeGreaterThan(0)
