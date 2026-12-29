@@ -624,6 +624,7 @@ export const en = {
 	"data.older.1y": "1 year",
 	"data.older.3y": "3 years",
 	"data.older.custom": "Custom",
+	"data.reset": "Reset",
 	"data.strategy": "Strategy",
 	"export.cardsGo": "Cards and places always go with purchases, payments and lists.",
 	"export.pick": "Tick what to export.",

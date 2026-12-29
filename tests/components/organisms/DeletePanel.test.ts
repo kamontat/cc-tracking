@@ -96,10 +96,10 @@ const chips = (root: HTMLElement, name: string) =>
 
 /** The table: each kind with its count and line. */
 const rows = (root: HTMLElement) =>
-	[...root.querySelectorAll<HTMLElement>(".kind-row")].map((row) => [
+	[...root.querySelectorAll<HTMLElement>("[data-kind-row]")].map((row) => [
 		row.getAttribute("data-kind-row"),
 		row.querySelector(".count-badge")?.textContent?.trim(),
-		row.querySelector("small")?.textContent?.trim() ?? null,
+		row.querySelector(".a-sub, .kind-row__text small")?.textContent?.trim() || null,
 	])
 
 const apply = (find: (selector: string) => HTMLElement | null) => find('[data-action="apply"]') as HTMLButtonElement
@@ -132,7 +132,25 @@ test("opens on the old records, a year, Paid off only, and counts what would go"
 	expect(find('[data-note="steady"]')).not.toBeNull()
 	expect(apply(find).textContent?.trim()).toBe("Delete 4 records…")
 	expect(apply(find).getAttribute("data-variant")).toBe("danger")
-	expect(find('[data-action="clear"]')?.textContent?.trim()).toBe("Clear all")
+	expect(find('[data-action="reset"]')?.textContent?.trim()).toBe("Reset")
+})
+
+test("a kind's row opens on its records, as Restore's preview does", async () => {
+	const { root } = await show(await populated())
+	const head = root.querySelector<HTMLButtonElement>('[data-kind-row="purchases"] button.a-hit')
+	expect(head?.getAttribute("aria-expanded")).toBe("false")
+	head?.click()
+	await settle()
+	expect(head?.getAttribute("aria-expanded")).toBe("true")
+	const items = [...root.querySelectorAll<HTMLElement>('[data-kind-row="purchases"] [data-act]')].map((item) => [
+		item.getAttribute("data-act"),
+		item.querySelector(".r-label")?.textContent?.trim(),
+		item.querySelector(".r-badge")?.textContent?.trim(),
+	])
+	expect(items).toEqual([
+		["delete", "05 Jan 2025 · ฿1.00 · KBank Visa", "Delete"],
+		["delete", "06 Jan 2025 · ฿1.00 · KBank Visa", "Delete"],
+	])
 })
 
 test("Paid off only takes purchases and their payments together, whichever is ticked", async () => {
@@ -231,12 +249,12 @@ test("changing a chip while asking goes back to the first button", async () => {
 	expect(find('[data-note="ask"]')).toBeNull()
 })
 
-test("Clear all goes back to the start", async () => {
+test("Reset goes back to the start", async () => {
 	const { root, click } = await show(await populated())
 	await click('[data-kind="lists"]')
 	await click('[data-older="6m"]')
 	await click('[data-way="all"]')
-	await click('[data-action="clear"]')
+	await click('[data-action="reset"]')
 	expect(chips(root, "kind").map((chip) => chip[1])).toEqual(["false", "true", "true", "true"])
 	expect(chips(root, "older")[1]).toEqual(["1y", "true"])
 	expect(chips(root, "way")[0]).toEqual(["paid", "true"])

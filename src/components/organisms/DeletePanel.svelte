@@ -11,8 +11,8 @@
 	import { onMount } from "svelte"
 
 	import FilterChips from "#components/molecules/FilterChips.svelte"
-	import KindRows from "#components/molecules/KindRows.svelte"
 	import PeriodChoices from "#components/molecules/PeriodChoices.svelte"
+	import KindRows from "#components/organisms/KindRows.svelte"
 	import { DATA_KINDS } from "#lib/domain/data-scope"
 	import { addDays, displayDate } from "#lib/domain/date"
 	import { formatAmount } from "#lib/domain/money"
@@ -20,7 +20,7 @@
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { applyPurge, type PurgeData, previewClean, readPurgeData } from "#lib/storage/purge-run"
 	import { resetAll } from "#lib/storage/reset-all"
-	import { deleteCutoff, deleteRows, OLDER_THAN } from "#lib/ui/data-panels"
+	import { deleteCutoff, deleteRows, everythingRows, OLDER_THAN } from "#lib/ui/data-panels"
 
 	/**
 	 * *Delete data* (RD-18, DD-252, DD-253), in the detail panel beside Settings, as a filter
@@ -29,7 +29,7 @@
 	 * year to start; 6 months, 3 years, a custom day, or none for any date) and *Strategy*
 	 * (*Paid off only*, a paid purchase with the payments that paid it, so no balance moves; or
 	 * *Everything matching*). Then what goes, as Restore's table, and whose balance moves, card
-	 * by card, or that none does. The footer: *Clear all* and *Delete N records…*, which asks a
+	 * by card, or that none does. The footer: *Reset* and *Delete N records…*, which asks a
 	 * second time in place. Everything resets the browser (`resetAll`); else the plan is written
 	 * (`applyPurge`). Either way `ondeleted` says what went.
 	 */
@@ -84,15 +84,9 @@
 
 	const rows = $derived.by(() => {
 		void lang
-		if (everything && data) {
-			return [
-				{ key: "cards", title: t("data.row.cards"), count: data.cards.length, sub: t("delete.everything.cards") },
-				{ key: "purchases", title: t("data.row.purchases"), count: data.purchases.length },
-				{ key: "payments", title: t("data.row.payments"), count: data.payments.length },
-				{ key: "lists", title: t("data.row.lists"), count: data.lists.length },
-			]
-		}
-		return plan ? deleteRows(plan, ticked, way, shownCutoff) : []
+		if (!data) return []
+		if (everything) return everythingRows(data)
+		return plan ? deleteRows(plan, data, ticked, way, shownCutoff) : []
 	})
 
 	const kindOptions = $derived.by(() => {
@@ -164,8 +158,8 @@
 		changed()
 	}
 
-	/** *Clear all*: back to the start, the old paid-off records of a year ago. */
-	const clear = () => {
+	/** *Reset*: back to the start, the old paid-off records of a year ago. */
+	const reset = () => {
 		kinds = [...START]
 		older = "1y"
 		before = ""
@@ -244,7 +238,7 @@
 	{#if data === null && failure === null}
 		<p class="set-note">{tr("purge.counting")}</p>
 	{:else if rows.length > 0}
-		<KindRows {rows} />
+		<KindRows name="delete-rows" {rows} moreLabel={(n) => tr("backup.preview.more", { count: n })} />
 	{/if}
 	{#if preview && preview.shifts.length > 0}
 		<div class="data-note" data-tone="warn" data-note="shifts">
@@ -286,8 +280,8 @@
 			{tr(everything ? "restore.keep" : "purge.keep")}
 		</button>
 	{:else}
-		<button type="button" data-variant="quiet" data-action="clear" disabled={busy} onclick={clear}>
-			{tr("tx.filter.clear")}
+		<button type="button" data-variant="quiet" data-action="reset" disabled={busy} onclick={reset}>
+			{tr("data.reset")}
 		</button>
 	{/if}
 	<button

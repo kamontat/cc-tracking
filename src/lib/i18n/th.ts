@@ -625,6 +625,7 @@ export const th: Catalog = {
 	"data.older.1y": "1 ปี",
 	"data.older.3y": "3 ปี",
 	"data.older.custom": "กำหนดเอง",
+	"data.reset": "รีเซ็ต",
 	"data.strategy": "วิธี",
 	"export.cardsGo": "บัตรและสถานที่จะไปพร้อมรายการซื้อ การชำระ และรายการรูดบัตรเสมอ",
 	"export.pick": "เลือกสิ่งที่จะส่งออก",

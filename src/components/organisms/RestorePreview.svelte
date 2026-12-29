@@ -2,8 +2,7 @@
 	import type { MessageKey, Params } from "#lib/i18n/index"
 	import type { PreviewTab, RestorePreview } from "#lib/ui/restore-preview"
 
-	import ActionRow from "#components/molecules/ActionRow.svelte"
-	import { OpenRows } from "#lib/ui/open-row.svelte"
+	import KindRows from "#components/organisms/KindRows.svelte"
 	import { previewTab, RESTORE_ACTIONS, tabCount } from "#lib/ui/restore-preview"
 
 	/**
@@ -22,9 +21,6 @@
 	}
 
 	const { preview, tr }: Props = $props()
-
-	let root = $state<HTMLElement | undefined>()
-	const rows = new OpenRows("cc-restore-preview", () => root)
 
 	let picked = $state<PreviewTab>("all")
 	/** All, then each action with records in it. */
@@ -57,7 +53,7 @@
 	const many = (count: number, one: MessageKey, more: MessageKey) => (count === 1 ? tr(one) : tr(more, { count }))
 </script>
 
-<section class="r-preview" bind:this={root}>
+<section class="r-preview">
 	{#if preview.nothing}
 		<p class="r-nothing">{tr("backup.preview.nothing")}</p>
 	{/if}
@@ -79,50 +75,24 @@
 		{/each}
 	</div>
 	{#if kinds.length > 0}
-		<div class="row-panel r-panel">
-			{#each kinds as kind (kind.kind)}
-				{@const rowId = `kind:${kind.kind}`}
-				<div data-preview-kind={kind.kind}>
-					<ActionRow
-						kind="saved"
-						id={rowId}
-						title={kind.title}
-						subtitle=""
-						detailsId={rows.detailsId(rowId)}
-						expanded={rows.isOpen(rowId)}
-						ontoggle={() => rows.toggle(rowId)}>
-						{#snippet lead()}
-							<span class="count-badge" data-numeric>{kind.count}</span>
-						{/snippet}
-						{#snippet body()}
-							<ul class="r-items">
-								{#each kind.items as item (item.key)}
-									<li data-act={item.action}>
-										<span class="r-mark"></span>
-										<div class="r-text">
-											<span class="r-label">{item.label}</span>
-											{#if item.reason}
-												<span class="r-reason">{item.reason}</span>
-											{/if}
-											{#each item.diffs as diff, i (i)}
-												<span class="r-diff">{diff}</span>
-											{/each}
-											{#if item.warning}
-												<span class="r-warning">{item.warning}</span>
-											{/if}
-										</div>
-										<span class="r-badge">{tr(`backup.action.${item.action}`)}</span>
-									</li>
-								{/each}
-								{#if kind.more > 0}
-									<li class="r-more">{tr("backup.preview.more", { count: kind.more })}</li>
-								{/if}
-							</ul>
-						{/snippet}
-					</ActionRow>
-				</div>
-			{/each}
-		</div>
+		<KindRows
+			name="restore-preview"
+			rows={kinds.map((kind) => ({
+				key: kind.kind,
+				title: kind.title,
+				count: kind.count,
+				more: kind.more,
+				items: kind.items.map((item) => ({
+					key: item.key,
+					act: item.action,
+					badge: tr(`backup.action.${item.action}`),
+					label: item.label,
+					diffs: item.diffs,
+					...(item.reason ? { reason: item.reason } : {}),
+					...(item.warning ? { warning: item.warning } : {}),
+				})),
+			}))}
+			moreLabel={(count) => tr("backup.preview.more", { count })} />
 	{/if}
 	{#if preview.strategy === "replace" && (preview.deletes > 0 || preview.overwrites > 0)}
 		<p class="r-loss">
@@ -151,145 +121,6 @@
 	.r-n {
 		font-weight: 500;
 		opacity: 0.75;
-	}
-
-	/* Each action's colour: its dot on the tab, its bar on a record and its badge. */
-	[data-act="add"] {
-		--r-ink: var(--cc-accent);
-		--r-ground: var(--cc-accent-surface);
-	}
-
-	[data-act="update"] {
-		--r-ink: var(--cc-warning);
-		--r-ground: var(--cc-warning-surface);
-	}
-
-	[data-act="archive"] {
-		--r-ink: var(--cc-text-muted);
-		--r-ground: var(--cc-surface-sunken);
-	}
-
-	[data-act="delete"] {
-		--r-ink: var(--cc-danger);
-		--r-ground: var(--cc-danger-surface);
-	}
-
-	[data-act="keep"] {
-		--r-ink: var(--cc-text-muted);
-		--r-ground: var(--cc-surface-sunken);
-	}
-
-	[data-act="same"] {
-		--r-ink: var(--cc-border);
-		--r-ground: transparent;
-	}
-
-	/* Compact: the kind heads tighter, and a kind's records the panel's full width, not lined up
-	   past the count (ActionRow's `--a-lead-inline`, which a host may set). */
-	.r-panel {
-		display: flex;
-		flex-direction: column;
-		overflow: clip;
-	}
-
-	.r-panel :global(.a-wrap) {
-		--a-lead-inline: 0px;
-	}
-
-	.r-panel :global(.a-hit) {
-		padding-block: var(--cc-space-2);
-	}
-
-	/* With the head's own padding: about a line's gap above the first record, a little more below
-	   the last before the next kind. */
-	.r-panel :global(.a-details) {
-		padding-block: var(--cc-space-1) var(--cc-space-3);
-	}
-
-	/* The drawer's own padding spaces the list from the head and the next row; the first and
-	   last records add none of theirs. */
-	.r-items {
-		display: flex;
-		flex-direction: column;
-		margin: 0;
-		list-style: none;
-	}
-
-	.r-items li {
-		display: flex;
-		flex-direction: row;
-		gap: var(--cc-space-2);
-		align-items: flex-start;
-		padding-block: var(--cc-space-2);
-		font-size: var(--cc-text-sm);
-	}
-
-	.r-items li + li {
-		border-top: var(--cc-border-width) solid var(--cc-border);
-	}
-
-	.r-items > li:first-child {
-		padding-block-start: 0;
-	}
-
-	.r-items > li:last-child {
-		padding-block-end: 0;
-	}
-
-	/* The action's bar down the record's start edge. */
-	.r-mark {
-		flex: none;
-		align-self: stretch;
-		inline-size: var(--cc-space-1);
-		background: var(--r-ink);
-		border-radius: var(--cc-radius-sm);
-	}
-
-	.r-text {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		gap: calc(var(--cc-space-1) / 2);
-		min-inline-size: 0;
-	}
-
-	.r-label {
-		font-weight: 600;
-		overflow-wrap: anywhere;
-	}
-
-	.r-reason,
-	.r-diff,
-	.r-more {
-		font-size: var(--cc-text-xs);
-		color: var(--cc-text-muted);
-		overflow-wrap: anywhere;
-	}
-
-	.r-warning {
-		font-size: var(--cc-text-xs);
-		font-weight: 600;
-		color: var(--cc-danger);
-	}
-
-	.r-badge {
-		flex: none;
-		padding: 0 var(--cc-space-2);
-		font-size: var(--cc-text-xs);
-		font-weight: 650;
-		color: var(--r-ink);
-		background: var(--r-ground);
-		border-radius: var(--cc-radius-pill);
-	}
-
-	[data-act="keep"] .r-badge,
-	[data-act="archive"] .r-badge {
-		color: var(--cc-text);
-	}
-
-	[data-act="same"] .r-badge {
-		color: var(--cc-text-muted);
-		box-shadow: inset 0 0 0 var(--cc-border-width) var(--cc-border);
 	}
 
 	.r-loss {

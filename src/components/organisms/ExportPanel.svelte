@@ -9,8 +9,8 @@
 	import { onMount } from "svelte"
 
 	import FilterChips from "#components/molecules/FilterChips.svelte"
-	import KindRows from "#components/molecules/KindRows.svelte"
 	import PeriodChoices from "#components/molecules/PeriodChoices.svelte"
+	import KindRows from "#components/organisms/KindRows.svelte"
 	import { DATA_KINDS, withCards } from "#lib/domain/data-scope"
 	import { messageOf } from "#lib/i18n/error"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
@@ -25,7 +25,7 @@
 	 * lists ticks *Cards and places* and holds it, since a record needs its card) and *Period*
 	 * (any date to start, or the last 3 months, the last year or custom days), then the copy as
 	 * Restore's table, a row per kind with its count, its size and its file name. The footer:
-	 * *Clear all* (back to everything), *Copy* (compact JSON, where the browser can write the
+	 * *Reset* (back to everything), *Copy* (compact JSON, where the browser can write the
 	 * clipboard) and *Download* (indented JSON). Either hands back what it did through `ondone`.
 	 */
 	interface Props {
@@ -103,7 +103,7 @@
 		failure = null
 	}
 
-	const clear = () => {
+	const reset = () => {
 		kinds = [...DATA_KINDS]
 		preset = ""
 		from = ""
@@ -178,7 +178,7 @@
 	{#if kinds.length === 0}
 		<p class="set-note" data-note="pick">{tr("export.pick")}</p>
 	{:else if copy && file}
-		<KindRows {rows} />
+		<KindRows name="export-rows" {rows} />
 		<p class="set-note" data-note="file">
 			{tr("export.file", { size: formatBytes(new Blob([file.text]).size), file: file.filename })}
 			{#if !records}
@@ -190,7 +190,7 @@
 	{/if}
 </div>
 <div class="filter-footer">
-	<button type="button" data-variant="quiet" data-action="clear" onclick={clear}>{tr("tx.filter.clear")}</button>
+	<button type="button" data-variant="quiet" data-action="reset" onclick={reset}>{tr("data.reset")}</button>
 	{#if canCopy}
 		<button type="button" data-variant="quiet" data-action="copy" disabled={!copy || busy} onclick={onCopy}>
 			{tr("export.copy")}

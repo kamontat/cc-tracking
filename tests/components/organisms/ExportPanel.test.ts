@@ -74,7 +74,7 @@ const chips = (root: HTMLElement, name: string) =>
 	])
 
 const rows = (root: HTMLElement) =>
-	[...root.querySelectorAll<HTMLElement>(".kind-row")].map((row) => [
+	[...root.querySelectorAll<HTMLElement>("[data-kind-row]")].map((row) => [
 		row.getAttribute("data-kind-row"),
 		row.querySelector(".count-badge")?.textContent?.trim(),
 	])
@@ -101,7 +101,7 @@ test("opens on every kind at any date, cards held while records go, and the whol
 	const buttons = [...root.querySelectorAll<HTMLElement>(".filter-footer > button")].map((b) =>
 		b.getAttribute("data-action"),
 	)
-	expect(buttons).toEqual(["clear", "copy", "apply"])
+	expect(buttons).toEqual(["reset", "copy", "apply"])
 })
 
 test("cards only: untick the records, and the copy and its file say so", async () => {
@@ -135,7 +135,7 @@ test("unticking every kind leaves nothing to export", async () => {
 	for (const kind of ["purchases", "payments", "lists", "cards"]) await click(`button[data-kind="${kind}"]`)
 	expect(root.querySelector('[data-note="pick"]')).not.toBeNull()
 	expect(root.querySelector<HTMLButtonElement>('[data-action="apply"]')?.disabled).toBe(true)
-	await click('[data-action="clear"]')
+	await click('[data-action="reset"]')
 	expect(chips(root, "kind").every((chip) => chip[1] === "true")).toBe(true)
 })
 

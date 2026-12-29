@@ -221,7 +221,7 @@ const footer = (root: HTMLElement) =>
 		button.textContent?.trim(),
 	])
 
-test("the question is a filter: kinds, period and strategy, Merge picked, then Clear all and Merge", async () => {
+test("the question is a filter: kinds, period and strategy, Merge picked, then Reset and Merge", async () => {
 	const text = await oneCardBackup()
 	await withClipboard({ readText: async () => text }, async () => {
 		const sheet = await show(await populated())
@@ -241,7 +241,7 @@ test("the question is a filter: kinds, period and strategy, Merge picked, then C
 			["replace", "false", false],
 		])
 		expect(footer(sheet.root)).toEqual([
-			["clear", "quiet", "Clear all"],
+			["reset", "quiet", "Reset"],
 			["apply", null, "Merge 6 changes"],
 		])
 	})
@@ -263,7 +263,7 @@ test("picking Replace shows what Replace does and asks once more before writing"
 		])
 		expect(sheet.root.querySelector(".r-loss")?.textContent?.trim()).toBe("4 records here are deleted.")
 		expect(footer(sheet.root)).toEqual([
-			["clear", "quiet", "Clear all"],
+			["reset", "quiet", "Reset"],
 			["apply", "danger", "Replace 10 records…"],
 		])
 		await sheet.click("apply")
@@ -337,7 +337,7 @@ test("a cards-only copy offers only its kinds, and says so", async () => {
 	})
 })
 
-test("Clear all puts every kind, any date and Merge back", async () => {
+test("Reset puts every kind, any date and Merge back", async () => {
 	const text = await oneCardBackup()
 	await withClipboard({ readText: async () => text }, async () => {
 		const sheet = await show(await populated())
@@ -345,7 +345,7 @@ test("Clear all puts every kind, any date and Merge back", async () => {
 		await sheet.chip("kind", "purchases")
 		await sheet.chip("period", "1y")
 		await sheet.chip("strategy", "replace")
-		await sheet.click("clear")
+		await sheet.click("reset")
 		expect(chips(sheet.root, "kind").every((chip) => chip[1] === "true")).toBe(true)
 		expect(chips(sheet.root, "period").every((chip) => chip[1] === "false")).toBe(true)
 		expect(chips(sheet.root, "strategy")[0]?.[1]).toBe("true")
@@ -421,8 +421,8 @@ const tabs = (root: HTMLElement) =>
 
 /** Each kind's row in the preview: its kind, count, title, and whether it is open. */
 const kindRows = (root: HTMLElement) =>
-	[...root.querySelectorAll<HTMLElement>("[data-preview-kind]")].map((row) => [
-		row.getAttribute("data-preview-kind"),
+	[...root.querySelectorAll<HTMLElement>("[data-kind-row]")].map((row) => [
+		row.getAttribute("data-kind-row"),
 		row.querySelector(".count-badge")?.textContent?.trim(),
 		row.querySelector(".a-title")?.textContent?.trim(),
 		row.querySelector("button.a-hit")?.getAttribute("aria-expanded"),
@@ -450,7 +450,7 @@ test("with data here, the clipboard asks first: action tabs over every kind, eac
 			["owner", "3", "Owners", "false"],
 		])
 		// Compact: no line explaining the way under the switch, and no counts line under a kind.
-		expect(sheet.root.querySelector("[data-preview-kind] .a-sub")?.textContent?.trim()).toBe("")
+		expect(sheet.root.querySelector("[data-kind-row] .a-sub")?.textContent?.trim()).toBe("")
 		expect(sheet.action("apply")?.hasAttribute("data-variant")).toBe(false)
 		expect(sheet.restored).toEqual([])
 		expect(await repo.listPurchases("s1")).toEqual([])
@@ -462,7 +462,7 @@ test("a kind's row opens on its records, each marked with its action and why", a
 	await withClipboard({ readText: async () => text }, async () => {
 		const sheet = await show(await populated())
 		await sheet.click("paste-clipboard")
-		const row = sheet.root.querySelector<HTMLElement>('[data-preview-kind="card"]')
+		const row = sheet.root.querySelector<HTMLElement>('[data-kind-row="card"]')
 		const head = row?.querySelector<HTMLButtonElement>("button.a-hit")
 		head?.click()
 		await settle()

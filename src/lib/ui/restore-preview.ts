@@ -239,6 +239,20 @@ function labelOf(kind: RecordKind, record: RecordOf[RecordKind], names: Names): 
 	}
 }
 
+/**
+ * What a record is, in a line, as the preview names it (a purchase by date, amount and card):
+ * for a list of records outside a restore, the Delete panel's (DD-253).
+ */
+export function recordLabel(kind: RecordKind, record: RecordOf[RecordKind], cards: readonly Card[]): string {
+	const names: Names = {
+		cards: new Map(cards.map((card) => [card.id, card])),
+		groups: new Map(),
+		locations: new Map(),
+		owners: new Map(),
+	}
+	return labelOf(kind, record, names)
+}
+
 /** For a record on both sides, each differing field: what it becomes, or both sides when kept. */
 function diffsOf(change: MergeChange, names: Names, kept: boolean): string[] {
 	if (!change.here || !change.file) return []

@@ -10,7 +10,7 @@ import {
 	samplePurchase,
 	samplePurchaseList,
 } from "#lib/storage/contract"
-import { deleteCutoff, deleteRows, exportRows, periodScope } from "#lib/ui/data-panels"
+import { deleteCutoff, deleteRows, everythingRows, exportRows, periodScope } from "#lib/ui/data-panels"
 
 afterEach(() => resetLocale())
 
@@ -69,6 +69,13 @@ describe("deleteCutoff", () => {
 })
 
 describe("deleteRows", () => {
+	const data = {
+		cards: [sampleCard()],
+		purchases: [samplePurchase({ id: "a" }), samplePurchase({ id: "b", amount: 5_000 }), samplePurchase({ id: "c" })],
+		payments: [sampleCardPayment({ id: "y", amount: 20_000 })],
+		frozen: [],
+		lists: [],
+	}
 	const plan = {
 		purchaseIds: ["a", "b"],
 		paymentIds: [{ cardId: "k1", id: "y" }],
@@ -79,17 +86,57 @@ describe("deleteRows", () => {
 
 	test("Paid off only says the purchases are paid off and the payments are what paid them", () => {
 		setLocale("en")
-		expect(deleteRows(plan, new Set(["purchases", "payments", "lists"]), "paid", "2025-12-29")).toEqual([
-			{ key: "purchases", title: "Purchases", count: 2, sub: "Paid off, from before 29 Dec 2025" },
-			{ key: "payments", title: "Payments", count: 1, sub: "That paid them off, from before 29 Dec 2025" },
-			{ key: "lists", title: "Purchase lists", count: 0, sub: "Saved, from before 29 Dec 2025" },
+		const rows = deleteRows(plan, data, new Set(["purchases", "payments", "lists"]), "paid", "2025-12-29")
+		expect(rows.map((row) => [row.key, row.count, row.sub])).toEqual([
+			["purchases", 2, "Paid off, from before 29 Dec 2025"],
+			["payments", 1, "That paid them off, from before 29 Dec 2025"],
+			["lists", 0, "Saved, from before 29 Dec 2025"],
 		])
+	})
+
+	test("each row opens on the records that go, named as the restore preview names them", () => {
+		setLocale("en")
+		const [purchases] = deleteRows(plan, data, new Set(["purchases"]), "all", null)
+		expect(purchases?.items?.map((item) => [item.label, item.act, item.badge])).toEqual([
+			["05 Sep 2026 · ฿100.00 · KBank Visa", "delete", "Delete"],
+			["05 Sep 2026 · ฿50.00 · KBank Visa", "delete", "Delete"],
+		])
+		expect(purchases?.more).toBe(0)
+	})
+
+	test("a payment cut down rather than deleted is listed with its new amount", () => {
+		setLocale("en")
+		const cut = { ...plan, paymentIds: [], trimmed: [sampleCardPayment({ id: "y", amount: 5_000 })] }
+		const [, payments] = deleteRows(cut, data, new Set(["purchases"]), "paid", null)
+		expect(payments?.count).toBe(0)
+		expect(payments?.items?.map((item) => [item.act, item.diffs])).toEqual([["update", ["Amount: ฿200.00 → ฿50.00"]]])
 	})
 
 	test("Everything matching says planned payments stay; any date says so", () => {
 		setLocale("en")
-		expect(deleteRows(plan, new Set(["payments"]), "all", null)).toEqual([
-			{ key: "payments", title: "Payments", count: 1, sub: "Paid, at any date · planned ones stay" },
+		const rows = deleteRows(plan, data, new Set(["payments"]), "all", null)
+		expect(rows.map((row) => [row.key, row.count, row.sub])).toEqual([
+			["payments", 1, "Paid, at any date · planned ones stay"],
 		])
+	})
+})
+
+describe("everythingRows", () => {
+	test("counts and lists every card, purchase, payment and list", () => {
+		setLocale("en")
+		const rows = everythingRows({
+			cards: [sampleCard()],
+			purchases: [samplePurchase()],
+			payments: [],
+			frozen: [],
+			lists: [samplePurchaseList()],
+		})
+		expect(rows.map((row) => [row.key, row.count, row.items?.length])).toEqual([
+			["cards", 1, 1],
+			["purchases", 1, 1],
+			["payments", 0, 0],
+			["lists", 1, 1],
+		])
+		expect(rows[0]?.items?.[0]?.label).toBe("KBank Visa ·4821")
 	})
 })

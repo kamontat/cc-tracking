@@ -1,17 +1,40 @@
 import type { DataKind, DataScope } from "#lib/domain/data-scope"
 import type { PurgeKind, PurgePlan } from "#lib/domain/purge"
+import type { RecordOf } from "#lib/domain/record-key"
 import type { PlainDate } from "#lib/domain/types"
-import type { DeleteWay } from "#lib/storage/purge-run"
+import type { DeleteWay, PurgeData } from "#lib/storage/purge-run"
 import type { Backup } from "#lib/storage/transfer-backup"
 
 import { DATA_KINDS, monthsBefore, scopeOf } from "#lib/domain/data-scope"
 import { addDays, compareDates, displayDate } from "#lib/domain/date"
+import { formatAmount } from "#lib/domain/money"
 import { purgeCutoff } from "#lib/domain/purge"
 import { getLocale, t } from "#lib/i18n/index"
 import { backupScope } from "#lib/storage/transfer-backup"
+import { PREVIEW_ITEM_LIMIT, recordLabel } from "#lib/ui/restore-preview"
 
-/** One kind's row in a data panel's table (`KindRows`). */
-export type KindRow = { key: string; title: string; count: number; sub?: string }
+/** One record a kind's row opens on (`KindRows`). */
+export type KindItem = {
+	key: string
+	label: string
+	/** Colours the bar and badge: add, update, archive, delete, keep or same. */
+	act: string
+	badge: string
+	reason?: string
+	diffs?: readonly string[]
+	warning?: string
+}
+
+/** One kind's row in a data panel's table (`KindRows`): with `items`, it opens on them. */
+export type KindRow = {
+	key: string
+	title: string
+	count: number
+	sub?: string
+	items?: readonly KindItem[]
+	/** How many more there are than `items` shows. */
+	more?: number
+}
 
 /** Export's and Restore's period presets (DD-253); none picked is any date. */
 export type PeriodPreset = "" | "3m" | "1y" | "custom"
@@ -98,12 +121,35 @@ export function deleteCutoff(older: OlderThan, before: PlainDate, today: PlainDa
 	return purgeCutoff(older, today)
 }
 
+type Listed = Pick<KindRow, "items" | "more">
+
+/** Records as the rows a kind opens on, at most the preview's limit, each going. */
+function listed<K extends "card" | "purchase" | "payment" | "list">(
+	kind: K,
+	records: readonly RecordOf[K][],
+	cards: PurgeData["cards"],
+): Listed {
+	const shown = records.slice(0, PREVIEW_ITEM_LIMIT)
+	const badge = t("backup.action.delete")
+	return {
+		items: shown.map((record, index) => ({
+			key: `${index}:${(record as { id: string }).id}`,
+			label: recordLabel(kind, record, cards),
+			act: "delete",
+			badge,
+		})),
+		more: records.length - shown.length,
+	}
+}
+
 /**
- * Delete's table (DD-253): a row per ticked kind, what goes and why. `before` is the cutoff
- * shown, or `null` when it reaches every date.
+ * Delete's table (DD-253): a row per ticked kind, what goes and why, each opening on its
+ * records. `before` is the cutoff shown, or `null` when it reaches every date. A payment the
+ * plan cuts down rather than deletes is listed with its new amount.
  */
 export function deleteRows(
 	plan: PurgePlan,
+	data: PurgeData,
 	kinds: ReadonlySet<PurgeKind>,
 	way: DeleteWay,
 	before: PlainDate | null,
@@ -112,20 +158,84 @@ export function deleteRows(
 		before === null ? t("delete.when.any") : t("delete.when.before", { date: displayDate(before, getLocale()) })
 	const rows: KindRow[] = []
 	if (kinds.has("purchases") || (way === "paid" && kinds.has("payments"))) {
+		const ids = new Set(plan.purchaseIds)
+		const going = data.purchases.filter((purchase) => ids.has(purchase.id))
 		const sub = way === "paid" ? t("delete.row.paidPurchases", { when }) : t("delete.row.allPurchases", { when })
-		rows.push({ key: "purchases", title: t("data.row.purchases"), count: plan.purchaseIds.length, sub })
+		rows.push({
+			key: "purchases",
+			title: t("data.row.purchases"),
+			count: going.length,
+			sub,
+			...listed("purchase", going, data.cards),
+		})
 	}
 	if (kinds.has("payments") || (way === "paid" && kinds.has("purchases"))) {
+		const refs = new Set(plan.paymentIds.map((ref) => `${ref.cardId}|${ref.id}`))
+		const going = data.payments.filter((payment) => refs.has(`${payment.cardId}|${payment.id}`))
 		const sub = way === "paid" ? t("delete.row.paidPayments", { when }) : t("delete.row.allPayments", { when })
-		rows.push({ key: "payments", title: t("data.row.payments"), count: plan.paymentIds.length, sub })
+		const row: KindRow = {
+			key: "payments",
+			title: t("data.row.payments"),
+			count: going.length,
+			sub,
+			...listed("payment", going, data.cards),
+		}
+		// A payment that paid more than what goes stays, cut down to the rest.
+		const cut = plan.trimmed.map((payment) => {
+			const was = data.payments.find((p) => p.cardId === payment.cardId && p.id === payment.id)
+			return {
+				key: `cut:${payment.cardId}:${payment.id}`,
+				label: recordLabel("payment", was ?? payment, data.cards),
+				act: "update",
+				badge: t("backup.action.update"),
+				diffs: [
+					t("backup.diff.change", {
+						field: t("backup.field.amount"),
+						from: formatAmount(was?.amount ?? payment.amount),
+						to: formatAmount(payment.amount),
+					}),
+				],
+			}
+		})
+		if (cut.length > 0) row.items = [...(row.items ?? []), ...cut]
+		rows.push(row)
 	}
 	if (kinds.has("lists")) {
+		const ids = new Set(plan.listIds)
+		const going = data.lists.filter((list) => ids.has(list.id))
 		rows.push({
 			key: "lists",
 			title: t("data.row.lists"),
-			count: plan.listIds.length,
+			count: going.length,
 			sub: t("delete.row.lists", { when }),
+			...listed("list", going, data.cards),
 		})
 	}
 	return rows
+}
+
+/** Delete's table for everything: every card, purchase, payment and list, each opening on its records. */
+export function everythingRows(data: PurgeData): KindRow[] {
+	return [
+		{
+			key: "cards",
+			title: t("data.row.cards"),
+			count: data.cards.length,
+			sub: t("delete.everything.cards"),
+			...listed("card", data.cards, data.cards),
+		},
+		{
+			key: "purchases",
+			title: t("data.row.purchases"),
+			count: data.purchases.length,
+			...listed("purchase", data.purchases, data.cards),
+		},
+		{
+			key: "payments",
+			title: t("data.row.payments"),
+			count: data.payments.length,
+			...listed("payment", data.payments, data.cards),
+		},
+		{ key: "lists", title: t("data.row.lists"), count: data.lists.length, ...listed("list", data.lists, data.cards) },
+	]
 }

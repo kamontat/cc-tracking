@@ -59,7 +59,7 @@
 	 * ones) the copy goes in straight away. Otherwise the panel asks, as a filter sheet: *Kinds*
 	 * (each the copy holds, all ticked; a kind a partial copy lacks is off), *Period* (any date to
 	 * start) and *Strategy* (*Merge*, the newer side wins, or *Replace*, the copy wins), then what
-	 * that does (`RestorePreview`, recounted on each change), then *Clear all* and the way's
+	 * that does (`RestorePreview`, recounted on each change), then *Reset* and the way's
 	 * button. Replace asks a second time. The filter reaches both ways: a record out of it is not
 	 * touched. After any write the starting locations and owners are seeded and every card is
 	 * pointed at a stored location, then `onrestored` runs. The text box and the link field are
@@ -189,8 +189,8 @@
 		changed()
 	}
 
-	/** *Clear all*: every kind the copy holds, any date, Merge. */
-	const clear = () => {
+	/** *Reset*: every kind the copy holds, any date, Merge. */
+	const reset = () => {
 		kinds = [...DATA_KINDS]
 		preset = ""
 		from = ""
@@ -385,8 +385,8 @@
 				{tr("restore.keep")}
 			</button>
 		{:else}
-			<button type="button" data-variant="quiet" data-action="clear" disabled={busy} onclick={clear}>
-				{tr("tx.filter.clear")}
+			<button type="button" data-variant="quiet" data-action="reset" disabled={busy} onclick={reset}>
+				{tr("data.reset")}
 			</button>
 		{/if}
 		<button
