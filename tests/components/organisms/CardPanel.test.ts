@@ -10,6 +10,7 @@ import { setLocale } from "#lib/i18n/index"
 import { InMemoryRepository } from "#lib/storage/repository"
 import { seedLocations } from "#lib/storage/seed-locations"
 import { setDeveloperMode } from "#lib/ui/developer-mode.svelte"
+import { setExperiment } from "#lib/ui/experiments.svelte"
 import { RecordPanel } from "#lib/ui/record-panel.svelte"
 import { fakeHistory } from "../../lib/ui/fake-history"
 
@@ -420,6 +421,29 @@ test("the head follows a language switch", async () => {
 	expect(text($(".detail-panel__detail"))).not.toContain("Kept in")
 })
 
+describe("usage history, an experiment (DD-231)", () => {
+	const usage = () => $(".detail-panel__body .card-usage")
+
+	test("sits just above the statements, titled, marked as the usage experiment", async () => {
+		const repo = await stocked()
+		await repo.savePurchase(purchase)
+		await show(repo)
+		const section = usage()
+		expect(section?.getAttribute("data-experiment")).toBe("usage")
+		expect(text(section?.querySelector("h2"))).toBe("Usage history")
+		expect(section?.nextElementSibling?.classList.contains("card-statements")).toBe(true)
+		expect(section?.querySelectorAll(".chart > li")).toHaveLength(12)
+		expect(text(section?.querySelector(".stats"))).toContain("฿350.00")
+	})
+
+	test("is not drawn while the experiment is off", async () => {
+		setExperiment("usage", false)
+		await show(await stocked())
+		expect($(".detail-panel__body .card-statements")).not.toBeNull()
+		expect(usage()).toBeNull()
+	})
+})
+
 describe("the annual fee (DD-237)", () => {
 	const feeSection = () => $(".detail-panel__body .card-fee")
 
@@ -438,7 +462,7 @@ describe("the annual fee (DD-237)", () => {
 		const section = feeSection()
 		expect(text(section?.querySelector("h2"))).toBe("Annual fee")
 		expect(section?.previousElementSibling?.classList.contains("card-actions")).toBe(true)
-		expect(section?.nextElementSibling?.classList.contains("card-statements")).toBe(true)
+		expect(section?.nextElementSibling?.classList.contains("card-usage")).toBe(true)
 		expect(section?.querySelector("[data-fee-state]")?.getAttribute("data-fee-state")).toBe("fixed")
 	})
 

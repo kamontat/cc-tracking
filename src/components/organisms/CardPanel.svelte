@@ -14,6 +14,7 @@
 	import FeeSummary from "#components/molecules/FeeSummary.svelte"
 	import MoreMenu from "#components/molecules/MoreMenu.svelte"
 	import SidePanel from "#components/molecules/SidePanel.svelte"
+	import UsageChart from "#components/molecules/UsageChart.svelte"
 	import CardForm from "#components/organisms/CardForm.svelte"
 	import CardHero from "#components/organisms/CardHero.svelte"
 	import CardStatements from "#components/organisms/CardStatements.svelte"
@@ -29,10 +30,12 @@
 	import { payFigures } from "#lib/domain/pay"
 	import { creditShift, isLocked } from "#lib/domain/saved-list"
 	import { openPeriod, recentPeriods } from "#lib/domain/statement"
+	import { cardUsage } from "#lib/domain/usage"
 	import { MessageError } from "#lib/i18n/error"
 	import { nameOfLocation } from "#lib/i18n/format"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { cardName, cardTitle, groupColor } from "#lib/ui/card-label"
+	import { experiments } from "#lib/ui/experiments.svelte"
 	import { listPanelAddress, newListAddress } from "#lib/ui/list-address"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
@@ -47,8 +50,9 @@
 	 * while it can go, asking twice). The body is the hero, the comment, the over-room note, *Use on
 	 * a list* (or why the card takes no purchases), *Add purchase* (Developer mode only, DD-234) and
 	 * *Make a payment*, then the annual fee and how far its waiver has come (DD-237, a card with a
-	 * fee only), then the
-	 * statements, newest first, with *Show older statements*.
+	 * fee only), then *Usage history* (the *Usage history* experiment, DD-231: what the card spent
+	 * on each of its last 12 statements), then the statements, newest first, with *Show older
+	 * statements*.
 	 *
 	 * Each form takes the panel's place, with ‹ (and *Cancel*) back to the card, by the panel's
 	 * form name: `edit` the card form, `pay` the payment form (on `arg` satang, else the next bill),
@@ -169,6 +173,8 @@
 	const purchases = $derived(card && data ? data.purchases.filter((entry) => entry.cardId === card?.id) : [])
 	const ledger = $derived(card && data ? data.ledgers.get(card.id) : undefined)
 	const next = $derived(ledger ? nextBill(ledger, now) : null)
+	/** What the card spent on each of its last 12 statements, for *Usage history*. */
+	const usage = $derived(card ? cardUsage(card, ledger, now) : null)
 	/** The card's annual fee this fee year, from every stored purchase; null without a fee. */
 	const fee = $derived(card && data ? feeProgress(card, data.purchases, now) : null)
 
@@ -655,6 +661,13 @@
 				<FeeSummary progress={fee} today={now} onlog={() => void logFee()} {busy} />
 			</section>
 		{/if}
+		{#if usage && experiments.on("usage")}
+			<!-- data-experiment lets app.css hide it the moment the switch goes off, like a tab. -->
+			<section class="card-usage" data-experiment="usage">
+				<h2>{tr("card.usage")}</h2>
+				<UsageChart {usage} tone={groupColor(current, money.groups) ?? undefined} />
+			</section>
+		{/if}
 		<section class="card-statements">
 			<h2>{tr("card.statements")}</h2>
 			<CardStatements
@@ -685,9 +698,10 @@
 {/snippet}
 
 <style>
-	/* The annual fee's section, laid out and titled like the statements under it (app.css's
+	/* The annual fee's and usage history's sections, laid out and titled like the statements under it (app.css's
 	   `.card-statements`). */
-	.card-fee {
+	.card-fee,
+	.card-usage {
 		display: flex;
 		flex-direction: column;
 		gap: var(--cc-space-2);
@@ -695,7 +709,8 @@
 		margin-block-start: var(--cc-space-2);
 	}
 
-	.card-fee h2 {
+	.card-fee h2,
+	.card-usage h2 {
 		margin: 0;
 		font-size: var(--cc-text-md);
 		font-weight: 700;
