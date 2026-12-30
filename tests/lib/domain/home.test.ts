@@ -3,6 +3,7 @@ import type { Card, CardPayment, LimitGroup, LocationRecord, Purchase, PurchaseL
 import { describe, expect, test } from "vitest"
 
 import {
+	exportAge,
 	isReady,
 	needsYou,
 	overRoom,
@@ -445,5 +446,42 @@ describe("needsYou: annual fees (DD-237)", () => {
 		expect(items.map((i) => i.kind)).toEqual(["draft", "fee", "fee", "fee"])
 		// A's year ends 31 Dec, 61 days off; Z's ended 30 Sep and bills now.
 		expect(feeIds(items)).toEqual(["Z", "B", "C"])
+	})
+})
+
+describe("exportAge and needsYou: export reminders (DD-258)", () => {
+	test("under 7 days needs nothing; 7, 14 and 30 days or more each step up", () => {
+		expect(exportAge("2026-10-25", TODAY)).toBeNull()
+		expect(exportAge("2026-10-24", TODAY)).toEqual({ days: 7, step: 7 })
+		expect(exportAge("2026-10-18", TODAY)).toEqual({ days: 13, step: 7 })
+		expect(exportAge("2026-10-17", TODAY)).toEqual({ days: 14, step: 14 })
+		expect(exportAge("2026-10-02", TODAY)).toEqual({ days: 29, step: 14 })
+		expect(exportAge("2026-10-01", TODAY)).toEqual({ days: 30, step: 30 })
+		expect(exportAge("2026-01-01", TODAY)).toEqual({ days: 303, step: 30 })
+	})
+
+	test("never exported counts as the longest step", () => {
+		expect(exportAge(null, TODAY)).toEqual({ days: null, step: 30 })
+	})
+
+	test("an old export needs you, last, after the annual fees", () => {
+		const fee = mk("F", {
+			annualFee: { amount: 1_000_00, month: 12, waive: { rules: [{ goal: "times", target: 1 }], match: "all" } },
+		})
+		const items = needsYou({ ...data([fee]), purchases: [] }, TODAY, [], "2026-10-17")
+		expect(items.map((i) => i.kind)).toEqual(["fee", "backup"])
+		expect(items.at(-1)).toEqual({ kind: "backup", lastExport: "2026-10-17", days: 14, step: 14 })
+	})
+
+	test("a recent export, no card stored, or no export date given needs nothing", () => {
+		expect(needsYou(data([mk("A")]), TODAY, [], "2026-10-30")).toEqual([])
+		expect(needsYou(data([]), TODAY, [], null)).toEqual([])
+		expect(needsYou(data([mk("A")]), TODAY)).toEqual([])
+	})
+
+	test("cards never exported need you", () => {
+		expect(needsYou(data([mk("A")]), TODAY, [], null)).toEqual([
+			{ kind: "backup", lastExport: null, days: null, step: 30 },
+		])
 	})
 })

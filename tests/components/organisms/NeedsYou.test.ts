@@ -100,6 +100,7 @@ const show = async (initial: Shown = {}) => {
 		lists: [] as PurchaseList[],
 		cards: [] as string[],
 		paid: [] as [string, number][],
+		exports: 0,
 	}
 	const props: Record<string, unknown> = {
 		onmarkpaid: (p: CardPayment) => calls.marked.push(p),
@@ -107,6 +108,9 @@ const show = async (initial: Shown = {}) => {
 		onopenlist: (l: PurchaseList) => calls.lists.push(l),
 		onopencard: (id: string) => calls.cards.push(id),
 		onpay: (c: Card, amount: number) => calls.paid.push([c.id, amount]),
+		onopenexport: () => {
+			calls.exports++
+		},
 	}
 	for (const key of ["items", "cards", "groups", "today", "current"])
 		Object.defineProperty(props, key, { get: () => values.get(key) })
@@ -606,4 +610,45 @@ test("a fee row is in the heading's count, in Thai too", async () => {
 	expect(root.querySelectorAll("[data-row]")).toHaveLength(4)
 	expect(text(root, '[data-row="fee:SCB/K"] .a-title')).toContain("เหลือ 30 วัน")
 	expect(text(root, '[data-row="fee:SCB/K"] .a-sub')).toContain("ใช้ไป 3 จาก 12 ครั้ง")
+})
+
+const backup = (days: number | null, step: 7 | 14 | 30, lastExport: string | null = "2026-10-17"): NeedsItem => ({
+	kind: "backup",
+	lastExport,
+	days,
+	step,
+})
+
+test("an export 7, 14 or 30 days old says how long, with the day of the last copy (DD-258)", async () => {
+	const { root, set } = await show({ items: [backup(9, 7, "2026-10-22")] })
+	const row = '[data-row="backup"]'
+	expect(text(root, `${row} .a-title`)).toBe("No copy exported for over a week")
+	expect(text(root, `${row} .a-sub`)).toBe("Last copy 22 Oct 2026. Export one in Settings")
+	expect(text(root, `${row} .a-hit .amount`)).toBe("9 days")
+	expect(root.querySelector(`${row} .a-ic`)?.getAttribute("data-kind")).toBe("backup")
+	await set({ items: [backup(14, 14)] })
+	expect(text(root, `${row} .a-title`)).toBe("No copy exported for over 2 weeks")
+	await set({ items: [backup(45, 30)] })
+	expect(text(root, `${row} .a-title`)).toBe("No copy exported for over a month")
+	setLocale("th")
+	await settle()
+	expect(text(root, `${row} .a-title`)).toBe("ไม่ได้ส่งออกสำเนามากว่าหนึ่งเดือน")
+	expect(text(root, `${row} .a-hit .amount`)).toBe("45 วัน")
+})
+
+test("never exported says so", async () => {
+	const { root } = await show({ items: [backup(null, 30, null)] })
+	expect(text(root, '[data-row="backup"] .a-title')).toBe("No copy exported yet")
+	expect(text(root, '[data-row="backup"] .a-sub')).toBe(
+		"Your data lives only in this browser. Export a copy in Settings",
+	)
+	expect(text(root, '[data-row="backup"] .a-hit .amount')).toBe("Never")
+})
+
+test("the export row opens Settings' Export a copy", async () => {
+	const { root, calls } = await show({ items: [backup(14, 14)] })
+	const head = root.querySelector('[data-row="backup"] .a-hit')
+	expect(head?.getAttribute("data-opens")).toBe("panel")
+	await click(head)
+	expect(calls.exports).toBe(1)
 })

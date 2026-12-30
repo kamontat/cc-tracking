@@ -133,17 +133,38 @@ export type NeedsItem =
 	 * not waived, still to log (DD-243).
 	 */
 	| { kind: "fee"; card: Card; progress: FeeProgress }
+	/** No full copy saved for 7, 14 or 30 days or more, or never (DD-258). */
+	| ({ kind: "backup"; lastExport: PlainDate | null } & ExportAge)
+
+/** The reminder steps, in days since the last full copy (DD-258). */
+export const EXPORT_STEPS = [7, 14, 30] as const
+
+export type ExportStep = (typeof EXPORT_STEPS)[number]
+
+/** How old the last full copy is: its days (null for never) and the step it has reached. */
+export type ExportAge = { days: number | null; step: ExportStep }
+
+/** The step the last full copy on `last` has reached by `today`; null under 7 days. Never counts as the last step. */
+export function exportAge(last: PlainDate | null, today: PlainDate): ExportAge | null {
+	if (last === null) return { days: null, step: 30 }
+	const days = daysBetween(last, today)
+	let step: ExportStep | null = null
+	for (const at of EXPORT_STEPS) if (days >= at) step = at
+	return step === null ? null : { days, step }
+}
 
 const byDateThenId = (a: PurchaseList, b: PurchaseList): number => compareDates(a.date, b.date) || byId(a, b)
 
 /**
  * Home's _Needs you_ items. `data.purchases` (the stored purchases) counts towards each card's
- * fee waiver; without them no purchase counts.
+ * fee waiver; without them no purchase counts. `lastExport` is the day of the last full copy (null
+ * for never, DD-258); left out, no export reminder is worked out.
  */
 export function needsYou(
 	data: RoomData & { purchases?: readonly Purchase[] },
 	today: PlainDate,
 	planned: CardPayment[] = [],
+	lastExport?: PlainDate | null,
 ): NeedsItem[] {
 	const ofStatus = (status: PurchaseList["status"]) => data.lists.filter((l) => l.status === status).sort(byDateThenId)
 
@@ -186,8 +207,12 @@ export function needsYou(
 	}
 	fees.sort((a, b) => compareDates(a.progress.year.to, b.progress.year.to) || byId(a.card, b.card))
 
+	// With no card stored there is nothing to lose yet.
+	const age = lastExport === undefined || data.cards.length === 0 ? null : exportAge(lastExport, today)
+	const backup: NeedsItem[] = age ? [{ kind: "backup", lastExport: lastExport ?? null, ...age }] : []
+
 	// Money at risk first (DD-62): overdue bills, late plans, waiting lists, plans in the next
-	// three days, drafts, then annual fees still to waive (DD-237).
+	// three days, drafts, annual fees still to waive (DD-237), then an old export (DD-258).
 	return [
 		...overdue,
 		...late.map(plannedItem),
@@ -195,5 +220,6 @@ export function needsYou(
 		...soon.map(plannedItem),
 		...ofStatus("draft").map((list): NeedsItem => ({ kind: "draft", list, total: listTotal(list) })),
 		...fees,
+		...backup,
 	]
 }
