@@ -4,6 +4,60 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2026-12-30: Trends becomes a dashboard
+
+### BREAKING CHANGES
+
+- _Filter_ on _Trends_ no longer has _Range_ or _Shows_. Pick the range with the _3M_, _6M_,
+  _12M_ and _All_ buttons above the figures; purchases and payments always show together. A saved
+  link that hid one of them now shows both.
+
+### Features
+
+- _Trends_ is now a dashboard. On top are the key figures: _Spent · Dec_ and _Paid · Dec_ next
+  to the average of the earlier months (▲ _25% above average_), _Owed now_ with how far it moved
+  since the range began, what you spent over the range, and a _Paid off_ gauge. Each figure has a
+  small trend line under it.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![The Trends dashboard: key figures on top, then Cash flow, Balance and Cards](docs/changelog/2026-12-30/trends-dashboard-en.png)
+
+  </details>
+
+- Under the figures, four tabs: _Overview_, _Spending_, _Payments_ and _Cards_. Their panels sit
+  in groups (_Cash flow_, _Balance_, _Cards_, _Patterns_) that fold away from their heading.
+- New panels: _Spend by limit group_ as a ring in each group's colour, _Owed by card_ as a bar
+  per card, a cards table with each card's spending, its month-by-month line, the share paid off
+  and what it owes, and _Spend by weekday_ and _Spend by day of month_ under _Patterns_. A card in
+  _Owed by card_ or the table opens its panel.
+- _Purchases by month_ (on _Spending_) and _Payments by month_ (on _Payments_) draw a dashed
+  line at the average.
+
+### Improvements
+
+- Each panel is a short title over the chart that fits its data: bars per month, a line for what
+  is owed, a ring for shares, a gauge for the share paid off. A month still opens beside the
+  charts.
+
+### Decisions
+
+- Panels carry no sentences explaining themselves: the figures on top give the answer at a
+  glance, and the tabs and groups hold the detail. Panels that each spelled out the question they
+  answered were turned down.
+
+### Technical
+
+- DD-232 rewritten. `#lib/domain/trends` adds `trendsPace`, `trendsByGroup`, `trendsCardRows`,
+  `trendsOwedByCard`, `trendsWeekdays` and `trendsMonthDays`; `TrendsMonth.lines` holds every
+  matched card, and `TrendsTotals` gains `owedStart` and `paidShare`. `TrendsView` loses `shows`.
+- The address gains `tab` (`overview`, `spending`, `payments`, `cards`); `f.shows` is no longer
+  written and is ignored when read (ENDPOINTS.md).
+- New atoms `Sparkline` and `GaugeTile`; new molecules `StatTile`, `DashGroup`, `DonutChart`,
+  `BarList`, `CategoryBars` and `TrendsCardsTable`; the shared `.dash-panel` frame in app.css and
+  `--cc-dash-*` tokens. `trendsGlance` gives way to `trendsStats` and `trendsPaidOff`.
+
 ## 2026-12-29: Pick what to export, restore or delete, limit tiles with a pattern per group, an Unknown place, usage history, and experiments on
 
 ### BREAKING CHANGES

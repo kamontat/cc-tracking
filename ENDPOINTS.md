@@ -140,27 +140,30 @@ _Remove from list_, _Done_ and Close step back over its entry.
 
 ### `/transactions/trends`
 
-_Trends_ (DD-232), an experiment (DD-231): purchases, payments and what the cards owed, month by
-month, under the glance, as two charts. Cards' search and _Filter_, with no sort and no group. A
-month opens in the detail panel, as a day does on `/owed`. While its switch (`trends`) is off, the tab is
-hidden and the page says so, linking to `/settings`.
+_Trends_ (DD-232), an experiment (DD-231): a dashboard of purchases, payments and what the cards
+owed, month by month: the key figures on top, then tabs of grouped panels. Cards' search and
+_Filter_, with no sort and no group, and the range as buttons beside them. A month opens in the detail
+panel, as a day does on `/owed`. While its switch (`trends`) is off, the tab is hidden and the page
+says so, linking to `/settings`.
 
-| Key           | Values                            | Default               | Notes                                                                                                                     |
-| ------------- | --------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `q`           | text                              | empty                 | Search: the card's id, name, last 4 or comment, as on `/cards`.                                                           |
-| `f.locations` | stored location id, _repeated_    | any                   | Only cards kept there. An id with no stored location is dropped.                                                          |
-| `f.owners`    | stored owner id, _repeated_       | any                   | Only cards held by them, as on `/owed`.                                                                                   |
-| `f.range`     | `3`, `6`, `12`, `all`             | `12`                  | How many months, this one last; `all` runs from the first month with a purchase or a paid payment.                        |
-| `f.shows`     | `purchase`, `payment`, _repeated_ | `purchase`, `payment` | What the glance and the bars show. Written only when one is left out. None reads as the default.                          |
-| `period`      | `YYYY-MM`                         | none                  | Opens the month's panel (its cards, _Open in Ledger_). An invalid value opens nothing, and the key goes.                  |
-| `card`        | card id                           | none                  | Opens the card's panel (a card in a month's panel). Wins over `period`. An invalid id or a card not stored opens nothing. |
+| Key           | Values                                      | Default    | Notes                                                                                                                                                        |
+| ------------- | ------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `q`           | text                                        | empty      | Search: the card's id, name, last 4 or comment, as on `/cards`.                                                                                              |
+| `f.locations` | stored location id, _repeated_              | any        | Only cards kept there. An id with no stored location is dropped.                                                                                             |
+| `f.owners`    | stored owner id, _repeated_                 | any        | Only cards held by them, as on `/owed`.                                                                                                                      |
+| `f.range`     | `3`, `6`, `12`, `all`                       | `12`       | How many months, this one last; `all` runs from the first month with a purchase or a paid payment.                                                           |
+| `tab`         | `overview`, `spending`, `payments`, `cards` | `overview` | Which tab of panels shows. Anything else reads as the overview.                                                                                              |
+| `period`      | `YYYY-MM`                                   | none       | Opens the month's panel (its cards, _Open in Ledger_). An invalid value opens nothing, and the key goes.                                                     |
+| `card`        | card id                                     | none       | Opens the card's panel (a card in a month's panel, _Owed by card_ or the cards table). Wins over `period`. An invalid id or a card not stored opens nothing. |
 
-A search or filter change rewrites the address (`replaceState`), keys at their default left out,
-keeping the open `period` or `card`. A month in either chart opens the panel the way a day does on
-`/owed`: pushing `period` from nothing, rewriting it when a panel is open; pressing the open month
-again, or ×, closes it. A card in the panel pushes `?card=<id>` in place of `period`, so Back
-returns to the month. _Open in Ledger_ goes to `/transactions?f.range=custom&f.from=<start>&f.to=<end>`.
-Example: `/transactions/trends?f.range=6&f.owners=KC&period=2026-11`.
+The earlier `f.shows` (purchases, payments) is no longer written, and is ignored when read: the
+dashboard always shows both. A search, filter, range or tab change rewrites the address
+(`replaceState`), keys at their default left out, keeping the open `period` or `card`. A month in a
+month chart opens the panel the way a day does on `/owed`: pushing `period` from nothing, rewriting it
+when a panel is open; pressing the open month again, or ×, closes it. A card in the panel pushes
+`?card=<id>` in place of `period`, so Back returns to the month. _Open in Ledger_ goes to
+`/transactions?f.range=custom&f.from=<start>&f.to=<end>`.
+Example: `/transactions/trends?f.range=6&f.owners=KC&tab=spending&period=2026-11`.
 
 ## Cards
 

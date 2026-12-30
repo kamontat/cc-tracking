@@ -16,7 +16,7 @@ import {
 	type TxGroup,
 	type TxSort,
 } from "#lib/domain/transactions"
-import { DEFAULT_TRENDS_VIEW, TRENDS_KINDS, TRENDS_RANGES, type TrendsView } from "#lib/domain/trends"
+import { DEFAULT_TRENDS_VIEW, TRENDS_RANGES, type TrendsView } from "#lib/domain/trends"
 import { readCardFilter, writeCardFilter } from "#lib/ui/cards-query"
 
 /** Transactions' tabs (RD-22): the ledger, the purchase lists, and the experiment Trends (DD-232). */
@@ -132,8 +132,19 @@ export function writeListsView(view: ListsView): string {
 	return query(p)
 }
 
+/** The _Trends_ dashboard's tabs (DD-232): the overview first, the default. */
+export const TRENDS_TABS = ["overview", "spending", "payments", "cards"] as const
+
+export type TrendsTab = (typeof TRENDS_TABS)[number]
+
+/** The dashboard's tab from `?tab=`; anything else reads as the overview. */
+export function readTrendsTab(search: string): TrendsTab {
+	const tab = new URLSearchParams(search).get("tab")
+	return TRENDS_TABS.find((t) => t === tab) ?? "overview"
+}
+
 /**
- * The _Trends_ tab (DD-232) from `/transactions/trends?q=&f.locations=&f.owners=&f.range=&f.shows=`;
+ * The _Trends_ tab (DD-232) from `/transactions/trends?q=&f.locations=&f.owners=&f.range=`;
  * unknown values read as the defaults (`DEFAULT_TRENDS_VIEW`), an `f.locations` is kept only when it
  * is one of `locationIds`, an `f.owners` one of `ownerIds`. The open month is the panel's (`?period=`).
  */
@@ -143,20 +154,18 @@ export function readTrendsView(
 	ownerIds?: readonly string[],
 ): TrendsView {
 	const p = new URLSearchParams(search)
-	const shows = TRENDS_KINDS.filter((kind) => p.getAll("f.shows").includes(kind))
 	return {
 		...readCardFilter(p, locationIds, ownerIds),
 		range: TRENDS_RANGES.find((r) => String(r) === p.get("f.range")) ?? DEFAULT_TRENDS_VIEW.range,
-		shows: shows.length > 0 ? shows : [...DEFAULT_TRENDS_VIEW.shows],
 	}
 }
 
-/** `""` for the defaults, else `?` and the keys that differ, the `f.` keys repeated. */
-export function writeTrendsView(view: TrendsView): string {
+/** `""` for the defaults, else `?` and the keys that differ, the `f.` keys repeated, then the tab. */
+export function writeTrendsView(view: TrendsView, tab: TrendsTab = "overview"): string {
 	const p = new URLSearchParams()
 	writeCardFilter(p, view)
 	if (view.range !== DEFAULT_TRENDS_VIEW.range) p.set("f.range", String(view.range))
-	if (view.shows.length < TRENDS_KINDS.length) for (const kind of view.shows) p.append("f.shows", kind)
+	if (tab !== "overview") p.set("tab", tab)
 	return query(p)
 }
 
