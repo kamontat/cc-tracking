@@ -7,8 +7,14 @@ import {
 	TRENDS_KINDS,
 	TRENDS_RANGES,
 	type TrendsView,
+	trendsByGroup,
+	trendsCardRows,
+	trendsMonthDays,
 	trendsMonths,
+	trendsOwedByCard,
+	trendsPace,
 	trendsTotals,
+	trendsWeekdays,
 } from "#lib/domain/trends"
 
 const TODAY = "2026-12-12"
@@ -129,6 +135,72 @@ describe("trendsMonths", () => {
 	})
 })
 
+describe("the dashboard's figures", () => {
+	const cards = [mk("1"), mk("2", { limitGroupId: "g2", location: "bangkok" })]
+	const input = {
+		cards,
+		groups,
+		purchases: [
+			buy("a", "1", "2026-10-05", 10_000),
+			buy("b", "1", "2026-11-20", 5_000),
+			buy("c", "2", "2026-11-02", 3_000),
+			buy("d", "2", "2026-12-01", 2_000),
+			buy("e", "1", "2025-01-10", 1_000),
+			buy("f", "1", "2026-12-20", 9_999),
+		],
+		payments: [paid("p1", "1", "2026-11-14", 8_000), paid("p2", "2", "2026-12-10", 3_000)],
+	}
+	const months = trendsMonths(input, view({ range: 3 }), TODAY)
+
+	test("keeps every matched card's line in a month, moved or not", () => {
+		expect(months[0]?.lines.map((l) => [l.card.id, l.owed])).toEqual([
+			["1", 11_000],
+			["2", 0],
+		])
+		expect(months[0]?.cards.map((l) => l.card.id)).toEqual(["1"])
+	})
+
+	test("the pace: this month beside the average of the months before it", () => {
+		expect(trendsPace(months)).toEqual({ current: months[2], purchases: 9_000, payments: 4_000 })
+		expect(trendsPace(months.slice(-1))).toEqual({ current: months[2], purchases: null, payments: null })
+		expect(trendsPace([])).toEqual({ current: null, purchases: null, payments: null })
+	})
+
+	test("the totals carry what was owed before the range and the share paid off", () => {
+		expect(trendsTotals(months)).toMatchObject({ owedStart: 1_000, owed: 10_000, paidShare: 11_000 / 20_000 })
+		expect(trendsTotals(trendsMonths({ ...input, purchases: [] }, view({ range: 1 }), TODAY)).paidShare).toBeNull()
+	})
+
+	test("purchases by limit group, largest first, with each one's share", () => {
+		expect(trendsByGroup(months, groups).map((g) => [g.group.id, g.amount, g.share])).toEqual([
+			["g1", 15_000, 0.75],
+			["g2", 5_000, 0.25],
+		])
+	})
+
+	test("a row per card that moved or owes: its purchases, payments, what it owes and a month-by-month series", () => {
+		expect(trendsCardRows(months).map((r) => [r.card.id, r.purchases, r.payments, r.owed, r.series])).toEqual([
+			["1", 15_000, 8_000, 8_000, [10_000, 5_000, 0]],
+			["2", 5_000, 3_000, 2_000, [0, 3_000, 2_000]],
+		])
+	})
+
+	test("what each card owes now, largest first, leaving out none owed and credit", () => {
+		expect(trendsOwedByCard(months).map((l) => [l.card.id, l.owed])).toEqual([
+			["1", 8_000],
+			["2", 2_000],
+		])
+	})
+
+	test("purchases by weekday, Monday first, and by day of the month, over the range up to today", () => {
+		expect(trendsWeekdays(input, view({ range: 3 }), TODAY)).toEqual([13_000, 2_000, 0, 0, 5_000, 0, 0])
+		const days = trendsMonthDays(input, view({ range: 3 }), TODAY)
+		expect(days).toHaveLength(31)
+		expect([days[0], days[1], days[4], days[19]]).toEqual([2_000, 3_000, 10_000, 5_000])
+		expect(days.reduce((a, b) => a + b, 0)).toBe(20_000)
+	})
+})
+
 describe("trendsTotals", () => {
 	test("adds the months up: purchases, payments, the net change, and what is owed now", () => {
 		const months = trendsMonths(
@@ -148,6 +220,8 @@ describe("trendsTotals", () => {
 			paymentCount: 1,
 			net: 5_000,
 			owed: 5_000,
+			owedStart: 0,
+			paidShare: 4_000 / 9_000,
 			from: "2026-10-01",
 			to: TODAY,
 		})
@@ -157,5 +231,5 @@ describe("trendsTotals", () => {
 test("ranges and kinds", () => {
 	expect(TRENDS_RANGES).toEqual([3, 6, 12, "all"])
 	expect(TRENDS_KINDS).toEqual(["purchase", "payment"])
-	expect(DEFAULT_TRENDS_VIEW).toEqual({ q: "", locations: [], owners: [], range: 12, shows: ["purchase", "payment"] })
+	expect(DEFAULT_TRENDS_VIEW).toEqual({ q: "", locations: [], owners: [], range: 12 })
 })

@@ -521,6 +521,33 @@ a:any-link:hover {
    first or below the last. Every row list takes it, and so do Settings' panels (`.set`); Display
    and About (`DisplaySettings`, `About`) draw their own rules, since an island or slot sits
    between the panel and them. */
+/* A panel of the Trends dashboard (DD-232): one chart or table under a short title, the same
+   frame for every kind, as a dashboard's panel. `.dash-empty` is what one says with nothing to draw. */
+.dash-panel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cc-space-3);
+	min-inline-size: 0;
+	padding: var(--cc-space-3);
+	background: var(--cc-surface);
+	border: var(--cc-border-width) solid var(--cc-border);
+	border-radius: var(--cc-radius-sm);
+}
+
+.page .dash-panel__title {
+	margin: 0;
+	font-size: var(--cc-text-sm);
+	font-weight: 650;
+}
+
+.dash-empty {
+	margin: auto 0;
+	padding: var(--cc-space-4) 0;
+	font-size: var(--cc-text-sm);
+	color: var(--cc-text-muted);
+	text-align: center;
+}
+
 .row-panel,
 .set {
 	padding: 0 var(--cc-space-4);

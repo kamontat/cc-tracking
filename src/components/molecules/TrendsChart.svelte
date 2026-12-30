@@ -10,10 +10,11 @@
 	import { chartScale } from "#lib/ui/trends-words"
 
 	/**
-	 * One of the _Trends_ tab's two charts (DD-232), in a panel under its title. `flow`: a pair of
-	 * bars a month, purchases (orange) and payments (blue), each only while _Shows_ has it, with a
-	 * legend. `owed`: one line through what the cards owed at each month's end, its last point
-	 * marked and labelled. Both share one value axis from zero (below it for credit), its round
+	 * One of the _Trends_ dashboard's month charts (DD-232), in a panel under its title. `flow`: a
+	 * pair of bars a month, purchases (orange) and payments (blue), with a legend; with `shows`
+	 * holding one of them, that one alone under its own title, and a dashed rule at `average` when
+	 * given. `owed`: one line through what the cards owed at each month's end over a faint area, its
+	 * last point marked and labelled. Both share one value axis from zero (below it for credit), its round
 	 * steps as faint rules labelled at the start, and the months along the foot (the year under the
 	 * first and each January). Each month is one button over the whole height, named in words with
 	 * every figure, so the chart reads without the picture; pressing it opens the month
@@ -24,6 +25,8 @@
 		months: TrendsMonth[]
 		/** What the flow chart draws. */
 		shows?: readonly TrendsKind[]
+		/** A dashed rule across the flow chart at this amount (satang), labelled. */
+		average?: number | null
 		/** The open month's period, shaded. */
 		current?: string | null
 		onpick: (period: string) => void
@@ -31,7 +34,15 @@
 		testid?: string | undefined
 	}
 
-	const { kind, months, shows = ["purchase", "payment"], current = null, onpick, testid }: Props = $props()
+	const {
+		kind,
+		months,
+		shows = ["purchase", "payment"],
+		average = null,
+		current = null,
+		onpick,
+		testid,
+	}: Props = $props()
 
 	let lang = $state(getLocale())
 	const tr = (key: MessageKey, params?: Params) => {
@@ -57,7 +68,19 @@
 
 	/** The line through each month's centre, in a box `months.length` wide and 100 high. */
 	const points = $derived(months.map((m, i) => `${i + 0.5},${100 - at(m.owed)}`).join(" "))
+	/** The area under the line, down to the zero rule. */
+	const area = $derived.by(() => {
+		const base = Math.round((100 - zero) * 100) / 100
+		return `0.5,${base} ${points} ${months.length - 0.5},${base}`
+	})
 	const last = $derived(months.at(-1))
+	const both = $derived(buys && pays)
+	const title = $derived.by(() => {
+		void lang
+		if (kind === "owed") return t("trends.owedChart.title")
+		if (both) return t("trends.flow.title")
+		return t(buys ? "trends.chart.purchases" : "trends.chart.payments")
+	})
 
 	/**
 	 * Every label when they fit, else every second, third…, always the last. `thin` marks the ones
@@ -94,20 +117,14 @@
 	)
 </script>
 
-<section class="trend" data-kind={kind} data-testid={testid}>
+<section class="dash-panel trend" data-kind={kind} data-testid={testid}>
 	<div class="trend__head">
-		<h2 class="trend__title">{tr(kind === "flow" ? "trends.flow.title" : "trends.owedChart.title")}</h2>
-		{#if kind === "flow"}
+		<h2 class="dash-panel__title">{title}</h2>
+		{#if both}
 			<ul class="trend__legend">
-				{#if buys}
-					<li data-series="purchase">{tr("trends.kind.purchase")}</li>
-				{/if}
-				{#if pays}
-					<li data-series="payment">{tr("trends.kind.payment")}</li>
-				{/if}
+				<li data-series="purchase">{tr("trends.kind.purchase")}</li>
+				<li data-series="payment">{tr("trends.kind.payment")}</li>
 			</ul>
-		{:else}
-			<small class="trend__note">{tr("trends.owedChart.note")}</small>
 		{/if}
 	</div>
 	<div class="trend__plot" style:--trend-zero="{zero}%">
@@ -139,9 +156,15 @@
 				</button>
 			{/each}
 		</div>
+		{#if kind === "flow" && !both && average !== null && average > 0}
+			<span class="trend__average" style:inset-block-end="{at(average)}%"
+				><span>{tr("trends.chart.average", { amount: `฿${formatCompact(average)}` })}</span></span
+			>
+		{/if}
 		<!-- After the months, so the open month's shade sits under the line, not over it. -->
 		{#if kind === "owed" && months.length > 0}
 			<svg class="trend__line" viewBox="0 0 {months.length} 100" preserveAspectRatio="none" aria-hidden="true">
+				<polygon points={area} />
 				<polyline {points} />
 			</svg>
 			{#if last}
@@ -170,15 +193,7 @@
 
 <style>
 	.trend {
-		display: flex;
-		flex-direction: column;
-		gap: var(--cc-space-2);
 		container: trend / inline-size;
-		min-inline-size: 0;
-		padding: var(--cc-space-3) var(--cc-panel-padding) var(--cc-space-4);
-		background: var(--cc-surface);
-		border: var(--cc-border-width) solid var(--cc-border);
-		border-radius: var(--cc-radius-md);
 	}
 
 	.trend__head {
@@ -188,16 +203,6 @@
 		gap: var(--cc-space-1) var(--cc-space-3);
 		align-items: baseline;
 		justify-content: space-between;
-	}
-
-	.trend__title {
-		margin: 0;
-		font-size: var(--cc-text-md);
-	}
-
-	.trend__note {
-		font-size: var(--cc-text-xs);
-		color: var(--cc-text-muted);
 	}
 
 	.trend__legend {
@@ -270,9 +275,33 @@
 		pointer-events: none;
 	}
 
+	.trend__line polygon {
+		fill: var(--cc-accent);
+		opacity: var(--cc-dash-area-opacity);
+	}
+
+	/* The average: a dashed rule over the bars, its words at the start. */
+	.trend__average {
+		position: absolute;
+		inset-inline: 0;
+		pointer-events: none;
+		border-block-start: var(--cc-border-width) dashed var(--cc-text-muted);
+	}
+
+	.trend__average > span {
+		position: absolute;
+		inset-block-end: 0;
+		inset-inline-start: 0;
+		padding-inline: var(--cc-space-1);
+		font-size: var(--cc-text-2xs);
+		color: var(--cc-text-muted);
+		white-space: nowrap;
+		background: var(--cc-surface);
+	}
+
 	.trend__line polyline {
 		fill: none;
-		stroke: var(--cc-text);
+		stroke: var(--cc-accent);
 		stroke-width: var(--cc-rule-width);
 		stroke-linejoin: round;
 		stroke-linecap: round;
@@ -285,7 +314,7 @@
 		inline-size: var(--cc-space-3);
 		block-size: var(--cc-space-3);
 		pointer-events: none;
-		background: var(--cc-text);
+		background: var(--cc-accent);
 		border: var(--cc-rule-width) solid var(--cc-surface);
 		border-radius: var(--cc-radius-pill);
 		translate: -50% 50%;
@@ -390,6 +419,30 @@
 		.trend__end {
 			forced-color-adjust: none;
 			background: CanvasText;
+		}
+
+		.trend__line polygon {
+			fill: var(--cc-accent);
+			opacity: var(--cc-dash-area-opacity);
+		}
+
+		/* The average: a dashed rule over the bars, its words at the start. */
+		.trend__average {
+			position: absolute;
+			inset-inline: 0;
+			pointer-events: none;
+			border-block-start: var(--cc-border-width) dashed var(--cc-text-muted);
+		}
+
+		.trend__average > span {
+			position: absolute;
+			inset-block-end: 0;
+			inset-inline-end: 0;
+			padding-inline: var(--cc-space-1);
+			font-size: var(--cc-text-2xs);
+			color: var(--cc-text-muted);
+			white-space: nowrap;
+			background: var(--cc-surface);
 		}
 
 		.trend__line polyline {
