@@ -76,6 +76,7 @@
 		payment: "wallet",
 		saved: "bookmark",
 		fee: "wallet",
+		stale: "edit",
 	}
 
 	const pieces = $derived(typeof say === "string" ? (say ? [say] : []) : say)

@@ -100,6 +100,8 @@ const show = async (initial: Shown = {}) => {
 		lists: [] as PurchaseList[],
 		cards: [] as string[],
 		paid: [] as [string, number][],
+		confirmed: [] as string[],
+		edited: [] as string[],
 	}
 	const props: Record<string, unknown> = {
 		onmarkpaid: (p: CardPayment) => calls.marked.push(p),
@@ -107,6 +109,8 @@ const show = async (initial: Shown = {}) => {
 		onopenlist: (l: PurchaseList) => calls.lists.push(l),
 		onopencard: (id: string) => calls.cards.push(id),
 		onpay: (c: Card, amount: number) => calls.paid.push([c.id, amount]),
+		onconfirmcard: (id: string) => calls.confirmed.push(id),
+		oneditcard: (id: string) => calls.edited.push(id),
 	}
 	for (const key of ["items", "cards", "groups", "today", "current"])
 		Object.defineProperty(props, key, { get: () => values.get(key) })
@@ -606,4 +610,38 @@ test("a fee row is in the heading's count, in Thai too", async () => {
 	expect(root.querySelectorAll("[data-row]")).toHaveLength(4)
 	expect(text(root, '[data-row="fee:SCB/K"] .a-title')).toContain("เหลือ 30 วัน")
 	expect(text(root, '[data-row="fee:SCB/K"] .a-sub')).toContain("ใช้ไป 3 จาก 12 ครั้ง")
+})
+
+/** A card last saved on 2 Aug 2026, 90 days before 31 Oct (DD-259). */
+const staleItem = (days = 90): NeedsItem => ({ kind: "stale", card, updated: "2026-08-02", days })
+
+test("a card not updated for a while names the card with its holder, the day it was saved and the days", async () => {
+	const { root } = await show({ items: [staleItem()] })
+	const row = root.querySelector('[data-row="stale:SCB/K"]')
+	if (!row) throw new Error("no stale row")
+	expect(text(row, ".a-title")).toBe("Check SCB K (RI) is still up to date")
+	expect(text(row, ".a-sub")).toBe("Last updated 02 Aug 2026")
+	expect(text(row, ".amount")).toBe("90 days")
+	expect(row.querySelector(".a-ic")?.getAttribute("data-kind")).toBe("stale")
+})
+
+test("a stale card's row opens in place: Still up to date confirms the card, Edit card opens its form", async () => {
+	const { root, calls } = await show({ items: [staleItem()] })
+	await open('[data-row="stale:SCB/K"] .a-hit')
+	const row = root.querySelector('[data-row="stale:SCB/K"]')
+	expect(text(row ?? root, ".a-say")).toBe(
+		"Its billing cycle, limit group or annual fee may have changed at the bank since then.",
+	)
+	await click(row?.querySelector('[data-action="confirm-card"]'))
+	expect(calls.confirmed).toEqual(["SCB/K"])
+	await click(row?.querySelector('[data-action="edit-card"]'))
+	expect(calls.edited).toEqual(["SCB/K"])
+	expect(row?.querySelector('[data-action="edit-card"]')?.getAttribute("data-variant")).toBe("quiet")
+})
+
+test("a stale card's row reads in Thai", async () => {
+	setLocale("th")
+	const { root } = await show({ items: [staleItem(120)] })
+	expect(text(root, '[data-row="stale:SCB/K"] .a-title')).toBe("ตรวจว่า SCB K (RI) ยังเป็นข้อมูลล่าสุด")
+	expect(text(root, '[data-row="stale:SCB/K"] .amount')).toBe("120 วัน")
 })

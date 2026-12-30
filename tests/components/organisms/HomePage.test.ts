@@ -403,3 +403,27 @@ test("an annual fee still to waive, ending within 60 days, needs you; its row op
 	await settle()
 	expect(history.now()).toBe("/?card=A")
 })
+
+/** A repository whose saves are stamped at the page's clock, with card S last saved on 2 Aug 2026, 90 days ago. */
+const staleSetup = async () => {
+	const repo = new InMemoryRepository({ now: () => new Date("2026-10-31T03:00:00Z") })
+	await seed(repo)
+	await repo.saveCard(card("S", { name: "KTC", updatedAt: "2026-08-02T03:00:00.000Z" }), { raw: true })
+	return setup(repo, { seeded: true })
+}
+
+test("a card not saved for 90 days needs you; Still up to date saves it as it is and the row goes (DD-259)", async () => {
+	const { repo } = await staleSetup()
+	expect(needsRows()).toEqual(["stale:S"])
+	await tapIn("stale:S", "confirm-card")
+	const saved = await repo.getCard("S")
+	expect(saved).toMatchObject({ name: "KTC", updatedAt: "2026-10-31T03:00:00.000Z" })
+	expect(needsRows()).toEqual([])
+})
+
+test("Edit card on a stale card opens the card's panel on its form", async () => {
+	const { history } = await staleSetup()
+	await tapIn("stale:S", "edit-card")
+	expect(history.now()).toBe("/?card=S")
+	expect($(".detail-panel .card-form")).not.toBeNull()
+})

@@ -9,7 +9,7 @@
 
 	import ActionRow from "#components/molecules/ActionRow.svelte"
 	import TwoStepButtons from "#components/molecules/TwoStepButtons.svelte"
-	import { addDays } from "#lib/domain/date"
+	import { addDays, displayDate } from "#lib/domain/date"
 	import { formatAmount, MINUS } from "#lib/domain/money"
 	import { listTotal } from "#lib/domain/purchase-list"
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
@@ -41,8 +41,10 @@
 	 * (`ondeletepayment`). A waiting list or a draft opens the list's panel (`onopenlist`), which
 	 * holds its lines and its actions; the open list's row is marked (`current`). An annual fee
 	 * still to waive (DD-237), last, is an amber row naming the card, the fee and the days left,
-	 * with the conditions not met yet under it; it opens the card's panel (`onopencard`). Home
-	 * writes them.
+	 * with the conditions not met yet under it; it opens the card's panel (`onopencard`). A card
+	 * not updated for a while (DD-259), last of all, names the card, the day it was last saved and
+	 * the days since; it opens in place to *Still up to date* (`onconfirmcard`, saves it as it is)
+	 * and *Edit card* (`oneditcard`, the card's panel on its form). Home writes them.
 	 */
 	interface Props {
 		items?: NeedsItem[]
@@ -66,6 +68,10 @@
 		onopencard?: ((id: string) => void) | undefined
 		/** *Pay* on an overdue bill: the card's panel on its pay form, with `amount` (satang) filled in. */
 		onpay?: ((card: Card, amount: number) => void) | undefined
+		/** *Still up to date* on a card not updated for a while: save it as it is. */
+		onconfirmcard?: ((id: string) => void) | undefined
+		/** *Edit card* on a card not updated for a while: the card's panel on its form. */
+		oneditcard?: ((id: string) => void) | undefined
 	}
 
 	const {
@@ -80,6 +86,8 @@
 		onopenlist,
 		onopencard,
 		onpay,
+		onconfirmcard,
+		oneditcard,
 	}: Props = $props()
 
 	/** The reader's language; reading it makes a translation follow a switch. */
@@ -108,6 +116,8 @@
 				return `plan:${item.payment.cardId}:${item.payment.id}`
 			case "fee":
 				return `fee:${item.card.id}`
+			case "stale":
+				return `stale:${item.card.id}`
 			default:
 				return `list:${item.list.id}`
 		}
@@ -166,6 +176,14 @@
 	const wordsOf = (item: Exclude<NeedsItem, { kind: "fee" }>): Words => {
 		void lang
 		switch (item.kind) {
+			case "stale":
+				return {
+					kind: "stale",
+					title: t("home.stale.title", { name: cardOwnerName(item.card.id, item.card, groups, owners) }),
+					subtitle: t("home.stale.updated", { date: displayDate(item.updated, getLocale()) }),
+					amount: { text: t("home.stale.days", { days: item.days }), tone: "muted" },
+					say: t("home.stale.say"),
+				}
 			case "waiting":
 				return {
 					...waitingText(item.list, cards, groups, owners),
@@ -272,6 +290,17 @@
 									data-action="open-card"
 									onclick={() => onopencard?.(due.card.id)}>
 									{tr("row.openCard")}
+								</button>
+							{:else if item.kind === "stale"}
+								{@const cardId = item.card.id}
+								<button type="button" data-action="confirm-card" onclick={() => onconfirmcard?.(cardId)}>
+									{tr("home.stale.confirm")}
+								</button><button
+									type="button"
+									data-variant="quiet"
+									data-action="edit-card"
+									onclick={() => oneditcard?.(cardId)}>
+									{tr("card.edit")}
 								</button>
 							{:else if item.kind === "planned"}
 								{@const payment = item.payment}

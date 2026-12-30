@@ -447,3 +447,41 @@ describe("needsYou: annual fees (DD-237)", () => {
 		expect(feeIds(items)).toEqual(["Z", "B", "C"])
 	})
 })
+
+describe("needsYou: cards not updated for a while (DD-259)", () => {
+	/** A card last saved `days` days before 31 Oct 2026, at 10:00 Bangkok. */
+	const savedAgo = (id: string, days: number, extra: Partial<Card> = {}): Card => {
+		const at = new Date("2026-10-31T03:00:00Z")
+		at.setUTCDate(at.getUTCDate() - days)
+		return mk(id, { updatedAt: at.toISOString(), ...extra })
+	}
+	const staleIds = (items: ReturnType<typeof needsYou>) => items.flatMap((i) => (i.kind === "stale" ? [i.card.id] : []))
+
+	test("a card not saved for 90 days or more needs you, with its days and the day it was saved", () => {
+		const items = needsYou(data([savedAgo("A", 90), savedAgo("B", 89), savedAgo("C", 200)]), TODAY)
+		expect(staleIds(items)).toEqual(["C", "A"])
+		expect(items[1]).toMatchObject({ kind: "stale", days: 90, updated: "2026-08-02" })
+	})
+
+	test("the saved day is Bangkok's: a save at 23:30 UTC counts as the next day", () => {
+		const card = mk("A", { updatedAt: "2026-08-01T23:30:00.000Z" })
+		expect(needsYou(data([card]), TODAY)).toMatchObject([{ kind: "stale", updated: "2026-08-02", days: 90 }])
+	})
+
+	test("an archived card, a card saved before stamps and an unreadable stamp need nothing", () => {
+		const d = data([savedAgo("X", 120, { archived: true }), mk("N"), mk("U", { updatedAt: "not a time" })])
+		expect(needsYou(d, TODAY)).toEqual([])
+	})
+
+	test("stale cards come after the annual fees, the longest unsaved first, then by card id", () => {
+		const fee = mk("F", {
+			annualFee: { amount: 5_000_00, month: 12, waive: { rules: [{ goal: "times", target: 12 }], match: "all" } },
+		})
+		const items = needsYou(
+			{ ...data([savedAgo("B", 100), savedAgo("A", 100), savedAgo("C", 150), fee]), purchases: [] },
+			TODAY,
+		)
+		expect(items.map((i) => i.kind)).toEqual(["fee", "stale", "stale", "stale"])
+		expect(staleIds(items)).toEqual(["C", "A", "B"])
+	})
+})

@@ -1281,4 +1281,11 @@ export const en = {
 	"home.fee.left.days": "{name}: {amount} fee, {days} days left",
 	"home.fee.left.charged": "{name}: {amount} fee charged this month",
 	"home.fee.log": "Open the card to log it as a purchase",
+	// A card not updated for a while: Home's Needs you (DD-259).
+	"home.stale.title": "Check {name} is still up to date",
+	"home.stale.updated": "Last updated {date}",
+	"home.stale.days": "{days} days",
+	"home.stale.say": "Its billing cycle, limit group or annual fee may have changed at the bank since then.",
+	"home.stale.confirm": "Still up to date",
+	"home.stale.error": "Couldn't save the card. Try again.",
 } as const

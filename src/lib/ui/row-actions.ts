@@ -28,6 +28,16 @@ export async function confirmWaitingList(repo: Repository, listId: string, at: D
 	await writeListReply(repo, listId, { now: at })
 }
 
+/**
+ * *Still up to date* on a card not updated for a while (DD-259): the stored card saved as it is,
+ * so its `updatedAt` stamp moves to now; refuses a card gone.
+ */
+export async function confirmCard(repo: Repository, id: string): Promise<void> {
+	const card = await repo.getCard(id)
+	if (!card) throw new MessageError("home.stale.error")
+	await repo.saveCard(card)
+}
+
 export function deletePlannedPayment(repo: Repository, payment: CardPayment): Promise<void> {
 	return deletePayment(repo, payment)
 }

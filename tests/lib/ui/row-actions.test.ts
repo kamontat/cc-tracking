@@ -6,6 +6,7 @@ import { InMemoryRepository } from "#lib/storage/repository"
 import { loadMoneyData } from "#lib/ui/money-data"
 import {
 	cancelWaitingList,
+	confirmCard,
 	confirmWaitingList,
 	deleteDraftList,
 	deletePlannedPayment,
@@ -270,4 +271,17 @@ test("cancelWaitingList refuses a list no longer waiting", async () => {
 	await repo.savePurchaseList(list("draft"))
 	await expect(cancelWaitingList(repo, "l1")).rejects.toThrow()
 	expect((await repo.listPurchaseLists()).length).toBe(1)
+})
+
+describe("confirmCard (DD-259)", () => {
+	test("saves the stored card as it is, stamped now", async () => {
+		const repo = new InMemoryRepository({ now: () => new Date("2026-10-31T03:00:00Z") })
+		await repo.saveCard({ ...card, updatedAt: "2026-01-01T00:00:00.000Z" }, { raw: true })
+		await confirmCard(repo, "A")
+		expect(await repo.getCard("A")).toEqual({ ...card, updatedAt: "2026-10-31T03:00:00.000Z" })
+	})
+
+	test("refuses a card gone", async () => {
+		await expect(confirmCard(new InMemoryRepository(), "A")).rejects.toMatchObject({ key: "home.stale.error" })
+	})
 })
