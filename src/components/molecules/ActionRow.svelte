@@ -77,6 +77,7 @@
 		saved: "bookmark",
 		fee: "wallet",
 		stale: "edit",
+		backup: "file",
 	}
 
 	const pieces = $derived(typeof say === "string" ? (say ? [say] : []) : say)
@@ -411,7 +412,8 @@
 	}
 
 	.a-ic[data-kind="waiting"],
-	.a-ic[data-kind="fee"] {
+	.a-ic[data-kind="fee"],
+	.a-ic[data-kind="backup"] {
 		color: var(--cc-warning);
 		background: var(--cc-warning-surface);
 	}
@@ -422,7 +424,8 @@
 	}
 
 	/* A neutral icon tile on a hovered row (see the row's hover above). */
-	.a-row:has(> button.a-hit:hover) .a-ic:not([data-kind="waiting"], [data-kind="fee"], [data-kind="overdue"]) {
+	.a-row:has(> button.a-hit:hover)
+		.a-ic:not([data-kind="waiting"], [data-kind="fee"], [data-kind="backup"], [data-kind="overdue"]) {
 		background: var(--cc-surface);
 	}
 

@@ -1288,4 +1288,13 @@ export const en = {
 	"home.stale.say": "Its billing cycle, limit group or annual fee may have changed at the bank since then.",
 	"home.stale.confirm": "Still up to date",
 	"home.stale.error": "Couldn't save the card. Try again.",
+	// Export reminder (DD-258): Needs you's row when no full copy has been saved for a while.
+	"home.backup.week": "No copy exported for over a week",
+	"home.backup.twoWeeks": "No copy exported for over 2 weeks",
+	"home.backup.month": "No copy exported for over a month",
+	"home.backup.never": "No copy exported yet",
+	"home.backup.last": "Last copy {date}. Export one in Settings",
+	"home.backup.neverDetail": "Your data lives only in this browser. Export a copy in Settings",
+	"home.backup.days": "{days} days",
+	"home.backup.none": "Never",
 } as const

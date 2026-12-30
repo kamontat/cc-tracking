@@ -1278,4 +1278,13 @@ export const th: Catalog = {
 	"home.stale.say": "รอบบัญชี กลุ่มวงเงิน หรือค่าธรรมเนียมรายปีอาจเปลี่ยนที่ธนาคารตั้งแต่นั้น",
 	"home.stale.confirm": "ยังเป็นข้อมูลล่าสุด",
 	"home.stale.error": "บันทึกบัตรไม่สำเร็จ ลองอีกครั้ง",
+	// Export reminder (DD-258): Needs you's row when no full copy has been saved for a while.
+	"home.backup.week": "ไม่ได้ส่งออกสำเนามากว่าหนึ่งสัปดาห์",
+	"home.backup.twoWeeks": "ไม่ได้ส่งออกสำเนามากว่าสองสัปดาห์",
+	"home.backup.month": "ไม่ได้ส่งออกสำเนามากว่าหนึ่งเดือน",
+	"home.backup.never": "ยังไม่เคยส่งออกสำเนา",
+	"home.backup.last": "สำเนาล่าสุด {date} ส่งออกได้ในตั้งค่า",
+	"home.backup.neverDetail": "ข้อมูลของคุณอยู่ในเบราว์เซอร์นี้เท่านั้น ส่งออกสำเนาได้ในตั้งค่า",
+	"home.backup.days": "{days} วัน",
+	"home.backup.none": "ไม่เคย",
 }

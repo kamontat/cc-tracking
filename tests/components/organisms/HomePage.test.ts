@@ -2,7 +2,7 @@ import type { Card } from "#lib/domain/types"
 
 import { readFile } from "node:fs/promises"
 import { flushSync, mount, unmount } from "svelte"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, beforeEach, expect, test } from "vitest"
 
 import HomePage from "#components/organisms/HomePage.svelte"
 import { setLocale } from "#lib/i18n/index"
@@ -17,6 +17,11 @@ import { saveLocations } from "./list-support"
  * panel straight on its pay form.
  */
 let mounted: ReturnType<typeof mount> | undefined
+
+// A copy saved today, so no export reminder (DD-258) joins the rows unless a test asks for one.
+beforeEach(() => {
+	localStorage.setItem("cc:last-export", "2026-10-31")
+})
 
 afterEach(() => {
 	if (mounted) unmount(mounted)
@@ -73,6 +78,7 @@ const setup = async (
 	if (!seeded) await seed(repo)
 	const time = movableClock()
 	const history = fakeHistory(`/${search}`)
+	const went: string[] = []
 	mounted = mount(HomePage, {
 		target: document.body,
 		props: {
@@ -80,11 +86,12 @@ const setup = async (
 			clock: time.clock,
 			address: history.bar,
 			newId: () => "id-1",
+			go: (href: string) => went.push(href),
 			...(tickMs ? { tickMs } : {}),
 		},
 	})
 	await settle()
-	return { repo, time, history }
+	return { repo, time, history, went }
 }
 
 /** The *Needs you* rows, by row id. */
@@ -426,4 +433,23 @@ test("Edit card on a stale card opens the card's panel on its form", async () =>
 	await tapIn("stale:S", "edit-card")
 	expect(history.now()).toBe("/?card=S")
 	expect($(".detail-panel .card-form")).not.toBeNull()
+})
+
+test("no full copy for 14 days needs you, last; its row goes to Export a copy (DD-258)", async () => {
+	localStorage.setItem("cc:last-export", "2026-10-17")
+	const repo = new InMemoryRepository()
+	await repo.savePurchaseList({ id: "d1", date: "2026-10-30", status: "draft", lines: [{ cardId: "A", amount: 1_00 }] })
+	const { went } = await setup(repo)
+	expect(needsRows()).toEqual(["list:d1", "backup"])
+	expect(flat($('[data-row="backup"] .a-title'))).toBe("No copy exported for over 2 weeks")
+	$('[data-row="backup"] .a-hit')?.click()
+	await settle()
+	expect(went).toEqual(["/settings?panel=export"])
+})
+
+test("never exported, with cards stored, needs you", async () => {
+	localStorage.removeItem("cc:last-export")
+	await setup()
+	expect(needsRows()).toEqual(["backup"])
+	expect(flat($('[data-row="backup"] .a-title'))).toBe("No copy exported yet")
 })

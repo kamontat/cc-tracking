@@ -13,7 +13,7 @@ import { cardLine, cardOwnerName } from "#lib/ui/card-label"
  */
 
 export type ActionKind =
-	"waiting" | "overdue" | "planned" | "draft" | "purchase" | "payment" | "saved" | "fee" | "stale"
+	"waiting" | "overdue" | "planned" | "draft" | "purchase" | "payment" | "saved" | "fee" | "stale" | "backup"
 
 export type RowText = {
 	kind: ActionKind

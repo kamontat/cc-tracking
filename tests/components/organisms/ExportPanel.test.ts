@@ -187,3 +187,26 @@ test("Copy writes the copy as compact JSON, where the browser can", async () => 
 		else delete (navigator as { clipboard?: unknown }).clipboard
 	}
 })
+
+test("downloading or copying the whole copy stamps today as the last export; a part does not (DD-258)", async () => {
+	globalThis.localStorage.clear()
+	const { click } = await show(await populated())
+	await click('button[data-kind="lists"]')
+	await click('[data-action="apply"]')
+	expect(globalThis.localStorage.getItem("cc:last-export")).toBeNull()
+	await click('[data-action="reset"]')
+	await click('[data-action="apply"]')
+	expect(globalThis.localStorage.getItem("cc:last-export")).toBe("2026-12-29")
+	globalThis.localStorage.clear()
+	if (mounted) unmount(mounted)
+	document.body.innerHTML = ""
+	const original = Object.getOwnPropertyDescriptor(navigator, "clipboard")
+	Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } })
+	try {
+		await show(await populated()).then((shown) => shown.click('[data-action="copy"]'))
+		expect(globalThis.localStorage.getItem("cc:last-export")).toBe("2026-12-29")
+	} finally {
+		if (original) Object.defineProperty(navigator, "clipboard", original)
+		else delete (navigator as { clipboard?: unknown }).clipboard
+	}
+})

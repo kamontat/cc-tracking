@@ -6,6 +6,7 @@
 	import type { MoneyData } from "#lib/ui/money-data"
 	import type { Opened } from "#lib/ui/startup"
 
+	import { navigate } from "astro:transitions/client"
 	import { onMount, untrack } from "svelte"
 
 	import ErrorBanner from "#components/molecules/ErrorBanner.svelte"
@@ -18,6 +19,7 @@
 	import { getLocale, subscribe, t } from "#lib/i18n/index"
 	import { browserBar } from "#lib/ui/address-bar"
 	import { NEEDS_ADDRESS } from "#lib/ui/home-query"
+	import { readLastExport } from "#lib/ui/last-export"
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
@@ -34,6 +36,8 @@
 	 * with the amount left filled in, whose save, _Cancel_ and ‹ swap the card back in place
 	 * (RD-24). A card not updated for a while (DD-259) is saved as it is by *Still up to date*, and
 	 * *Edit card* opens its panel straight on its form. A write in a panel reads Needs you again.
+	 * With no full copy saved for 7 days or more
+	 * (`cc:last-export`, read on each load), its row goes to Settings' _Export a copy_ (DD-258).
 	 */
 	interface Props {
 		/** Opens the store; tests pass one over an in-memory repository. */
@@ -46,6 +50,8 @@
 		address?: AddressBar
 		/** Makes a payment's id, in the card's panel. */
 		newId?: () => string
+		/** Goes to another page; tests pass one that records. */
+		go?: (href: string) => void
 	}
 
 	const {
@@ -54,6 +60,7 @@
 		tickMs = 60_000,
 		address = browserBar(),
 		newId = () => crypto.randomUUID(),
+		go = (href: string) => void navigate(href),
 	}: Props = $props()
 
 	/** The store, opened once for the page and its panels. */
@@ -75,12 +82,16 @@
 	let now = $state(untrack(() => today(clock())))
 	let repo: Repository | null = null
 	let data = $state.raw<MoneyData | null>(null)
+	/** The day of the last full copy, null for never (DD-258). */
+	let lastExport = $state<string | null>(null)
 	let startupFailure = $state<(() => string) | null>(null)
 	let painted = $state(0)
 
 	const page = createPageState({
 		fetch: async () => {
-			if (repo) data = await loadMoneyData(repo, now)
+			if (!repo) return
+			data = await loadMoneyData(repo, now)
+			lastExport = readLastExport()
 		},
 		fallbackKey: "home.error.read",
 		paint: () => {
@@ -119,7 +130,7 @@
 	/** *Edit card* on a stale card: the card's panel straight on its form. */
 	const edit = (id: string) => panel.show({ kind: "card", id }, { name: "edit" })
 
-	const items = $derived(data ? needsYou(data, now, plannedOf(data.payments)) : [])
+	const items = $derived(data ? needsYou(data, now, plannedOf(data.payments), lastExport) : [])
 
 	onMount(() => {
 		const unsubscribe = subscribe(() => {
@@ -167,7 +178,8 @@
 			onopencard={(id) => panel.toggle({ kind: "card", id })}
 			onpay={pay}
 			onconfirmcard={confirm}
-			oneditcard={edit} />
+			oneditcard={edit}
+			onopenexport={() => go("/settings?panel=export")} />
 	</div>
 	<ListPanel {panel} open={openOnce} {clock} onchange={() => void page.load()} />
 	<CardPanel {panel} open={openOnce} {clock} {newId} onchange={() => void page.load()} />

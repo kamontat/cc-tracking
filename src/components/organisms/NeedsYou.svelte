@@ -42,9 +42,12 @@
 	 * holds its lines and its actions; the open list's row is marked (`current`). An annual fee
 	 * still to waive (DD-237), last, is an amber row naming the card, the fee and the days left,
 	 * with the conditions not met yet under it; it opens the card's panel (`onopencard`). A card
-	 * not updated for a while (DD-259), last of all, names the card, the day it was last saved and
+	 * not updated for a while (DD-259), after the fees, names the card, the day it was last saved and
 	 * the days since; it opens in place to *Still up to date* (`onconfirmcard`, saves it as it is)
-	 * and *Edit card* (`oneditcard`, the card's panel on its form). Home writes them.
+	 * and *Edit card* (`oneditcard`, the card's panel on its form). An old
+	 * export (DD-258), last of all, is an amber row saying how long since the last full copy (a
+	 * week, 2 weeks, a month, or never), its day and the days on the right; it opens Settings'
+	 * *Export a copy* (`onopenexport`). Home writes them.
 	 */
 	interface Props {
 		items?: NeedsItem[]
@@ -72,6 +75,8 @@
 		onconfirmcard?: ((id: string) => void) | undefined
 		/** *Edit card* on a card not updated for a while: the card's panel on its form. */
 		oneditcard?: ((id: string) => void) | undefined
+		/** The export reminder's row: open Settings' *Export a copy*. */
+		onopenexport?: (() => void) | undefined
 	}
 
 	const {
@@ -88,6 +93,7 @@
 		onpay,
 		onconfirmcard,
 		oneditcard,
+		onopenexport,
 	}: Props = $props()
 
 	/** The reader's language; reading it makes a translation follow a switch. */
@@ -118,6 +124,8 @@
 				return `fee:${item.card.id}`
 			case "stale":
 				return `stale:${item.card.id}`
+			case "backup":
+				return "backup"
 			default:
 				return `list:${item.list.id}`
 		}
@@ -173,7 +181,28 @@
 		}
 	}
 
-	const wordsOf = (item: Exclude<NeedsItem, { kind: "fee" }>): Words => {
+	const BACKUP_TITLES = { 7: "home.backup.week", 14: "home.backup.twoWeeks", 30: "home.backup.month" } as const
+
+	/** The export reminder's row: how long since the last full copy, its day, and the days. */
+	const backupWords = (item: NeedsItem & { kind: "backup" }) => {
+		void lang
+		if (item.lastExport === null || item.days === null)
+			return {
+				title: t("home.backup.never"),
+				subtitle: t("home.backup.neverDetail"),
+				amount: { text: t("home.backup.none"), tone: "danger" as const },
+			}
+		return {
+			title: t(BACKUP_TITLES[item.step]),
+			subtitle: t("home.backup.last", { date: displayDate(item.lastExport, getLocale()) }),
+			amount: {
+				text: t("home.backup.days", { days: item.days }),
+				tone: item.step === 30 ? ("danger" as const) : ("muted" as const),
+			},
+		}
+	}
+
+	const wordsOf = (item: Exclude<NeedsItem, { kind: "fee" | "backup" }>): Words => {
 		void lang
 		switch (item.kind) {
 			case "stale":
@@ -254,6 +283,15 @@
 						subtitle={fee.subtitle}
 						{id}
 						onopen={() => onopencard?.(feeCard.id)} />
+				{:else if item.kind === "backup"}
+					{@const words = backupWords(item)}
+					<ActionRow
+						kind="backup"
+						title={words.title}
+						subtitle={words.subtitle}
+						{id}
+						amount={words.amount}
+						onopen={() => onopenexport?.()} />
 				{:else if item.kind === "waiting" || item.kind === "draft"}
 					{@const words = wordsOf(item)}
 					{@const list = item.list}

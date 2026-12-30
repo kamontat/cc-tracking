@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-30: Trends becomes a dashboard
+## 2026-12-30: Trends becomes a dashboard, and Needs you reminds you to export a copy
 
 ### BREAKING CHANGES
 
@@ -34,6 +34,17 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   _Owed by card_ or the table opens its panel.
 - _Purchases by month_ (on _Spending_) and _Payments by month_ (on _Payments_) draw a dashed
   line at the average.
+- _Needs you_ reminds you to export a copy when you have not saved one for a while: _No copy
+  exported for over a week_, _over 2 weeks_ and _over a month_, with the day of your last copy and
+  how many days ago. With cards saved and no copy ever exported, it says _No copy exported yet_.
+  The row opens _Export a copy_ in Settings, and saving a full copy there makes it go away.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Needs you with the row No copy exported for over 2 weeks, 20 days](docs/changelog/2026-12-30/export-reminder-en.png)
+
+  </details>
 
 ### Improvements
 
@@ -46,6 +57,9 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - Panels carry no sentences explaining themselves: the figures on top give the answer at a
   glance, and the tabs and groups hold the detail. Panels that each spelled out the question they
   answered were turned down.
+- Only a copy of everything counts as an export: a copy of some kinds or some dates cannot
+  bring everything back. The day of your last copy is kept in this browser only, not in the copy
+  itself, so each browser reminds you on its own.
 
 ### Technical
 
@@ -57,6 +71,11 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - New atoms `Sparkline` and `GaugeTile`; new molecules `StatTile`, `DashGroup`, `DonutChart`,
   `BarList`, `CategoryBars` and `TrendsCardsTable`; the shared `.dash-panel` frame in app.css and
   `--cc-dash-*` tokens. `trendsGlance` gives way to `trendsStats` and `trendsPaidOff`.
+- Export reminder (DD-258): a full _Download_ or _Copy_ in `ExportPanel` stamps the day in
+  `cc:last-export` (`#lib/ui/last-export`, DC-03). `exportAge` in `#lib/domain/home` steps it at
+  7, 14 and 30 days (never counts as 30), and `needsYou` takes it as a fourth argument and adds a
+  `backup` item last. `ActionRow` gains the `backup` kind; `HomePage` goes to
+  `/settings?panel=export` through `navigate`.
 
 ## 2026-12-29: Pick what to export, restore or delete, limit tiles with a pattern per group, an Unknown place, usage history, and experiments on
 
