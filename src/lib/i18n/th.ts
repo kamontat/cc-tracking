@@ -1271,4 +1271,13 @@ export const th: Catalog = {
 	"home.fee.left.days": "{name}: ค่าธรรมเนียม {amount} เหลือ {days} วัน",
 	"home.fee.left.charged": "{name}: เรียกเก็บค่าธรรมเนียม {amount} เดือนนี้",
 	"home.fee.log": "เปิดบัตรเพื่อบันทึกเป็นรายการซื้อ",
+	// Export reminder (DD-258): Needs you's row when no full copy has been saved for a while.
+	"home.backup.week": "ไม่ได้ส่งออกสำเนามากว่าหนึ่งสัปดาห์",
+	"home.backup.twoWeeks": "ไม่ได้ส่งออกสำเนามากว่าสองสัปดาห์",
+	"home.backup.month": "ไม่ได้ส่งออกสำเนามากว่าหนึ่งเดือน",
+	"home.backup.never": "ยังไม่เคยส่งออกสำเนา",
+	"home.backup.last": "สำเนาล่าสุด {date} ส่งออกได้ในตั้งค่า",
+	"home.backup.neverDetail": "ข้อมูลของคุณอยู่ในเบราว์เซอร์นี้เท่านั้น ส่งออกสำเนาได้ในตั้งค่า",
+	"home.backup.days": "{days} วัน",
+	"home.backup.none": "ไม่เคย",
 }

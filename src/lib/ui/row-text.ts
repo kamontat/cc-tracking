@@ -12,7 +12,8 @@ import { cardLine, cardOwnerName } from "#lib/ui/card-label"
  * and muted words is a list of pieces (`Say`) the row draws, never markup in a string.
  */
 
-export type ActionKind = "waiting" | "overdue" | "planned" | "draft" | "purchase" | "payment" | "saved" | "fee"
+export type ActionKind =
+	"waiting" | "overdue" | "planned" | "draft" | "purchase" | "payment" | "saved" | "fee" | "backup"
 
 export type RowText = {
 	kind: ActionKind

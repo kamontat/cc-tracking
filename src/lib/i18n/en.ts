@@ -1281,4 +1281,13 @@ export const en = {
 	"home.fee.left.days": "{name}: {amount} fee, {days} days left",
 	"home.fee.left.charged": "{name}: {amount} fee charged this month",
 	"home.fee.log": "Open the card to log it as a purchase",
+	// Export reminder (DD-258): Needs you's row when no full copy has been saved for a while.
+	"home.backup.week": "No copy exported for over a week",
+	"home.backup.twoWeeks": "No copy exported for over 2 weeks",
+	"home.backup.month": "No copy exported for over a month",
+	"home.backup.never": "No copy exported yet",
+	"home.backup.last": "Last copy {date}. Export one in Settings",
+	"home.backup.neverDetail": "Your data lives only in this browser. Export a copy in Settings",
+	"home.backup.days": "{days} days",
+	"home.backup.none": "Never",
 } as const

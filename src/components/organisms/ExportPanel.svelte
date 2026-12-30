@@ -17,6 +17,7 @@
 	import { exportBackup, scopeBackup } from "#lib/storage/transfer-backup"
 	import { exportRows, PERIOD_PRESETS, periodProblems, periodScope } from "#lib/ui/data-panels"
 	import { formatBytes } from "#lib/ui/data-summary"
+	import { markExported } from "#lib/ui/last-export"
 	import { backupFile } from "#lib/ui/settings"
 
 	/**
@@ -132,9 +133,14 @@
 		done = null
 	}
 
+	/** A full copy saved is the last export (DD-258), for Home's reminder; a part is not. */
+	const stamp = () => {
+		if (copy && !copy.scope) markExported(today)
+	}
 	const onDownload = () => {
 		if (!file) return
 		save(file.filename, file.text)
+		stamp()
 		failure = null
 		done = { file: file.filename }
 	}
@@ -147,6 +153,7 @@
 		try {
 			// Compact, unlike the file: pasted text is carried around, not read.
 			await navigator.clipboard.writeText(JSON.stringify(copy))
+			stamp()
 			done = { copied: true }
 		} catch (caught) {
 			failure = caught
