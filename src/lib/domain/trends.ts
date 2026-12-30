@@ -7,6 +7,7 @@ import {
 	comparePeriods,
 	daysInMonth,
 	formatDate,
+	parseDate,
 	periodOf,
 	periodParts,
 } from "#lib/domain/date"
@@ -23,20 +24,19 @@ export type TrendsRange = 3 | 6 | 12 | "all"
 
 export const TRENDS_RANGES: readonly TrendsRange[] = [3, 6, 12, "all"]
 
-/** What the charts and the glance show: purchases, payments, or both. */
+/** The two kinds of money a month moves: what was bought, and what was paid off. */
 export type TrendsKind = "purchase" | "payment"
 
 export const TRENDS_KINDS: readonly TrendsKind[] = ["purchase", "payment"]
 
-/** The tab's view: Cards' search, places and holders, the range and what shows. */
-export type TrendsView = CardFilter & { range: TrendsRange; shows: TrendsKind[] }
+/** The tab's view: Cards' search, places and holders, and the range. */
+export type TrendsView = CardFilter & { range: TrendsRange }
 
 export const DEFAULT_TRENDS_VIEW: TrendsView = {
 	q: "",
 	locations: [],
 	owners: [],
 	range: 12,
-	shows: ["purchase", "payment"],
 }
 
 /** What one card did in a month, and what it owed at the month's end. Satang. */
@@ -64,6 +64,8 @@ export type TrendsMonth = {
 	owed: number
 	/** The cards with a purchase or a payment in the month, by id. */
 	cards: TrendsCard[]
+	/** Every card the view matches, by id, moved or not: what each owed at `end`. */
+	lines: TrendsCard[]
 }
 
 export type TrendsInput = {
@@ -88,12 +90,13 @@ const monthEnd = (period: Period, today: PlainDate): PlainDate => {
 
 type Move = { cardId: string; date: PlainDate; amount: number; kind: TrendsKind }
 
-/** The months `view` shows, oldest first, for the cards it matches (RD-27: a card in no stored group is left out). */
-export function trendsMonths(
-	input: TrendsInput,
-	view: CardFilter & { range: number | "all" },
-	today: PlainDate,
-): TrendsMonth[] {
+type RangeView = CardFilter & { range: number | "all" }
+
+/**
+ * The cards `view` matches (RD-27: a card in no stored group is left out), their money up to
+ * today, and the first and last month the range shows.
+ */
+function scope(input: TrendsInput, view: RangeView, today: PlainDate) {
 	const cards = filterCards(input.cards, (card) => card, input.groups, view).sort(byId)
 	const ids = new Set(cards.map((card) => card.id))
 	const moves: Move[] = [
@@ -109,7 +112,12 @@ export function trendsMonths(
 		return comparePeriods(period, first) < 0 ? period : first
 	}, last)
 	const first = view.range === "all" ? earliest : addPeriods(last, 1 - view.range)
+	return { cards, moves, first, last }
+}
 
+/** The months `view` shows, oldest first, for the cards it matches. */
+export function trendsMonths(input: TrendsInput, view: RangeView, today: PlainDate): TrendsMonth[] {
+	const { cards, moves, first, last } = scope(input, view, today)
 	const months: TrendsMonth[] = []
 	for (let period = first; comparePeriods(period, last) <= 0; period = addPeriods(period, 1)) {
 		const start = monthStart(period)
@@ -138,6 +146,7 @@ export function trendsMonths(
 			paymentCount: lines.reduce((n, l) => n + l.paymentCount, 0),
 			owed: sumAmounts(lines.map((l) => l.owed)),
 			cards: lines.filter((l) => l.purchaseCount + l.paymentCount > 0),
+			lines,
 		})
 	}
 	return months
@@ -153,6 +162,10 @@ export type TrendsTotals = {
 	net: number
 	/** What the cards owe at the last month's end (today). */
 	owed: number
+	/** What the cards owed before the first month began. */
+	owedStart: number
+	/** Payments as a share of purchases (1 is all of it, above 1 paid ahead); null with no purchases. */
+	paidShare: number | null
 	from: PlainDate
 	to: PlainDate
 }
@@ -167,7 +180,106 @@ export function trendsTotals(months: TrendsMonth[]): TrendsTotals {
 		paymentCount: months.reduce((n, m) => n + m.paymentCount, 0),
 		net: purchases - payments,
 		owed: months.at(-1)?.owed ?? 0,
+		owedStart: owedAtStart(months),
+		paidShare: purchases > 0 ? payments / purchases : null,
 		from: months[0]?.start ?? "",
 		to: months.at(-1)?.end ?? "",
 	}
+}
+
+/** What the cards owed before the first month began: its end less what moved in it. */
+const owedAtStart = (months: TrendsMonth[]): number => {
+	const first = months[0]
+	return first ? first.owed - first.purchases + first.payments : 0
+}
+
+const average = (values: number[]): number | null =>
+	values.length > 0 ? Math.round(sumAmounts(values) / values.length) : null
+
+/** The last month (this one), beside the average purchases and payments of the months before it. */
+export function trendsPace(months: TrendsMonth[]): {
+	current: TrendsMonth | null
+	purchases: number | null
+	payments: number | null
+} {
+	const before = months.slice(0, -1)
+	return {
+		current: months.at(-1) ?? null,
+		purchases: average(before.map((m) => m.purchases)),
+		payments: average(before.map((m) => m.payments)),
+	}
+}
+
+/** One limit group's purchases over the months, and its share of them all (0 to 1). */
+export type TrendsGroupShare = { group: LimitGroup; amount: number; share: number }
+
+/** The months' purchases by limit group, largest first; a group that bought nothing is left out. */
+export function trendsByGroup(months: TrendsMonth[], groups: LimitGroup[]): TrendsGroupShare[] {
+	const sums = new Map<string, number>()
+	for (const month of months)
+		for (const line of month.cards) {
+			const id = line.card.limitGroupId ?? ""
+			sums.set(id, (sums.get(id) ?? 0) + line.purchases)
+		}
+	const total = sumAmounts([...sums.values()])
+	return groups
+		.map((group) => ({ group, amount: sums.get(group.id) ?? 0 }))
+		.filter((g) => g.amount > 0)
+		.sort((a, b) => b.amount - a.amount || (a.group.name < b.group.name ? -1 : 1))
+		.map((g) => ({ ...g, share: g.amount / total }))
+}
+
+/** One card over the months: what it bought and paid, what it owes now, and its purchases month by month. */
+export type TrendsCardRow = { card: Card; purchases: number; payments: number; owed: number; series: number[] }
+
+/** A row per card that moved in the months or owes at their end, most bought first. */
+export function trendsCardRows(months: TrendsMonth[]): TrendsCardRow[] {
+	const last = months.at(-1)
+	if (!last) return []
+	return last.lines
+		.map((line, index) => {
+			const each = months.map((m) => m.lines[index] as TrendsCard)
+			return {
+				card: line.card,
+				purchases: sumAmounts(each.map((l) => l.purchases)),
+				payments: sumAmounts(each.map((l) => l.payments)),
+				owed: line.owed,
+				series: each.map((l) => l.purchases),
+			}
+		})
+		.filter((row) => row.purchases > 0 || row.payments > 0 || row.owed !== 0)
+		.sort((a, b) => b.purchases - a.purchases || (a.card.id < b.card.id ? -1 : 1))
+}
+
+/** What each card owes at the last month's end, largest first; none owed and credit are left out. */
+export function trendsOwedByCard(months: TrendsMonth[]): TrendsCard[] {
+	return (months.at(-1)?.lines ?? []).filter((l) => l.owed > 0).sort((a, b) => b.owed - a.owed)
+}
+
+/** The purchases in the range (its first month's start up to today), for the patterns. */
+function rangePurchases(input: TrendsInput, view: RangeView, today: PlainDate): Move[] {
+	const { moves, first } = scope(input, view, today)
+	const start = monthStart(first)
+	return moves.filter((m) => m.kind === "purchase" && compareDates(m.date, start) >= 0)
+}
+
+/** Purchases in the range by weekday, Monday first: seven sums in satang. */
+export function trendsWeekdays(input: TrendsInput, view: RangeView, today: PlainDate): number[] {
+	const sums = Array.from({ length: 7 }, () => 0)
+	for (const move of rangePurchases(input, view, today)) {
+		const { year, month, day } = parseDate(move.date)
+		const weekday = (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7
+		sums[weekday] = (sums[weekday] ?? 0) + move.amount
+	}
+	return sums
+}
+
+/** Purchases in the range by day of the month, the 1st first: 31 sums in satang. */
+export function trendsMonthDays(input: TrendsInput, view: RangeView, today: PlainDate): number[] {
+	const sums = Array.from({ length: 31 }, () => 0)
+	for (const move of rangePurchases(input, view, today)) {
+		const index = parseDate(move.date).day - 1
+		sums[index] = (sums[index] ?? 0) + move.amount
+	}
+	return sums
 }

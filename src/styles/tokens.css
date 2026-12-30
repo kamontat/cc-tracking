@@ -135,6 +135,18 @@
 	--cc-trend-axis: 2.75rem;
 	--cc-trend-bar-max: 1.25rem;
 
+	/* The Trends dashboard (DD-232): the narrowest a stat tile gets before the row wraps, the
+	   trend line under a tile, the paid-off gauge's width, the limit-group donut, a bar list's
+	   track, the patterns' plot, and the narrowest the cards table squeezes before it scrolls. */
+	--cc-dash-tile-min: 10.5rem;
+	--cc-dash-spark-height: 2.25rem;
+	--cc-dash-gauge-width: 8rem;
+	--cc-dash-donut-size: 9rem;
+	--cc-dash-bar-track: 0.5rem;
+	--cc-dash-pattern-height: 7rem;
+	--cc-dash-table-min: 32rem;
+	--cc-dash-area-opacity: 0.16;
+
 	/* How wide an opened row's sentence wants to be before its buttons drop under it. */
 	--cc-foot-say: 18rem;
 

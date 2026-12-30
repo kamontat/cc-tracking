@@ -1,40 +1,67 @@
-import { expect, test } from "vitest"
+import type { TrendsMonth } from "#lib/domain/trends"
 
-import { DEFAULT_TRENDS_VIEW, type TrendsTotals } from "#lib/domain/trends"
-import { chartScale, trendsGlance } from "#lib/ui/trends-words"
+import { afterEach, expect, test } from "vitest"
 
-const totals: TrendsTotals = {
-	purchases: 900_000,
-	payments: 400_000,
-	purchaseCount: 12,
+import { trendsTotals } from "#lib/domain/trends"
+import { setLocale } from "#lib/i18n/index"
+import { chartScale, trendsPaidOff, trendsStats } from "#lib/ui/trends-words"
+
+afterEach(() => setLocale("en"))
+
+const month = (period: string, purchases: number, payments: number, owed: number): TrendsMonth => ({
+	period,
+	start: `${period}-01`,
+	end: `${period}-28`,
+	purchases,
+	payments,
+	purchaseCount: 1,
 	paymentCount: 1,
-	net: 500_000,
-	owed: 1_200_000,
-	from: "2026-10-01",
-	to: "2026-12-12",
-}
+	owed,
+	cards: [],
+	lines: [],
+})
 
-test("the glance: the range, its dates, then purchases, payments, the net change and what is owed", () => {
-	const glance = trendsGlance(totals, { ...DEFAULT_TRENDS_VIEW, range: 3 })
-	expect(glance.title).toBe("Last 3 months")
-	expect(glance.aside).toBe("1 Oct – 12 Dec 2026")
-	expect(glance.figures.map((f) => [f.field, f.text, f.note])).toEqual([
-		["purchases", "฿9,000.00", "12 purchases"],
-		["payments", "฿4,000.00", "1 payment"],
-		["net", "+฿5,000.00", "owed went up"],
-		["owed", "฿12,000.00", "as of today"],
+const months = [
+	month("2026-10", 100_000, 0, 150_000),
+	month("2026-11", 300_000, 100_000, 350_000),
+	month("2026-12", 300_000, 400_000, 250_000),
+]
+
+test("the stat tiles: this month's spending and payments against the average, what is owed, and the range's total", () => {
+	const stats = trendsStats(months, 3)
+	expect(stats.map((s) => [s.field, s.label, s.value, s.note, s.dir, s.tone])).toEqual([
+		["spent", "Spent · Dec", "฿3,000.00", "50% above average", "up", "warn"],
+		["paid", "Paid · Dec", "฿4,000.00", "700% above average", "up", null],
+		["owed", "Owed now", "฿2,500.00", "Up ฿2,000.00 since 1 Oct", "up", "warn"],
+		["total", "Spent · 3 months", "฿7,000.00", "3 purchases", null, null],
+	])
+	expect(stats.map((s) => s.series)).toEqual([
+		[100_000, 300_000, 300_000],
+		[0, 100_000, 400_000],
+		[150_000, 350_000, 250_000],
+		[100_000, 400_000, 700_000],
 	])
 })
 
-test("the glance leaves out what Shows hides, and reads credit and a fall in words", () => {
-	const glance = trendsGlance(
-		{ ...totals, net: -200_000, owed: -50_000 },
-		{ ...DEFAULT_TRENDS_VIEW, range: "all", shows: ["payment"] },
-	)
-	expect(glance.title).toBe("Everything so far")
-	expect(glance.figures.map((f) => f.field)).toEqual(["payments", "net", "owed"])
-	expect(glance.figures.find((f) => f.field === "net")).toMatchObject({ text: "−฿2,000.00", note: "owed went down" })
-	expect(glance.figures.find((f) => f.field === "owed")).toMatchObject({ text: "฿500.00", note: "credit" })
+test("a fall reads as good news, a month alone has no average, and credit says so", () => {
+	const down = trendsStats([month("2026-11", 400_000, 0, 400_000), month("2026-12", 100_000, 0, -50_000)], "all")
+	expect(down[0]).toMatchObject({ note: "75% below average", dir: "down", tone: "good" })
+	expect(down[2]).toMatchObject({
+		label: "Credit now",
+		value: "฿500.00",
+		note: "Down ฿500.00 since 1 Nov",
+		tone: "good",
+	})
+	expect(down[3]?.label).toBe("Spent · Everything")
+	const alone = trendsStats([month("2026-12", 100_000, 0, 100_000)], 3)
+	expect(alone[0]).toMatchObject({ note: "", dir: null })
+	setLocale("th")
+	expect(trendsStats(months, 3)[0]?.label).toBe("ใช้จ่าย · ธ.ค.")
+})
+
+test("the paid-off gauge: payments as a share of purchases", () => {
+	expect(trendsPaidOff(trendsTotals(months))).toEqual({ pct: 500_000 / 700_000, text: "71%", note: "฿5K of ฿7K" })
+	expect(trendsPaidOff(trendsTotals([month("2026-12", 0, 0, 0)]))).toEqual({ pct: null, text: "—", note: "" })
 })
 
 test("a chart's scale starts at zero, ends on a round step past the top, and takes in credit below zero", () => {

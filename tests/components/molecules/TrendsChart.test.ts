@@ -29,6 +29,7 @@ const month = (period: string, purchases: number, payments: number, owed: number
 	paymentCount: 1,
 	owed,
 	cards: [],
+	lines: [],
 })
 
 const months = [month("2025-12", 300_000, 100_000, 200_000), month("2026-01", 100_000, 400_000, -100_000)]
@@ -44,7 +45,7 @@ const show = (props: Record<string, unknown> & { kind: "flow" | "owed" }) => {
 
 test("the flow chart draws a purchase and a payment bar a month, with a legend", () => {
 	const root = show({ kind: "flow" })
-	expect(root.querySelector("h2")?.textContent).toBe("Purchases and payments")
+	expect(root.querySelector("h2")?.textContent).toBe("Purchases vs payments")
 	expect([...root.querySelectorAll(".trend__legend li")].map((li) => li.textContent?.trim())).toEqual([
 		"Purchases",
 		"Payments",
@@ -56,11 +57,17 @@ test("the flow chart draws a purchase and a payment bar a month, with a legend",
 	expect(cols[0]?.querySelector<HTMLElement>('i[data-series="purchase"]')?.style.blockSize).toBe("75%")
 })
 
-test("the flow chart draws only what Shows has", () => {
-	const root = show({ kind: "flow", shows: ["payment"] })
+test("one series alone takes its own title, no legend, and a dashed rule at its average", () => {
+	const root = show({ kind: "flow", shows: ["payment"], average: 250_000 })
+	expect(root.querySelector("h2")?.textContent).toBe("Payments by month")
 	expect(root.querySelectorAll('i[data-series="purchase"]')).toHaveLength(0)
 	expect(root.querySelectorAll('i[data-series="payment"]')).toHaveLength(2)
-	expect(root.querySelectorAll(".trend__legend li")).toHaveLength(1)
+	expect(root.querySelector(".trend__legend")).toBeNull()
+	const average = root.querySelector<HTMLElement>(".trend__average")
+	// The payments' scale tops out at ฿4,000: ฿2,500 sits five eighths of the way up.
+	expect(average?.style.insetBlockEnd).toBe("62.5%")
+	expect(average?.textContent?.trim()).toBe("Average ฿2.5K")
+	expect(show({ kind: "flow", shows: ["purchase"] }).querySelector("h2")?.textContent).toBe("Purchases by month")
 })
 
 test("each month is a button named with its figures, and opens the month", () => {
@@ -77,8 +84,10 @@ test("each month is a button named with its figures, and opens the month", () =>
 
 test("the owed chart draws one line through each month, and takes credit below zero", () => {
 	const root = show({ kind: "owed" })
-	expect(root.querySelector("h2")?.textContent).toBe("Owed across cards")
+	expect(root.querySelector("h2")?.textContent).toBe("Owed at month end")
 	expect(root.querySelector("polyline")?.getAttribute("points")).toBe("0.5,0 1.5,100")
+	// The area runs down to the zero rule, a third of the way up.
+	expect(root.querySelector("polygon")?.getAttribute("points")).toBe("0.5,66.67 0.5,0 1.5,100 1.5,66.67")
 	expect(root.querySelector(".trend__tick[data-zero]")).not.toBeNull()
 	expect(root.querySelector(".trend__end b")?.textContent).toBe("-1K")
 })
