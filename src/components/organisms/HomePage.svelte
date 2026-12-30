@@ -23,7 +23,7 @@
 	import { loadMoneyData } from "#lib/ui/money-data"
 	import { createPageState } from "#lib/ui/page-state"
 	import { RecordPanel } from "#lib/ui/record-panel.svelte"
-	import { deletePlannedPayment, markPlanPaid } from "#lib/ui/row-actions"
+	import { confirmCard, deletePlannedPayment, markPlanPaid } from "#lib/ui/row-actions"
 	import { openRepository } from "#lib/ui/startup"
 
 	/**
@@ -34,7 +34,9 @@
 	 * actions); an overdue bill's _Open card_ opens the card's panel (`?card=<id>`, `CardPanel`,
 	 * which wins when both keys are there), and its _Pay_ the card's panel straight on its pay form
 	 * with the amount left filled in, whose save, _Cancel_ and ‹ swap the card back in place
-	 * (RD-24). A write in a panel reads Needs you again. With no full copy saved for 7 days or more
+	 * (RD-24). A card not updated for a while (DD-259) is saved as it is by *Still up to date*, and
+	 * *Edit card* opens its panel straight on its form. A write in a panel reads Needs you again.
+	 * With no full copy saved for 7 days or more
 	 * (`cc:last-export`, read on each load), its row goes to Settings' _Export a copy_ (DD-258).
 	 */
 	interface Props {
@@ -123,6 +125,11 @@
 	const pay = (card: Card, amount: number) =>
 		panel.show({ kind: "card", id: card.id }, { name: "pay", arg: `${amount}` })
 
+	/** *Still up to date* on a stale card: saved as it is, so it leaves Needs you (DD-259). */
+	const confirm = (id: string) => write((store) => confirmCard(store, id), "home.stale.error")
+	/** *Edit card* on a stale card: the card's panel straight on its form. */
+	const edit = (id: string) => panel.show({ kind: "card", id }, { name: "edit" })
+
 	const items = $derived(data ? needsYou(data, now, plannedOf(data.payments), lastExport) : [])
 
 	onMount(() => {
@@ -170,6 +177,8 @@
 			onopenlist={(list) => panel.toggle({ kind: "list", id: list.id })}
 			onopencard={(id) => panel.toggle({ kind: "card", id })}
 			onpay={pay}
+			onconfirmcard={confirm}
+			oneditcard={edit}
 			onopenexport={() => go("/settings?panel=export")} />
 	</div>
 	<ListPanel {panel} open={openOnce} {clock} onchange={() => void page.load()} />

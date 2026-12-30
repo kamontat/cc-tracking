@@ -1271,6 +1271,13 @@ export const th: Catalog = {
 	"home.fee.left.days": "{name}: ค่าธรรมเนียม {amount} เหลือ {days} วัน",
 	"home.fee.left.charged": "{name}: เรียกเก็บค่าธรรมเนียม {amount} เดือนนี้",
 	"home.fee.log": "เปิดบัตรเพื่อบันทึกเป็นรายการซื้อ",
+	// A card not updated for a while: Home's Needs you (DD-259).
+	"home.stale.title": "ตรวจว่า {name} ยังเป็นข้อมูลล่าสุด",
+	"home.stale.updated": "แก้ไขล่าสุด {date}",
+	"home.stale.days": "{days} วัน",
+	"home.stale.say": "รอบบัญชี กลุ่มวงเงิน หรือค่าธรรมเนียมรายปีอาจเปลี่ยนที่ธนาคารตั้งแต่นั้น",
+	"home.stale.confirm": "ยังเป็นข้อมูลล่าสุด",
+	"home.stale.error": "บันทึกบัตรไม่สำเร็จ ลองอีกครั้ง",
 	// Export reminder (DD-258): Needs you's row when no full copy has been saved for a while.
 	"home.backup.week": "ไม่ได้ส่งออกสำเนามากว่าหนึ่งสัปดาห์",
 	"home.backup.twoWeeks": "ไม่ได้ส่งออกสำเนามากว่าสองสัปดาห์",

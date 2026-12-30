@@ -27,18 +27,19 @@ the old `/ready` tab is gone, with no redirect (RD-29), so its address is a 404.
 
 ### `/`
 
-_Needs you_: overdue bills, late and soon planned payments, lists waiting for the spender and
-drafts, money at risk first (DD-62).
+_Needs you_: overdue bills, late and soon planned payments, lists waiting for the spender,
+drafts, annual fees and cards not updated for 90 days, money at risk first (DD-62, DD-259).
 
-| Key    | Values  | Default | Notes                                                                                                                                                  |
-| ------ | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `card` | card id | none    | Opens the card's panel (an overdue bill's _Open card_ or _Pay_). Wins over `list`. An invalid id or a card not stored opens nothing, and the key goes. |
-| `list` | list id | none    | Opens the list's panel (a waiting list's or a draft's row), as on `/transactions/lists`. A list not stored opens nothing, and the key goes.            |
+| Key    | Values  | Default | Notes                                                                                                                                                                                                   |
+| ------ | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `card` | card id | none    | Opens the card's panel (an overdue bill's _Open card_ or _Pay_, an annual fee's row, a stale card's _Edit card_). Wins over `list`. An invalid id or a card not stored opens nothing, and the key goes. |
+| `list` | list id | none    | Opens the list's panel (a waiting list's or a draft's row), as on `/transactions/lists`. A list not stored opens nothing, and the key goes.                                                             |
 
 A list's row and _Open card_ push their key (Back closes the panel); another row rewrites it.
 _Pay_ on an overdue bill opens the card's panel straight on its pay form with the amount left
 filled in; the form has no address (`/?card=<id>`), and its save, _Cancel_ and ‹ swap the card
-back in place.
+back in place. _Edit card_ on a card not updated for a while opens its panel straight on its form
+the same way (`/?card=<id>`).
 
 ### `/owed`
 

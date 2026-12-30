@@ -41,7 +41,10 @@
 	 * (`ondeletepayment`). A waiting list or a draft opens the list's panel (`onopenlist`), which
 	 * holds its lines and its actions; the open list's row is marked (`current`). An annual fee
 	 * still to waive (DD-237), last, is an amber row naming the card, the fee and the days left,
-	 * with the conditions not met yet under it; it opens the card's panel (`onopencard`). An old
+	 * with the conditions not met yet under it; it opens the card's panel (`onopencard`). A card
+	 * not updated for a while (DD-259), after the fees, names the card, the day it was last saved and
+	 * the days since; it opens in place to *Still up to date* (`onconfirmcard`, saves it as it is)
+	 * and *Edit card* (`oneditcard`, the card's panel on its form). An old
 	 * export (DD-258), last of all, is an amber row saying how long since the last full copy (a
 	 * week, 2 weeks, a month, or never), its day and the days on the right; it opens Settings'
 	 * *Export a copy* (`onopenexport`). Home writes them.
@@ -68,6 +71,10 @@
 		onopencard?: ((id: string) => void) | undefined
 		/** *Pay* on an overdue bill: the card's panel on its pay form, with `amount` (satang) filled in. */
 		onpay?: ((card: Card, amount: number) => void) | undefined
+		/** *Still up to date* on a card not updated for a while: save it as it is. */
+		onconfirmcard?: ((id: string) => void) | undefined
+		/** *Edit card* on a card not updated for a while: the card's panel on its form. */
+		oneditcard?: ((id: string) => void) | undefined
 		/** The export reminder's row: open Settings' *Export a copy*. */
 		onopenexport?: (() => void) | undefined
 	}
@@ -84,6 +91,8 @@
 		onopenlist,
 		onopencard,
 		onpay,
+		onconfirmcard,
+		oneditcard,
 		onopenexport,
 	}: Props = $props()
 
@@ -113,6 +122,8 @@
 				return `plan:${item.payment.cardId}:${item.payment.id}`
 			case "fee":
 				return `fee:${item.card.id}`
+			case "stale":
+				return `stale:${item.card.id}`
 			case "backup":
 				return "backup"
 			default:
@@ -194,6 +205,14 @@
 	const wordsOf = (item: Exclude<NeedsItem, { kind: "fee" | "backup" }>): Words => {
 		void lang
 		switch (item.kind) {
+			case "stale":
+				return {
+					kind: "stale",
+					title: t("home.stale.title", { name: cardOwnerName(item.card.id, item.card, groups, owners) }),
+					subtitle: t("home.stale.updated", { date: displayDate(item.updated, getLocale()) }),
+					amount: { text: t("home.stale.days", { days: item.days }), tone: "muted" },
+					say: t("home.stale.say"),
+				}
 			case "waiting":
 				return {
 					...waitingText(item.list, cards, groups, owners),
@@ -309,6 +328,17 @@
 									data-action="open-card"
 									onclick={() => onopencard?.(due.card.id)}>
 									{tr("row.openCard")}
+								</button>
+							{:else if item.kind === "stale"}
+								{@const cardId = item.card.id}
+								<button type="button" data-action="confirm-card" onclick={() => onconfirmcard?.(cardId)}>
+									{tr("home.stale.confirm")}
+								</button><button
+									type="button"
+									data-variant="quiet"
+									data-action="edit-card"
+									onclick={() => oneditcard?.(cardId)}>
+									{tr("card.edit")}
 								</button>
 							{:else if item.kind === "planned"}
 								{@const payment = item.payment}

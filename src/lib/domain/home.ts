@@ -12,7 +12,7 @@ import type {
 import { type FeeProgress, feeNeedsAttention, feeProgress } from "#lib/domain/annual-fee"
 import { canPurchase } from "#lib/domain/card"
 import { closeDateOf, dueDateOf } from "#lib/domain/cycle"
-import { compareDates, daysBetween } from "#lib/domain/date"
+import { compareDates, today as dayOf, daysBetween } from "#lib/domain/date"
 import { ledgerUrgency, nextBill, statementStart } from "#lib/domain/ledger"
 import { plannedHorizon } from "#lib/domain/pay"
 import { listTotal } from "#lib/domain/purchase-list"
@@ -133,8 +133,27 @@ export type NeedsItem =
 	 * not waived, still to log (DD-243).
 	 */
 	| { kind: "fee"; card: Card; progress: FeeProgress }
+	/** A card whose record was last saved `STALE_CARD_DAYS` or more days ago (DD-259). */
+	| {
+			kind: "stale"
+			card: Card
+			/** The day it was last saved, in Bangkok. */
+			updated: PlainDate
+			/** Days from that day to today. */
+			days: number
+	  }
 	/** No full copy saved for 7, 14 or 30 days or more, or never (DD-258). */
 	| ({ kind: "backup"; lastExport: PlainDate | null } & ExportAge)
+
+/** Days a card's record goes unsaved before _Needs you_ asks the reader to check it (DD-259). */
+export const STALE_CARD_DAYS = 90
+
+/** The Bangkok day a card was last saved; null for a card saved before stamps (DD-239) or an unreadable stamp. */
+function savedDay(card: Card): PlainDate | null {
+	if (!card.updatedAt) return null
+	const at = new Date(card.updatedAt)
+	return Number.isNaN(at.getTime()) ? null : dayOf(at)
+}
 
 /** The reminder steps, in days since the last full copy (DD-258). */
 export const EXPORT_STEPS = [7, 14, 30] as const
@@ -207,12 +226,22 @@ export function needsYou(
 	}
 	fees.sort((a, b) => compareDates(a.progress.year.to, b.progress.year.to) || byId(a.card, b.card))
 
+	const stale: Extract<NeedsItem, { kind: "stale" }>[] = []
+	for (const card of data.cards) {
+		const updated = card.archived ? null : savedDay(card)
+		if (updated === null) continue
+		const days = daysBetween(updated, today)
+		if (days >= STALE_CARD_DAYS) stale.push({ kind: "stale", card, updated, days })
+	}
+	stale.sort((a, b) => b.days - a.days || byId(a.card, b.card))
+
 	// With no card stored there is nothing to lose yet.
 	const age = lastExport === undefined || data.cards.length === 0 ? null : exportAge(lastExport, today)
 	const backup: NeedsItem[] = age ? [{ kind: "backup", lastExport: lastExport ?? null, ...age }] : []
 
 	// Money at risk first (DD-62): overdue bills, late plans, waiting lists, plans in the next
-	// three days, drafts, annual fees still to waive (DD-237), then an old export (DD-258).
+	// three days, drafts, annual fees still to waive (DD-237), cards not updated for a while
+	// (DD-259), then an old export (DD-258).
 	return [
 		...overdue,
 		...late.map(plannedItem),
@@ -220,6 +249,7 @@ export function needsYou(
 		...soon.map(plannedItem),
 		...ofStatus("draft").map((list): NeedsItem => ({ kind: "draft", list, total: listTotal(list) })),
 		...fees,
+		...stale,
 		...backup,
 	]
 }

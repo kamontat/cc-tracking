@@ -76,6 +76,7 @@
 		payment: "wallet",
 		saved: "bookmark",
 		fee: "wallet",
+		stale: "edit",
 		backup: "file",
 	}
 

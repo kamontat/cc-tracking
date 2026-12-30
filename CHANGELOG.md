@@ -4,7 +4,7 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
-## 2026-12-30: Trends becomes a dashboard, and Needs you reminds you to export a copy
+## 2026-12-30: Trends becomes a dashboard, and Needs you reminds you to export a copy and check old cards
 
 ### BREAKING CHANGES
 
@@ -46,6 +46,18 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 
   </details>
 
+- _Needs you_ asks you to check a card whose details you have not saved for 90 days or more:
+  _Check KTC Visa (KC) is still up to date_, with the day it was last updated and how many days
+  ago. Open the row and tap _Still up to date_ if nothing changed, or _Edit card_ to fix its
+  billing cycle, limit group or annual fee; either way the row goes away.
+
+  <details>
+  <summary>Screenshot</summary>
+
+  ![Needs you with the row Check KTC Visa (KC) is still up to date, 151 days, open on Still up to date and Edit card](docs/changelog/2026-12-30/stale-card-en.png)
+
+  </details>
+
 ### Improvements
 
 - Each panel is a short title over the chart that fits its data: bars per month, a line for what
@@ -60,6 +72,9 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
 - Only a copy of everything counts as an export: a copy of some kinds or some dates cannot
   bring everything back. The day of your last copy is kept in this browser only, not in the copy
   itself, so each browser reminds you on its own.
+- A card counts as updated only when its own details are saved, not when you add a purchase or
+  payment to it. A card last saved before the app kept save times gets no reminder until its next
+  save, so a long list of old cards doesn't flood _Needs you_ at once.
 
 ### Technical
 
@@ -76,6 +91,10 @@ differently; the last part of each, _Technical_, is for developers. อ่าน
   7, 14 and 30 days (never counts as 30), and `needsYou` takes it as a fourth argument and adds a
   `backup` item last. `ActionRow` gains the `backup` kind; `HomePage` goes to
   `/settings?panel=export` through `navigate`.
+- Card check (DD-259): `needsYou` adds a `stale` item for each unarchived card whose `updatedAt`
+  (read as a Bangkok day) is `STALE_CARD_DAYS` (90) or more days old, after the fees and before
+  the export reminder. `confirmCard` in `#lib/ui/row-actions` saves the stored card as it is;
+  _Edit card_ opens `/?card=<id>` on the card form. `ActionRow` gains the `stale` kind.
 
 ## 2026-12-29: Pick what to export, restore or delete, limit tiles with a pattern per group, an Unknown place, usage history, and experiments on
 
