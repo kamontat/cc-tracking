@@ -142,7 +142,7 @@ describe("cardsResults", () => {
 			fee: [],
 		})
 		expect(CARDS_STATES).toEqual(["owes", "open", "overdue", "soon", "credit"])
-		expect(CARDS_SORTS).toEqual(["card", "room", "name", "close", "due", "used", "fee"])
+		expect(CARDS_SORTS).toEqual(["card", "room", "name", "close", "due", "used", "fee", "last4"])
 		expect(CARDS_FEES).toEqual(["met", "pending", "fixed", "none"])
 		expect(CARDS_GROUPS).toEqual(["place", "holder", "limit", "none"])
 		expect(CARDS_USAGES).toEqual(["current", "idle", "used", "unused"])
@@ -154,6 +154,7 @@ describe("cardsResults", () => {
 			due: "asc",
 			used: "desc",
 			fee: "asc",
+			last4: "asc",
 		})
 	})
 	test("a sort runs inside each place", () => {
@@ -452,6 +453,18 @@ describe("cardsResults", () => {
 		// October is billing now, then November, then March next year.
 		expect(ids("asc")).toEqual(["d", "c", "b", "e", "a", "f"])
 		expect(ids("desc")).toEqual(["b", "e", "c", "d", "a", "f"])
+	})
+	test("last4: the last four digits, lowest first, ties by id", () => {
+		const cs = [
+			card("a", { last4: "5678" }),
+			card("b", { last4: "0123" }),
+			card("c", { last4: "9999" }),
+			card("d", { last4: "0123" }),
+		]
+		const ids = (dir: "asc" | "desc") =>
+			cardsResults(cs, [g], rooms, view({ by: "none", sort: "last4", dir }), order).flat?.map((c) => c.id)
+		expect(ids("asc")).toEqual(["b", "d", "a", "c"])
+		expect(ids("desc")).toEqual(["c", "a", "b", "d"])
 	})
 	test("nothing matches or no cards", () => {
 		const r = cardsResults([], [], new Map(), view(), order)

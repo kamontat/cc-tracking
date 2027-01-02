@@ -1257,6 +1257,11 @@ export const th: Catalog = {
 	"sort.order.fee.desc": "ค่าธรรมเนียมช้าสุด",
 	"sort.short.fee.asc": "เร็วที่สุด",
 	"sort.short.fee.desc": "ช้าสุด",
+	"sort.field.last4": "เลข 4 ตัวท้าย",
+	"sort.order.last4.asc": "เลข 4 ตัวท้าย น้อยไปมาก",
+	"sort.order.last4.desc": "เลข 4 ตัวท้าย มากไปน้อย",
+	"sort.short.last4.asc": "น้อยไปมาก",
+	"sort.short.last4.desc": "มากไปน้อย",
 	// Annual fee: the Cards tab's tiles.
 	"cards.tile.fee": "ค่าธรรมเนียม · {left}",
 	// Annual fee: where a purchase was made (DD-238).

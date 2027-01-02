@@ -16,13 +16,17 @@ import { getLocale } from "#lib/i18n/index"
 /**
  * How the Cards page orders its cards, in each section; `card` (by id) is the default. `used` is
  * what the card itself owes now, less its credit, not its limit group's total. `fee` is the month
- * its annual fee is billed (`feeBillDate`), a card with no fee last whichever way it runs.
+ * its annual fee is billed (`feeBillDate`), a card with no fee last whichever way it runs. `last4`
+ * is the card's last four digits, lowest first.
  */
-export type CardsSort = "card" | "room" | "name" | "close" | "due" | "used" | "fee"
+export type CardsSort = "card" | "room" | "name" | "close" | "due" | "used" | "fee" | "last4"
 
-export const CARDS_SORTS: readonly CardsSort[] = ["card", "room", "name", "close", "due", "used", "fee"]
+export const CARDS_SORTS: readonly CardsSort[] = ["card", "room", "name", "close", "due", "used", "fee", "last4"]
 
-/** Each Cards sort's own direction: by id, most room, A to Z, soonest close and due, most used, soonest fee. */
+/**
+ * Each Cards sort's own direction: by id, most room, A to Z, soonest close and due, most used,
+ * soonest fee, lowest last four.
+ */
 export const CARDS_DIRS: Record<CardsSort, SortDir> = {
 	card: "asc",
 	room: "desc",
@@ -31,6 +35,7 @@ export const CARDS_DIRS: Record<CardsSort, SortDir> = {
 	due: "asc",
 	used: "desc",
 	fee: "asc",
+	last4: "asc",
 }
 
 /**
@@ -226,6 +231,9 @@ function sortKey(
 			return (a, b) => a.name.localeCompare(b.name, getLocale())
 		case "used":
 			return (a, b) => usedOf(a) - usedOf(b)
+		case "last4":
+			// Digits, so code-unit order (DD-30).
+			return (a, b) => (a.last4 < b.last4 ? -1 : a.last4 > b.last4 ? 1 : 0)
 		case "fee": {
 			// A card with no fee ties here; `cardsResults` puts it last first.
 			const billOf = (c: Card) => {
