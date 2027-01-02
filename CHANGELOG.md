@@ -4,6 +4,18 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2027-01-02: Sort cards by their last 4 digits
+
+### Features
+
+- _Cards_ can be sorted by _Last 4_: the lowest last four digits first, or the highest with the
+  order switch. Cards with the same digits keep their id order.
+
+### Technical
+
+- `CardsSort` gains `last4` (default `asc`, compared by code unit, DD-30); the address takes
+  `sort=last4` (ENDPOINTS.md). FR-06 lists it.
+
 ## 2026-12-30: Trends becomes a dashboard, and Needs you reminds you to export a copy and check old cards
 
 ### BREAKING CHANGES

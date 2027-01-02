@@ -190,3 +190,9 @@ test("the Limits view groups by holder unless the address says by=status or by=n
 	expect(writeLimitsView({ ...DEFAULT_LIMITS_VIEW, by: "none" })).toBe("?by=none")
 	expect(writeLimitsView({ ...DEFAULT_LIMITS_VIEW, by: "holder" })).toBe("")
 })
+
+test("the last4 sort runs lowest first, and survives a round trip", () => {
+	expect(readCardsView("?sort=last4", [])).toMatchObject({ sort: "last4", dir: "asc" })
+	expect(writeCardsView({ ...DEFAULT_CARDS_VIEW, sort: "last4", dir: "asc" })).toBe("?sort=last4")
+	expect(writeCardsView({ ...DEFAULT_CARDS_VIEW, sort: "last4", dir: "desc" })).toBe("?sort=last4&dir=desc")
+})

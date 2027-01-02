@@ -114,6 +114,7 @@ test("offers Kept in, Account holder and Sort by, counting cards live", () => {
 		"Due date",
 		"Used",
 		"Fee month",
+		"Last 4",
 	])
 	expect([...root.querySelectorAll("[data-fee]")].map((b) => text(b))).toEqual([
 		"Waived this year",

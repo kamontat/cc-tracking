@@ -1267,6 +1267,11 @@ export const en = {
 	"sort.order.fee.desc": "Latest fee",
 	"sort.short.fee.asc": "Soonest",
 	"sort.short.fee.desc": "Latest",
+	"sort.field.last4": "Last 4",
+	"sort.order.last4.asc": "Lowest last 4 first",
+	"sort.order.last4.desc": "Highest last 4 first",
+	"sort.short.last4.asc": "Lowest",
+	"sort.short.last4.desc": "Highest",
 	// Annual fee: the Cards tab's tiles.
 	"cards.tile.fee": "Fee · {left}",
 	// Annual fee: where a purchase was made (DD-238).
