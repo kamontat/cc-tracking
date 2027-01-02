@@ -4,6 +4,16 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2027-01-02: Plan for syncing data between devices
+
+### Technical
+
+- `TODO.md` records the plan for real-time sync across users and devices: a Node and SQLite
+  server on a Raspberry Pi reached over Tailscale (identity headers, no accounts), Server-Sent
+  Events for live updates, and a `Repository` wrapper with an offline queue, resolving
+  conflicts by DD-239 and DD-240. It waits for the Raspberry Pi setup; nothing in the app
+  changes yet.
+
 ## 2027-01-02: Sort cards by their last 4 digits
 
 ### Features
