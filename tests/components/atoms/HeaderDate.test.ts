@@ -23,7 +23,8 @@ const show = (props: { clock: () => Date }) => {
 	}
 }
 
-const clock = () => new Date(2026, 9, 30, 9, 0)
+/** 09:00 in Bangkok, where `today` reads the date, whatever zone the machine runs in. */
+const clock = () => new Date("2026-10-30T09:00:00+07:00")
 
 test("shows today in both forms, in the reader's language", () => {
 	setLocale("th")

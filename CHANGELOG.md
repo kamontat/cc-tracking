@@ -4,6 +4,14 @@ What changed in cc-tracking, newest first, and why. Each update says what you wi
 differently; the last part of each, _Technical_, is for developers. อ่านภาษาไทยได้ที่
 [`CHANGELOG_TH.md`](CHANGELOG_TH.md).
 
+## 2027-01-02: Header date test works in every time zone
+
+### Technical
+
+- `HeaderDate.test.ts` pins its clock to 09:00 in Bangkok (`2026-10-30T09:00:00+07:00`)
+  instead of 09:00 in the machine's zone. `today()` reads the date in Asia/Bangkok, so both
+  tests failed on a machine 19 hours behind Bangkok (UTC-12).
+
 ## 2027-01-02: Plan for syncing data between devices
 
 ### Technical
